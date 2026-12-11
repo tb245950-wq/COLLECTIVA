@@ -1,3 +1,7 @@
+<script setup lang="ts">
+withDefaults(defineProps<{ priority?: boolean }>(), { priority: false });
+</script>
+
 <template>
     <span
         class="brand-wordmark inline-flex items-center gap-3"
@@ -12,7 +16,8 @@
                     width="68"
                     height="68"
                     decoding="async"
-                    fetchpriority="high"
+                    :loading="priority ? 'eager' : 'lazy'"
+                    :fetchpriority="priority ? 'high' : 'auto'"
                     class="brand-wordmark__logo"
                 />
             </picture>

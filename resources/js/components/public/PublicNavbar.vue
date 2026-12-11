@@ -62,7 +62,7 @@ const links = [
                 href="/"
                 aria-label="PLAI COLLECTIVA, beranda"
                 class="shrink-0"
-                ><BrandWordmark
+                ><BrandWordmark priority
             /></Link>
             <nav
                 aria-label="Navigasi utama"
