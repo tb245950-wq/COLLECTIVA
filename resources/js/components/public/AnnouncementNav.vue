@@ -87,7 +87,7 @@ onClickOutside(root, () => {
 <template>
     <div
         ref="root"
-        class="competition-disclosure"
+        class="announcement-disclosure"
         :class="{ 'is-mobile': mobile }"
         @keydown.esc="escape"
     >
@@ -96,7 +96,7 @@ onClickOutside(root, () => {
                 <button
                     ref="trigger"
                     type="button"
-                    class="competition-trigger"
+                    class="competition-trigger announcement-trigger"
                     :class="mobile ? 'public-mobile-link' : 'public-nav-link'"
                     :data-active="active || undefined"
                     :aria-current="active ? 'location' : undefined"
@@ -144,37 +144,67 @@ onClickOutside(root, () => {
     </div>
 </template>
 <style scoped>
+.announcement-disclosure {
+    position: relative;
+    min-width: 0;
+}
+.announcement-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
 .announcement-panel {
     position: absolute;
     z-index: 20;
     inset-block-start: calc(100% + 0.45rem);
     left: 50%;
     translate: -50% 0;
-    width: min(38rem, calc(100vw - 2rem));
+    width: min(40rem, calc(100vw - 2rem));
+    overflow: hidden;
     color: var(--color-brand-deep-purple);
-    background: #fff;
-    border: 1px solid var(--color-brand-purple);
-    border-top: 4px solid var(--color-brand-gold);
-    border-radius: 0.75rem;
-    box-shadow: 4px 5px 0 var(--color-brand-lavender);
+    background: #fffdf8;
+    border: 2px solid var(--color-brand-purple);
+    border-top: 5px solid var(--color-brand-gold);
+    border-radius: 0.85rem;
+    box-shadow: 6px 7px 0 var(--color-brand-lavender);
 }
 .announcement-choices {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem;
-    padding: 0.65rem;
+    gap: 0.25rem;
+    padding: 0.7rem;
 }
 .announcement-choice {
     display: flex;
     align-items: flex-start;
-    gap: 0.65rem;
-    min-height: 4.4rem;
-    padding: 0.7rem;
-    border-radius: 0.45rem;
+    gap: 0.7rem;
+    min-height: 4.8rem;
+    padding: 0.8rem 0.7rem;
+    border: 1px solid transparent;
+    border-radius: 0.55rem;
+}
+.announcement-choice > svg {
+    flex: 0 0 auto;
+    margin-top: 0.15rem;
+    color: var(--color-brand-purple);
+}
+.announcement-choice:nth-child(2) > svg {
+    color: #b47700;
+}
+.announcement-choice:nth-child(3) > svg {
+    color: #278c9e;
+}
+.announcement-choice:nth-child(4) > svg {
+    color: var(--color-brand-bright-purple);
+}
+.announcement-choice:nth-child(5) > svg {
+    color: #cb7b20;
 }
 .announcement-choice:hover,
 .announcement-choice:focus-visible {
     background: var(--color-brand-lavender);
+    border-color: rgb(91 75 154 / 25%);
+    outline: none;
 }
 .announcement-choice span {
     display: grid;
@@ -184,6 +214,23 @@ onClickOutside(root, () => {
 .announcement-choice small {
     color: var(--color-brand-ink);
     line-height: 1.4;
+}
+.announcement-panel > .competition-directory {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.25rem;
+    padding: 0.8rem 1rem;
+    color: var(--color-brand-deep-purple);
+    background: var(--color-brand-gold);
+    font-weight: 800;
+    border-top: 2px solid var(--color-brand-ink);
+}
+.announcement-panel > .competition-directory:hover,
+.announcement-panel > .competition-directory:focus-visible {
+    background: #f7aa25;
+    outline: none;
 }
 .is-mobile .announcement-panel {
     position: static;
