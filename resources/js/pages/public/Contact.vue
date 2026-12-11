@@ -3,7 +3,11 @@ import { Head, Link } from '@inertiajs/vue3';
 import SectionHeading from '@/components/public/SectionHeading.vue';
 import type { PublicEvent, PublicMeta } from '@/types/public';
 
-defineProps<{ event: PublicEvent | null; meta: PublicMeta }>();
+const props = defineProps<{
+    event: PublicEvent | null;
+    meta: PublicMeta;
+    contactPersons: { name: string; phone: string; whatsapp: string }[];
+}>();
 </script>
 
 <template>
@@ -40,9 +44,28 @@ defineProps<{ event: PublicEvent | null; meta: PublicMeta }>();
                 Politeknik Artificial Intelligence Budi Mulia Dua
             </h2>
             <p class="mt-4 leading-7 text-brand-ink/75">
-                Email, telepon, dan media sosial resmi belum tersedia. Kami
-                tidak ingin mengarahkanmu ke kontak yang belum terverifikasi.
+                Hubungi contact person resmi kami melalui WhatsApp untuk
+                pertanyaan seputar perlombaan dan informasi COLLECTIVA.
             </p>
+            <div class="mt-7 grid gap-3 sm:grid-cols-2">
+                <a
+                    v-for="person in props.contactPersons"
+                    :key="person.whatsapp"
+                    :href="`https://wa.me/${person.whatsapp}`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex items-center justify-between gap-3 border-2 border-brand-ink bg-brand-lavender px-4 py-3 font-bold text-brand-deep-purple transition hover:-translate-y-1 hover:bg-brand-gold focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                    <span
+                        ><span class="block text-xs tracking-wider uppercase"
+                            >Contact Person</span
+                        >{{ person.name
+                        }}<span class="block text-sm font-normal">{{
+                            person.phone
+                        }}</span></span
+                    ><span aria-hidden="true" class="text-xl">↗</span>
+                </a>
+            </div>
             <p
                 v-if="event?.venue"
                 class="mt-4 border-l-4 border-brand-gold pl-4 leading-7"

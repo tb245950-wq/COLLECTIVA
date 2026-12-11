@@ -357,6 +357,7 @@ class PublicWebsiteController
 
         return Inertia::render($component, [
             ...$props,
+            'contactPersons' => config('collectiva.contact_persons', []),
             'competitionNavigation' => function () use ($event, $competitions): array {
                 $rows = $competitions ?? ($event === null ? collect() : $this->visibleCompetitions($event)->get(['slug', 'name', 'short_description']));
                 if ($rows->isEmpty()) {

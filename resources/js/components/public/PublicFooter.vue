@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
 const page = usePage();
+const contactPersons = computed(
+    () =>
+        (page.props.contactPersons as
+            | { name: string; phone: string; whatsapp: string }[]
+            | undefined) ?? [],
+);
 </script>
 
 <template>
@@ -115,10 +122,19 @@ const page = usePage();
                     </li>
                 </ul>
                 <p class="mt-4 text-xs leading-6 text-white/75">
-                    Kanal kontak dan media sosial resmi hanya dipublikasikan
-                    melalui halaman kontak serta pengumuman panitia setelah
-                    terverifikasi.
+                    Hubungi contact person resmi melalui WhatsApp.
                 </p>
+                <div v-if="contactPersons.length" class="mt-4 grid gap-2">
+                    <a
+                        v-for="person in contactPersons"
+                        :key="person.whatsapp"
+                        :href="`https://wa.me/${person.whatsapp}`"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="footer-link text-brand-gold"
+                        >WhatsApp {{ person.name }} ↗</a
+                    >
+                </div>
             </div>
         </div>
         <div class="border-t border-white/20">
