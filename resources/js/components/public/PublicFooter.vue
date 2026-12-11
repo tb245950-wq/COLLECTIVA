@@ -5,28 +5,35 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
 
 <template>
     <footer
-        class="public-footer border-t-2 border-brand-ink bg-brand-deep-purple text-white"
+        class="public-footer border-t-2 border-brand-ink bg-[#1e1338] text-white"
     >
         <div
-            class="public-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] lg:py-16"
+            class="public-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.15fr] lg:py-16"
         >
             <div>
-                <Link href="/" aria-label="PLAI COLLECTIVA, beranda"
+                <Link href="/" aria-label="PLAI COLLECTIVA 2027, beranda"
                     ><BrandWordmark
                 /></Link>
-                <p class="mt-5 max-w-sm leading-7 text-white/80">
-                    Tempat bertemu ide, tantangan, dan karya para pelajar.
+                <p class="mt-4 font-display text-lg tracking-tight text-white">
+                    PLAI COLLECTIVA 2027
                 </p>
-                <p class="mt-4 text-sm font-semibold text-white/80">
-                    Diselenggarakan oleh Politeknik Artificial Intelligence Budi
-                    Mulia Dua.
+                <p class="mt-2 max-w-sm text-sm leading-7 text-white/85">
+                    Platform resmi kompetisi tahunan tingkat SMA, SMK, MA, dan
+                    sederajat untuk bidang keamanan siber, esports, inovasi
+                    teknologi, serta musik.
+                </p>
+                <p class="mt-4 text-sm font-bold text-brand-gold">
+                    Politeknik Artificial Intelligence Budi Mulia Dua
+                </p>
+                <p class="mt-1 text-xs leading-6 text-white/75">
+                    Auditorium PLAI BMD · 14–17 Januari 2027
                 </p>
             </div>
             <div>
                 <h2
                     class="font-display text-sm tracking-wide text-brand-gold uppercase"
                 >
-                    Jelajahi
+                    Navigasi Utama
                 </h2>
                 <ul class="mt-4 space-y-3 text-sm">
                     <li><Link href="/" class="footer-link">Beranda</Link></li>
@@ -37,11 +44,13 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
                     </li>
                     <li>
                         <Link href="/competitions" class="footer-link"
-                            >Perlombaan</Link
+                            >Cabang Lomba</Link
                         >
                     </li>
                     <li>
-                        <Link href="/timeline" class="footer-link">Jadwal</Link>
+                        <Link href="/timeline" class="footer-link"
+                            >Jadwal Resmi</Link
+                        >
                     </li>
                     <li><Link href="/faq" class="footer-link">FAQ</Link></li>
                 </ul>
@@ -50,25 +59,63 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
                 <h2
                     class="font-display text-sm tracking-wide text-brand-gold uppercase"
                 >
-                    Informasi
+                    Empat Arena
+                </h2>
+                <ul class="mt-4 space-y-3 text-sm text-white/85">
+                    <li>
+                        <Link href="/#arena-flaghunt" class="footer-link"
+                            >PLAI FLAGHUNT (CTF)</Link
+                        >
+                    </li>
+                    <li>
+                        <Link href="/#arena-clash" class="footer-link"
+                            >PLAI CLASH (Esports)</Link
+                        >
+                    </li>
+                    <li>
+                        <Link href="/#arena-plaithon" class="footer-link"
+                            >PLAITHON (Hackathon)</Link
+                        >
+                    </li>
+                    <li>
+                        <Link href="/#arena-sonic" class="footer-link"
+                            >PLAI SONIC (Band)</Link
+                        >
+                    </li>
+                </ul>
+            </div>
+            <div>
+                <h2
+                    class="font-display text-sm tracking-wide text-brand-gold uppercase"
+                >
+                    Informasi & Kontak Resmi
                 </h2>
                 <ul class="mt-4 space-y-3 text-sm">
                     <li>
                         <Link href="/announcements" class="footer-link"
-                            >Pengumuman</Link
+                            >Pengumuman Panitia</Link
                         >
                     </li>
                     <li>
-                        <Link href="/contact" class="footer-link">Kontak</Link>
+                        <Link href="/contact" class="footer-link"
+                            >Halaman Kontak Resmi</Link
+                        >
                     </li>
                 </ul>
+                <p class="mt-4 text-xs leading-6 text-white/75">
+                    Kanal kontak dan media sosial resmi hanya dipublikasikan
+                    melalui halaman kontak serta pengumuman panitia setelah
+                    terverifikasi.
+                </p>
             </div>
         </div>
-        <div class="border-t border-white/25">
+        <div class="border-t border-white/20">
             <div
                 class="public-container flex flex-col gap-2 py-5 text-xs text-white/75 sm:flex-row sm:items-center sm:justify-between"
             >
-                <span>© {{ new Date().getFullYear() }} PLAI COLLECTIVA</span>
+                <span
+                    >© {{ new Date().getFullYear() }} PLAI COLLECTIVA 2027</span
+                >
                 <span>Politeknik Artificial Intelligence Budi Mulia Dua</span>
             </div>
         </div>

@@ -1,17 +1,37 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         href: string;
-        tone?: 'gold' | 'purple' | 'light';
+        tone?: 'gold' | 'purple' | 'light' | 'ghost-light' | 'ink';
+        size?: 'md' | 'lg';
     }>(),
-    { tone: 'gold' },
+    {
+        tone: 'gold',
+        size: 'md',
+    },
 );
+
+const isHashLink = computed(() => props.href.startsWith('#'));
 </script>
 
 <template>
-    <Link :href="href" class="public-button" :class="`public-button--${tone}`">
+    <a
+        v-if="isHashLink"
+        :href="href"
+        class="public-button"
+        :class="[`public-button--${tone}`, `public-button--${size}`]"
+    >
+        <slot />
+    </a>
+    <Link
+        v-else
+        :href="href"
+        class="public-button"
+        :class="[`public-button--${tone}`, `public-button--${size}`]"
+    >
         <slot />
     </Link>
 </template>
