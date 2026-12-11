@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '../../../css/home.css';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, useTemplateRef } from 'vue';
 import ArenaBadge from '@/components/public/home/ArenaBadge.vue';

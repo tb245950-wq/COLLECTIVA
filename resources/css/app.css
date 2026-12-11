@@ -2,8 +2,6 @@
 
 @import 'tw-animate-css';
 
-@import './home.css';
-
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
