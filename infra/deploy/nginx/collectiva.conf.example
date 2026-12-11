@@ -1,0 +1,47 @@
+server {
+    listen 127.0.0.1:8084;
+    server_name __APPROVED_HOSTNAME__;
+    root /var/www/collectiva/current/public;
+    index index.php;
+    server_tokens off;
+    add_header Cache-Control "private, no-store" always;
+
+    client_max_body_size 10m;
+    client_body_timeout 60s;
+    send_timeout 660s;
+
+    access_log /var/log/nginx/collectiva-access.log;
+    error_log /var/log/nginx/collectiva-error.log warn;
+
+    location ^~ /build/assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php-fpm/collectiva.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param HTTPS on;
+        fastcgi_param HTTP_X_FORWARDED_FOR $http_cf_connecting_ip;
+        fastcgi_param HTTP_X_FORWARDED_PROTO https;
+        fastcgi_param HTTP_X_FORWARDED_PORT 443;
+        fastcgi_read_timeout 660s;
+        fastcgi_send_timeout 660s;
+        fastcgi_request_buffering on;
+    }
+
+    location ~ \.php(?:$|/) {
+        return 404;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}

@@ -1,0 +1,62 @@
+export type PublicMeta = {
+    title: string;
+    description: string;
+    canonical: string;
+    robots: string;
+};
+
+export type PublicEvent = {
+    name: string;
+    slug: string;
+    year: number;
+    organizer: string | null;
+    description: string | null;
+    venue: string | null;
+    startsAt: string | null;
+    endsAt: string | null;
+};
+
+export type PublicCompetition = {
+    name: string;
+    slug: string;
+    shortDescription: string | null;
+    status: 'published' | 'closed' | 'cancelled';
+    registrationStatus: string;
+    registrationFeeIdr: number;
+    registrationAvailable: boolean;
+    registrationUnavailableReason: string | null;
+    registrationStartUrl: string | null;
+    registrationOpensAt: string | null;
+    registrationClosesAt: string | null;
+    startsAt: string | null;
+    endsAt: string | null;
+};
+
+export type CategoryPreview = {
+    slug: string;
+    name: string;
+    eyebrow: string;
+    description: string;
+    tone: 'purple' | 'gold' | 'lavender' | 'blue';
+    symbol: string;
+};
+
+export type PublicTimelineItem = {
+    title: string;
+    description: string | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    location: string | null;
+    status: 'upcoming' | 'ongoing' | 'completed' | null;
+    dateOnly: boolean;
+    competition: { name: string; slug: string } | null;
+};
+
+export type PublicAnnouncement = {
+    title: string;
+    slug: string;
+    excerpt: string;
+    content?: string;
+    publishedAt: string | null;
+    competition: { name: string; slug: string } | null;
+};

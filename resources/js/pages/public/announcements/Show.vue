@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import type { PublicEvent, PublicMeta } from '@/types/public';
+
+defineProps<{
+    event: PublicEvent;
+    announcement: {
+        title: string;
+        slug: string;
+        content: string;
+        publishedAt: string | null;
+        competition: { name: string; slug: string } | null;
+    };
+    meta: PublicMeta;
+}>();
+
+const formatDate = (value: string | null): string =>
+    value
+        ? new Intl.DateTimeFormat('id-ID', {
+              dateStyle: 'long',
+              timeZone: 'Asia/Jakarta',
+          }).format(new Date(value))
+        : 'Tanggal diumumkan kemudian';
+</script>
+
+<template>
+    <Head :title="meta.title">
+        <meta
+            head-key="description"
+            name="description"
+            :content="meta.description"
+        />
+        <link head-key="canonical" rel="canonical" :href="meta.canonical" />
+        <meta head-key="og:title" property="og:title" :content="meta.title" />
+        <meta
+            head-key="og:description"
+            property="og:description"
+            :content="meta.description"
+        />
+        <meta head-key="robots" name="robots" :content="meta.robots" />
+    </Head>
+    <section class="public-page-hero public-page-hero--lavender">
+        <div class="public-container relative z-10">
+            <Link href="/announcements" class="public-back-link"
+                >← Kembali ke kabar terbaru</Link
+            >
+            <p class="public-eyebrow mt-8">
+                {{ formatDate(announcement.publishedAt) }}
+                <span v-if="announcement.competition"
+                    >· {{ announcement.competition.name }}</span
+                >
+            </p>
+            <h1
+                class="mt-4 max-w-4xl font-display text-4xl leading-tight text-brand-deep-purple sm:text-6xl"
+            >
+                {{ announcement.title }}
+            </h1>
+        </div>
+        <span class="page-hero-shape" aria-hidden="true">✦</span>
+    </section>
+    <article class="public-section public-container">
+        <div class="announcement-content">{{ announcement.content }}</div>
+        <Link href="/announcements" class="public-inline-link mt-10 inline-flex"
+            >← Kembali ke kabar terbaru</Link
+        >
+    </article>
+</template>

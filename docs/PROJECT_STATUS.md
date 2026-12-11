@@ -1,0 +1,177 @@
+# Project Status
+
+## Current phase
+
+Phase 9.5 — deployment preparation is **blocked before service installation/public exposure**. Host has 4 CPUs, 15 GiB RAM, 2.36–3.14 GiB available across observations, up to 16.2 GiB swap used, intermittent swap-in/out, and a healthy ClamAV container using about 986 MiB. Nginx/PHP-FPM are absent; ports 8080/8083 and active Cloudflared ownership are unverified. No production DB, SMTP, approved domain, rotated Tunnel token, or Access policy is ready. A private no-data release is staged with production Composer dependencies, valid Vite manifest, 64 routes and successful Composer platform checks; no `.env` or origin is present. Two focused proxy tests passed (4 assertions); full regression tests were not rerun. No system/DB/service/tunnel changes were made. See `docs/PRODUCTION_READINESS.md` and `docs/PRODUCTION_BETA.md`.
+
+Phase 9.4 — UI/UX overhaul is implemented in public, authentication, participant, and administrator interfaces. The final automated suite passed 154 tests/917 assertions; TypeScript, production build, targeted frontend format/lint, Composer validation/platform requirements, Pint, PHPStan, route listing, and migration status passed. Full-repository `npm run check` still reports formatting issues in three historical Phase 9.3.6 evidence files; they were left unchanged. Browser review was unavailable. Registration and production activation remain disabled. See `docs/UI_UX_REDESIGN.md` and `docs/UX_WRITING_GUIDELINES.md`.
+
+Phase 9.3.6 — Resource Optimization & Final Upload Verification is **partially verified**. The suite passed 154 tests/917 assertions in 19.896 seconds; frontend, Composer, Pint, PHPStan, route and local migration-status gates passed. The code streams chunk persistence, assembly, hashing and scanner transfer. Current private ClamAV is healthy with fresh signatures. New large-file/concurrency benchmarks were withheld because host swap use was approximately 14.75 GB and previous 100 MiB scanning crossed the 2 GiB available-memory safety floor. Browser tools and an isolated PLAI PHP-FPM/reverse-proxy runtime were unavailable. The operator document policy remains draft. Registration and production activation stay disabled. See `docs/PHASE_9_3_6_VERIFICATION_REPORT.md` and sanitized [evidence](evidence/phase_9_3_6/).
+
+### Phase 9.3 verification status
+
+- PHPUnit is explicitly pinned to isolated `plai_collectiva_test`; the full suite passed in this phase.
+- Read-only `migrate:status` against sanitized verified local identity (`plai_collectiva`, loopback, `local`) reports the additive document lifecycle migration `Ran`; no migration was applied this phase.
+- Public/private document behavior and fail-closed scanning remain in source. Do not treat clean scanning as a guarantee of absence of all malicious content.
+- Outstanding: safe 100/250/500 MiB remeasurement, concurrency stages, browser recovery E2E, isolated FPM/proxy effective limits, explicit operator policy approval, production storage/backup/monitoring and organizer privacy/consent/retention approvals.
+
+Phase 9.2.1 — Competition Business Rules Finalization is implemented and locally verified. The developer reports that the additive migration and 2027 business-rules seeder completed successfully and all tests passed after correcting the database-seeder test to check 2026 and 2027 editions separately. The earlier run showed 131 tests; the final assertion count was not supplied. Static checks (Pint, PHPStan 0 errors, frontend check 143 formatted/97 linted, TypeScript, build, Composer validation/platform requirements, and 56-route listing) passed. Browser verification remains outstanding. Registration and finalist selection remain off. Application-layer encryption of sensitive identifiers is not implemented; encrypted database/storage volumes and backups must be verified before production data collection. This phase verification does not establish production readiness. See `docs/PHASE_9_2_1_IMPLEMENTATION_REPORT.md`.
+
+Phase 9.1 — Official Event Information Integration is implemented in source and awaits local database-backed and browser verification. It adds an idempotent draft-only 2027 event information seeder, date-only timeline serialization, competition date cards, participant schedule links, official FAQ/home copy, source discrepancy documentation, and focused regression tests. `php artisan route:list` passed (56 routes); Composer validation/platform checks, Pint, PHPStan (0 errors), frontend lint/format (135 formatted files, 97 linted), TypeScript, and production build passed. `php artisan test` discovered 126 tests: 2 passed (6 assertions) and 124 failed during PostgreSQL setup because `127.0.0.1:5432` refused the isolated `plai_collectiva_test` connection; no database-backed assertion ran. No database migration, development seeding, publication, or registration activation was performed. Browser verification is unavailable. Organizer confirmation remains required for the closing date and complete registration/privacy rules. See `docs/PHASE_9_1_IMPLEMENTATION_REPORT.md`.
+
+Phase 9.0.1 — Navigation & Page Completion is implemented. Three dedicated public pages (`/about`, `/faq`, `/contact`) were added; public navigation and footer now target dedicated destinations; competition detail pages include competition-scoped schedules and related published competitions; timelines show date-derived state labels. Participant and administrator navigation was audited and retained with existing middleware. Real competition registration and admin review transitions remain blocked by unresolved organizer rules.
+
+Phase 9.0.1 verification in this workspace: `php artisan route:list --except-vendor` listed 56 routes including the new public routes. `npm run build`, `npm run types:check`, and `npm run check` passed; the final lint/format check covered 132 formatted files and 97 linted files. Pint passed and PHPStan passed with zero errors. `php artisan test` discovered 124 tests: 2 passed (6 assertions) and 122 errored during database setup because PostgreSQL at `127.0.0.1:5432` refused the isolated `plai_collectiva_test` connection; no database-backed assertion ran. Browser surface inventory returned no connected browser/apps. No database migrations or Git commands were run.
+
+The application is not production-ready: registration and review remain fail-closed pending organizer rules and privacy decisions; full database-backed tests and browser verification must be rerun locally.
+
+## Phase 8 status (previous)
+
+Phase 8 — Testing, Security Hardening & Production Readiness Audit is in progress. Phase 7 provides an administrator management foundation. Phase 9.2.1 resolves registration capacity as unlimited; submitted registration approval/rejection can now proceed under that explicit policy, while revision still needs a configured deadline. This does not activate registration or resolve privacy/consent requirements. The developer reports the audit migration was applied locally. This execution environment cannot connect to PostgreSQL, so full database-backed verification must be rerun locally.
+
+## Phase 8 audit status
+
+- Added app-wide browser security headers (`nosniff`, `DENY`, strict-origin referrer policy, restricted camera/microphone/geolocation) and HSTS only for HTTPS production requests. Two isolated unit tests pass (6 assertions).
+- Changed `.env.example` to default `APP_DEBUG=false`; the existing `.env` was not read or modified.
+- Reduced administrator registration queue Inertia props to the small set of fields shown in the queue and added a DB-backed regression test. That test awaits local rerun.
+- Added explicit private/no-store and nosniff headers to participant document downloads.
+- Static review found no request-derived raw SQL fragments or public participant-document URL. The only Vue `v-html` is for the Fortify-generated QR SVG; CSP enforcement is deferred until browser regression testing is available.
+- Production launch remains **no-go**: admin review and real registration are blocked by unresolved organizer rules/privacy decisions; full DB tests, browser checks, independent PostgreSQL concurrency tests, dependency advisory feeds, and restore test remain outstanding.
+- Composer and npm advisory feeds were inaccessible due DNS/network failure; no dependencies changed.
+- Current `php artisan test`: Pest reports 121 tests, 2 passed and 119 database-setup errors, 6 assertions total. The 2 isolated security-header unit tests pass; the rest cannot connect to `plai_collectiva_test` at `127.0.0.1:5432`. `php artisan test --list-tests` shows 119 test entries before Pest data-provider expansion.
+
+## Phase 7 implementation (historical status; see Phase 9.2.1 for current review behavior)
+
+- Added a responsive, role-separated admin layout and event-scoped dashboard. Metrics are grouped by actual registration status and selected event edition; readiness uses the existing Phase 5 `RegistrationAvailability` resolver.
+- Added event edition creation/edit/publication controls, competition creation/edit/configuration/publication controls, scoped requirement management, timeline management, and announcement draft/publication editing. New events and competitions always begin as drafts; publishing information does not activate registration. Historical rows are not hard-deleted.
+- Added paginated registration list with event/competition/status filters and bounded search, administrator detail, and private authorized document attachment download. Review mutations are deliberately blocked server-side while quota reservation/release semantics are unresolved; the interface explains the blocker.
+- Added an additive append-only-by-application `admin_audits` table and protected activity list. Supported content mutations and their audit rows share transactions; document downloads are audited without file metadata/path/content.
+- Preserved all admin route middleware (`auth`, `verified`, `role:admin`, `admin.2fa`), shared security enrollment routes, participant ownership, publication scopes, and the fail-closed registration availability resolver.
+- CSV export and review outcome email notifications are deferred. No activation override, invented quota policy, or destructive CRUD was added.
+- Added 5 focused Phase 7 tests in `AdminManagementTest`.
+- Organizer blockers remain: quota unit/consuming statuses/reservation and release, duplicate registrations, eligibility/team rules, deadlines, required declarations/consent, privacy/guardian consent, and retention/deletion. Review state mutations are intentionally disabled until quota effects and the revision workflow can be safely enforced.
+
+### Phase 7 verification (historical)
+
+- `php artisan about`: passed (Laravel 13.46.0, PHP 8.5.13, local environment, PostgreSQL configured).
+- `php artisan route:list --except-vendor`: passed, 53 routes. `php artisan route:list -vv --path=admin`: passed, 27 admin routes; each shows `auth`, `verified`, `role:admin`, `admin.2fa`, and document downloads additionally show throttling.
+- PHP syntax checks: passed. `composer validate` and `composer check-platform-reqs`: passed.
+- Pint (`composer run lint:check`): passed. PHPStan (`composer run types:check`): passed with zero errors.
+- `npm run check`: passed (120 files formatted, 94 linted without warnings). `npm run types:check`: passed. `npm run build`: passed; existing optional Fontaine optimization notice only.
+- The developer reported applying the audit migration locally and subsequently reported the full suite passing after the two participant dashboard fixtures were corrected to satisfy PostgreSQL constraints.
+- The audit execution environment still cannot reconnect to the developer's local PostgreSQL server. No migration, seed, or destructive database command was run by this agent.
+- Browser verification unavailable because this workspace has no connected browser surface.
+- No Git commands were run.
+
+The audit migration is reported applied locally. Confirm `phpunit.xml` still targets `plai_collectiva_test`, then rerun the current suite to verify Phase 8's new Inertia data-minimization regression test.
+
+## Phase 2 prerequisite verification
+
+- Phase 2 schema is present: users.role, events, competitions, requirements, registrations, members, private document metadata, timelines, and announcements.
+- Developer-provided local output confirms all eight migrations are applied, the 2026 draft event and four draft competitions seeded, and 62 Phase 2 baseline tests passed (190 assertions). These are Phase 2 results, not Phase 3 results.
+- `UserRole` is a string-backed enum with `participant` and `admin`; existing Fortify features include registration, reset, email verification, and confirmed/password-confirmed two-factor authentication.
+- The developer confirms Phase 5 verification succeeded after its test corrections. The last reported Phase 5 suite contained 108 tests; Phase 6 adds five dashboard tests, and the current discovered suite contains 113.
+
+## Implemented
+
+- Bound role-aware Fortify login, post-2FA, and email-verification responses with same-origin, role-allowlisted intended destinations.
+- Added `role` and `admin.2fa` middleware; split `/dashboard` and `/admin` routes while retaining the Starter Kit `dashboard` route name.
+- Enforced email verification on participant/admin dashboard routes. Admin routes and admin management policies require confirmed 2FA; administrators cannot disable 2FA through the Fortify endpoint.
+- Added authenticated admin provisioning with hidden password prompts, validation, hashing, role assignment, and an email-verification notification. No admin is seeded.
+- Inertia auth props now serialize only user id, name, email, role, and verification timestamp.
+- Added model policies for all Phase 2 domain models, with owner-derived registration/member/document viewing and fail-closed registration mutation defaults.
+- Added password reset request/submission throttling, Indonesian translations, Indonesian authentication/security screens, and minimal role-specific dashboards.
+- Disabled self-service account deletion until participant data retention/deletion policy is approved; email changes now reset verification and send a new verification notification.
+- Hotfix: removed fresh-password middleware from the authenticated, verified security settings page so admins can reach enrollment. Fortify's sensitive 2FA routes remain password-confirmed; recovery codes are no longer fetched automatically on page mount.
+- Follow-up diagnosis from the developer's browser screenshot and account check: the account is `admin`, verified, and has no confirmed 2FA. The shared Dashboard link targeted participant-only `/dashboard`, which correctly returned 403. Shared sidebar/header/welcome dashboard links now select `/admin` for admin accounts; `/admin` redirects an admin without confirmed 2FA to security enrollment.
+- Hotfix regression coverage exercises admin enrollment through Fortify password confirmation, activation, QR/setup key retrieval, valid code confirmation, and admin route access; also covers security settings before password confirmation and Fortify's authentication/password-confirmation guards.
+- Phase 4 adds published-event public routes, server-serialized public data, branded landing/list/detail/timeline/announcement pages, role-aware authentication links, and empty pre-launch states. Only public model scopes are used; participant registration data is not queried by public routes.
+- Phase 4 adds accessible responsive public navigation, original CSS geometric art, Indonesian date labels, reduced-motion behavior, SEO metadata, and noindex metadata for pre-launch/authenticated/auth pages. The user-provided transparent PLAI logo is now stored at `public/images/plai-logo.png` and used with the COLLECTIVA wordmark.
+- Phase 4 public website tests cover draft/public visibility, latest-event selection, slug scoping, timeline ordering, announcement publication windows, empty states, non-registerable configuration, and data minimization.
+- Added `docs/PUBLIC_WEBSITE.md`, `docs/DESIGN_SYSTEM.md`, and `docs/CONTENT_REQUIREMENTS.md`; updated README, AGENTS.md, and this status file.
+- Added `docs/AUTHENTICATION.md` and `docs/AUTHORIZATION.md`; updated AGENTS.md, README.md, BUSINESS_RULES.md, and this status file.
+
+## Phase 5 implementation (historical status; see Phase 9.2.1 for current approved fee and capacity rules)
+
+- Added a fail-closed registration availability resolver. Current seeded event and competitions remain drafts/unconfigured, so no participant registration CTA or draft creation is enabled.
+- Added protected participant registration routes for listing, starting/resuming drafts, identity editing, member management, configured document upload/download/deletion, review, and submission. Routes require authentication, verified email, participant role, ownership, scoped nested resources, CSRF, and throttling for mutations/downloads.
+- Added transactional actions for starting and submitting registrations, owner-scoped policies, server-side request validation, private document lifecycle handling, safe registration codes from the existing model strategy, and post-commit submission notification.
+- Added minimal participant registration pages and shared member/document components using the existing design tokens. Public competition details use the same availability resolver; no fake active registration CTA is shown.
+- Added `docs/REGISTRATION_SYSTEM.md`, `docs/DOCUMENT_STORAGE.md`, and `docs/REGISTRATION_BUSINESS_RULES.md`; updated this status, README, AGENTS.md, authorization/public website/database documentation, and business rules.
+- No migration, seed, account credential, or database reset was performed. Existing Phase 2 schema was sufficient.
+- Organizer decisions still block activation: quota unit and reservation/release policy, per-account duplicate/multi-competition policy, official eligibility/team rules, schedules, required documents/declarations and consent, revision/withdrawal rules, privacy notice/guardian consent where applicable, and retention/deletion.
+
+## Phase 5 verification in this workspace
+
+- `php artisan about`: passed; Laravel 13.46.0, PHP 8.5.13, locale `id`, timezone `Asia/Jakarta`.
+- `php artisan route:list --except-vendor`: passed; application routes include the participant registration endpoints.
+- `php artisan migrate:status`: blocked because this sandbox cannot connect to local PostgreSQL at `127.0.0.1:5432`; no migration was run.
+- `php artisan test`: Pest discovered 108 tests, but test setup could not connect to isolated `plai_collectiva_test` (0 assertions). This is an environment block, not a passing or assertion-failing test result.
+- `composer validate` and `composer check-platform-reqs`: passed. Composer emitted a non-fatal warning that its cache directory is not writable in this environment.
+- Pint (`composer run lint:check`): passed. PHPStan (`composer run types:check`): passed with zero errors.
+- `npm run check`: passed (104 files). `npm run types:check`: passed. `npm run build`: passed; Vite reported only the optional Fontaine optimization notice.
+- PHP syntax checks for new PHP files passed. Browser smoke testing was unavailable because no browser/app surface was connected; no visual or interaction result is claimed.
+- No Git commands were run.
+
+## Follow-up fixes from developer's PostgreSQL test run
+
+- The developer's full run reached all 108 tests: 105 passed and three failed. One authorization assertion still expected the Phase 3 fail-closed policy after Phase 5 intentionally enabled an owner's draft updates; the test now expects the owner to edit their own draft and still denies another participant. This preserves the new workflow's intended policy.
+- The unverified-route test used `User::factory()->create()`, whose default state is verified. It now uses `User::factory()->unverified()` so it exercises the intended middleware behavior.
+- The public availability status now consistently reads `Informasi pendaftaran menyusul`, matching the public website test and competition card fallback.
+- The fixes were followed by Pint, PHPStan, frontend formatting/lint, TypeScript, and production build; all passed. The developer later confirmed Phase 5 verification succeeded. The earlier 105/108 output is retained as historical context, not the final Phase 5 result; the exact final Phase 5 output was not supplied here.
+
+## Phase 6 implementation
+
+- Replaced the participant dashboard placeholder with owner-scoped summary counts across all event editions, recent registrations, independent action-required records, upcoming schedules, and latest published announcements. All summaries use real application records; no chart, fake count, or in-app notification history was added.
+- Added `Participant\DashboardController` and retained the protected named `/dashboard` route. Registration status aggregation is grouped in SQL; recent/action records and public information are bounded and serialized explicitly.
+- Added a responsive participant app shell with branded desktop sidebar, mobile navigation, active links, account/profile/security links, logout, skip link, and accessible flash status. The shared settings app shell now uses participant-specific links and PLAI branding for participant accounts; admin route protections remain unchanged.
+- Added central status labels/tones, progress state derived from actual status/submission timestamp, revision notices, document requirement completion display, private download links, and safe owner-only detail information.
+- Refined the registration list and detail actions to display continuation/revision links only when status and the shared fail-closed availability service permit them. Current draft actions show their blocking reason; actual registration activation remains off.
+- Schedule and announcement queries use the latest publicly visible event, exclude unpublished competition content/future announcements, format dates in `Asia/Jakarta`, and support empty states.
+- Added `docs/PARTICIPANT_DASHBOARD.md` and updated README, AGENTS.md, design system, authorization, registration system, and this status file. No migration or seed changes were made.
+- Added `ParticipantDashboardTest` for access control, owner-only counts, zero-data states, publication filtering, and revision note visibility. Existing Phase 5 tests were reviewed; owner draft editing remains allowed only for the owner and only the documented editable statuses, while another participant remains denied.
+
+## Phase 6 verification in this workspace
+
+- `php artisan about`: passed; Laravel 13.46.0, PHP 8.5.13, PostgreSQL configured, timezone `Asia/Jakarta`.
+- `php artisan route:list --except-vendor`: passed; 27 application routes listed, including the participant dashboard controller and existing Phase 5 routes.
+- `php artisan test --list-tests`: discovered 113 tests. `php artisan test`: setup failed for all 113 before assertions because connection to isolated `plai_collectiva_test` at `127.0.0.1:5432` was refused (0 assertions). This is an environment block; no tests are claimed as passed or assertion-failing in this run.
+- `php artisan migrate:status`: blocked by the same unavailable PostgreSQL service; no migration was run. `phpunit.xml` remains configured for the isolated testing database.
+- `composer validate` and `composer check-platform-reqs`: passed.
+- Pint (`composer run lint:check`) and PHPStan (`composer run types:check`): passed; PHPStan reports zero errors.
+- `npm run check`: passed (109 files; no lint warnings/errors). `npm run types:check`: passed. `npm run build`: passed; Vite only noted the optional Fontaine optimization package.
+- PHP syntax checks for participant controllers/models: passed.
+- Browser inventory contains no connected browser/app surface, so browser/viewport/console verification was unavailable.
+- No migrations, seeders, credentials, or Git commands were run.
+
+## Earlier Phase 4 verification in this workspace
+
+- `php artisan about`: passed; Laravel 13.46.0, PHP 8.5.13, locale `id`, timezone `Asia/Jakarta`.
+- `php artisan route:list --except-vendor`: passed; all 13 application routes listed, including public pages and existing protected dashboards/settings. Authentication and Phase 3 route definitions remain present.
+- `composer validate`: passed. `composer check-platform-reqs`: passed.
+- Pint: passed. PHPStan (`composer run types:check`): passed with zero errors.
+- `npm run check`: passed with no lint warnings/errors (77 files). `npm run types:check`: passed. `npm run build`: passed; Vite reported only the optional existing `fontaine` optimization notice.
+- `php artisan migrate:status`: could not connect to local PostgreSQL at `127.0.0.1:5432` from this sandbox; no migration was run.
+- `php artisan test`: Pest discovered 98 tests but all were blocked before setup by the same PostgreSQL connection failure to isolated database `plai_collectiva_test` (0 assertions). This does not establish whether assertions pass or fail; rerun from the developer terminal.
+- Browser verification was unavailable: no browser or app surface is connected in this environment. No screenshot, viewport, interaction, or console result is claimed.
+- No seeders, migrations, administrator commands, credentials, or Git commands were run during Phase 4.
+
+## Follow-up fix from developer test run
+
+- The developer's PostgreSQL-backed run reported 96 passing tests and two failures in `PublicWebsiteTest`: timeline and announcement serialization passed PostgreSQL `CarbonImmutable` values to a helper typed only for `Illuminate\Support\Carbon`.
+- `PublicWebsiteController::isoDate()` now accepts `DateTimeInterface` and formats it as ISO 8601, covering both mutable and immutable Carbon values.
+- After the fix, PHP syntax, Pint, and PHPStan passed. The sandbox still cannot connect to `plai_collectiva_test`, so the public feature tests could not be rerun here. Run `php artisan test --filter=PublicWebsiteTest` locally to verify the two regressions, then run the full suite.
+
+## Prior phase verification notes
+
+- Developer-provided Phase 2 output confirmed eight migrations applied and 62 tests passing (190 assertions).
+- Phase 3 hotfix tests and browser checks could not be fully verified from the sandbox. The previous local test run reported 89 tests blocked on PostgreSQL, and the browser's precise 403 request was not captured. The security fix and route behavior are documented in the authentication/authorization sections; rerun the checks locally.
+- Browser smoke testing and production SMTP delivery remain unverified.
+
+## Required local verification
+
+This is historical Phase 8 guidance. The Phase 7 `admin_audits` migration was reported applied by the developer; Phase 9.3 uses a separate additive migration. For current checks, see the Phase 9.3 status at the top of this document. Registration activation remains blocked by unresolved privacy, consent, retention, schedule, and competition decisions; explicit unlimited quota is approved and must not be treated as unresolved.
+
+## Recommended next phase
+
+Phase 8 — Testing, Security Hardening, and Production Readiness Audit. First apply the reviewed audit migration locally, run the PostgreSQL test suite, complete browser verification, and resolve organizer decisions before considering registration/review operations for real participants.

@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import ParticipantLayout from '@/layouts/ParticipantLayout.vue';
+
+defineOptions({ layout: ParticipantLayout });
+
+const props = defineProps<{
+    competition: {
+        id: number;
+        name: string;
+        slug: string;
+        eventYear: number | null;
+        registrationType: string | null;
+    };
+    availability: { available: boolean; status: string; reason: string | null };
+}>();
+
+const form = useForm({ registration: '' });
+const start = () =>
+    form.post(`/competitions/${props.competition.id}/registrations`);
+</script>
+
+<template>
+    <Head :title="`Mulai Pendaftaran — ${competition.name}`" />
+    <section
+        class="mx-auto max-w-3xl rounded-3xl border border-brand-ink/10 bg-white p-6 shadow-sm sm:p-9"
+    >
+        <p class="text-sm font-bold text-brand-purple uppercase">
+            PLAI COLLECTIVA {{ competition.eventYear ?? '' }}
+        </p>
+        <h1 class="mt-2 font-display text-3xl text-brand-deep-purple">
+            {{ competition.name }}
+        </h1>
+        <p class="mt-4 leading-7">
+            Pendaftaran dimulai setelah kamu menekan tombol di bawah. Kamu bisa
+            menyimpan data sedikit demi sedikit selama periode pendaftaran.
+        </p>
+        <div
+            v-if="!availability.available"
+            class="mt-6 border-2 border-brand-ink bg-brand-lavender p-4"
+            role="status"
+        >
+            <p class="font-bold">Pendaftaran belum dibuka</p>
+            <p class="mt-2">
+                {{
+                    availability.reason ||
+                    'Pantau pengumuman resmi untuk kabar berikutnya.'
+                }}
+            </p>
+        </div>
+        <button
+            v-else
+            type="button"
+            class="public-button public-button--gold mt-6"
+            :disabled="form.processing"
+            @click="start"
+        >
+            {{ form.processing ? 'Memproses…' : 'Mulai pendaftaran' }}
+        </button>
+        <p
+            v-if="form.errors.registration"
+            class="mt-3 text-sm font-semibold text-red-800"
+            role="alert"
+        >
+            {{ form.errors.registration }}
+        </p>
+        <Link href="/competitions" class="mt-6 inline-flex font-bold underline"
+            >Kembali ke perlombaan</Link
+        >
+    </section>
+</template>
