@@ -27,7 +27,8 @@ const page = usePage();
                     Politeknik Artificial Intelligence Budi Mulia Dua
                 </p>
                 <p class="mt-1 text-xs leading-6 text-white/75">
-                    Informasi edisi dan jadwal mengikuti pengumuman resmi panitia.
+                    Informasi edisi dan jadwal mengikuti pengumuman resmi
+                    panitia.
                 </p>
             </div>
             <div>
@@ -124,9 +125,7 @@ const page = usePage();
             <div
                 class="public-container flex flex-col gap-2 py-5 text-xs text-white/75 sm:flex-row sm:items-center sm:justify-between"
             >
-                <span
-                    >© {{ new Date().getFullYear() }} PLAI COLLECTIVA</span
-                >
+                <span>© {{ new Date().getFullYear() }} PLAI COLLECTIVA</span>
                 <span>Politeknik Artificial Intelligence Budi Mulia Dua</span>
             </div>
         </div>
