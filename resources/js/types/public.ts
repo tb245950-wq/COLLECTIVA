@@ -22,6 +22,7 @@ export type PublicCompetition = {
     shortDescription: string | null;
     status: 'published' | 'closed' | 'cancelled';
     registrationStatus: string;
+    eligibleLevels: string[];
     registrationFeeIdr: number;
     registrationAvailable: boolean;
     registrationUnavailableReason: string | null;
@@ -59,4 +60,29 @@ export type PublicAnnouncement = {
     content?: string;
     publishedAt: string | null;
     competition: { name: string; slug: string } | null;
+};
+
+export type PartnerTile = {
+    name: string;
+    logo: string;
+    website: string | null;
+    description: string | null;
+};
+
+export type PartnerGroup = {
+    name: string;
+    priority: number;
+    partners: PartnerTile[];
+};
+export type GalleryPhoto = {
+    src: string;
+    alt: string;
+    caption: string;
+    width: number;
+    height: number;
+};
+
+export type CompetitionNavigation = {
+    preview: boolean;
+    items: Pick<PublicCompetition, 'slug' | 'name' | 'shortDescription'>[];
 };

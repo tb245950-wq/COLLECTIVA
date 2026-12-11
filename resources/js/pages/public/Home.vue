@@ -1,19 +1,29 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
+import { ArrowUpRight } from '@lucide/vue';
+import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
 import ArenaBadge from '@/components/public/home/ArenaBadge.vue';
 import BrutalButton from '@/components/public/BrutalButton.vue';
-import { useHomeMotion } from '@/composables/useHomeMotion';
-import { OFFICIAL_EVENT_FACTS, resolveArenas } from '@/lib/collectiva2027';
-import type { ArenaKey } from '@/lib/collectiva2027';
+import CompetitionCard from '@/components/public/CompetitionCard.vue';
+import EventGallery from '@/components/public/EventGallery.vue';
+import PartnerShowcase from '@/components/public/PartnerShowcase.vue';
+import SectionHeading from '@/components/public/SectionHeading.vue';
+import TimelineItem from '@/components/public/TimelineItem.vue';
 import type {
     CategoryPreview,
+    GalleryPhoto,
+    PartnerGroup,
     PublicAnnouncement,
     PublicCompetition,
     PublicEvent,
     PublicMeta,
     PublicTimelineItem,
 } from '@/types/public';
+import { resolveArenas } from '@/lib/collectiva2027';
+import { useHomeMotion } from '@/composables/useHomeMotion';
+
+const homeRoot = ref<HTMLElement | null>(null);
 
 const props = defineProps<{
     event: PublicEvent | null;
@@ -21,581 +31,440 @@ const props = defineProps<{
     categoryPreviews: CategoryPreview[];
     timelines: PublicTimelineItem[];
     announcements: PublicAnnouncement[];
+    partnerGroups: PartnerGroup[];
+    gallery: GalleryPhoto[];
     meta: PublicMeta;
 }>();
-
-const homeRoot = useTemplateRef<HTMLElement>('homeRoot');
-useHomeMotion(homeRoot);
-
-const eventYear = computed(
-    () => props.event?.year ?? OFFICIAL_EVENT_FACTS.year,
+const openCompetition = computed(() =>
+    props.competitions.find(
+        (c) => c.registrationAvailable && c.registrationStartUrl,
+    ),
 );
-
+const eligibility = computed(() =>
+    props.competitions.filter((c) => c.eligibleLevels.length),
+);
 const arenas = computed(() =>
     resolveArenas(props.competitions, props.categoryPreviews),
 );
-
-// Registration follows the backend flags only, never an assumed date.
-const anyRegistrationOpen = computed(() =>
-    props.competitions.some(
-        (c) => c.registrationAvailable && Boolean(c.registrationStartUrl),
-    ),
-);
-
-const primaryCta = computed(() =>
-    anyRegistrationOpen.value
-        ? { label: 'Daftar Sekarang', href: '/competitions' }
-        : { label: 'Pilih Arenamu', href: '#arena' },
-);
-
-// Homepage copy stays short on purpose. Full rules live on the detail pages.
-const ARENA_COPY: Record<ArenaKey, { line: string; date: string }> = {
-    flaghunt: {
-        line: 'Bongkar celah, rebut flag. Adu logika dan kerja tim di lomba keamanan siber.',
-        date: '14',
-    },
-    clash: {
-        line: 'Lima pemain, satu arena. Bawa strategi Mobile Legends sekolahmu.',
-        date: '15',
-    },
-    plaithon: {
-        line: 'Dari masalah nyata jadi solusi teknologi. Pitching idemu di depan juri.',
-        date: '16',
-    },
-    sonic: {
-        line: 'Bawa band sekolahmu naik panggung Auditorium PLAI BMD.',
-        date: '17',
-    },
-};
-
-const arenaByKey = (key: ArenaKey) =>
-    arenas.value.find((a) => a.key === key) ?? arenas.value[0];
-
-const dateStrip = computed(() =>
-    (['flaghunt', 'clash', 'plaithon', 'sonic'] as const).map((key) => ({
-        key,
-        day: ARENA_COPY[key].date,
-        name: arenaByKey(key).name,
-    })),
-);
-
-const heroObjects: { key: ArenaKey; cls: string; depth: number }[] = [
-    { key: 'flaghunt', cls: 'hero-obj--a', depth: 26 },
-    { key: 'clash', cls: 'hero-obj--b', depth: 38 },
-    { key: 'plaithon', cls: 'hero-obj--c', depth: 18 },
-    { key: 'sonic', cls: 'hero-obj--d', depth: 32 },
+useHomeMotion(homeRoot);
+const date = (value: string) =>
+    new Intl.DateTimeFormat('id-ID', {
+        dateStyle: 'long',
+        timeZone: 'Asia/Jakarta',
+    }).format(new Date(value));
+const steps = [
+    [
+        'Pilih lomba',
+        'Baca ketentuan peserta, format lomba, dan daftar berkas di halaman lomba pilihanmu.',
+    ],
+    [
+        'Siapkan akun',
+        'Buat akun peserta dan verifikasi alamat email agar kamu bisa masuk ke area peserta.',
+    ],
+    [
+        'Lengkapi pendaftaran',
+        'Saat pendaftaran lomba dibuka, isi data peserta atau tim dan unggah berkas yang diminta.',
+    ],
+    [
+        'Periksa lalu kirim',
+        'Tinjau kembali isianmu. Setelah kamu mengirim pendaftaran, pantau status pemeriksaan di dasbor peserta.',
+    ],
 ];
+const faq = computed(() => [
+    [
+        'Berapa biaya pendaftarannya?',
+        !props.event || props.event.year === 2027
+            ? 'Pendaftaran PLAI COLLECTIVA 2027 gratis.'
+            : 'Lihat informasi biaya pada halaman lomba pilihanmu.',
+    ],
+    [
+        'Apakah saya perlu membentuk tim?',
+        'Lihat ketentuan lomba pilihanmu. Jumlah anggota dan peran peserta mengikuti aturan masing-masing lomba.',
+    ],
+    [
+        'Apakah unggahan berkas berarti sudah diterima?',
+        'Panitia memeriksa pendaftaran setelah kamu mengirimnya. Kamu bisa melihat hasil pemeriksaan di dasbor peserta.',
+    ],
+]);
 </script>
-
 <template>
-    <Head :title="meta.title">
-        <meta
+    <Head :title="meta.title"
+        ><meta
             head-key="description"
             name="description"
-            :content="meta.description"
-        />
-        <link head-key="canonical" rel="canonical" :href="meta.canonical" />
-        <meta head-key="og:title" property="og:title" :content="meta.title" />
-        <meta
-            head-key="og:description"
+            :content="meta.description" /><link
+            head-key="canonical"
+            rel="canonical"
+            :href="meta.canonical" /><meta
+            head-key="robots"
+            name="robots"
+            :content="meta.robots" /><meta
+            property="og:title"
+            :content="meta.title" /><meta
             property="og:description"
-            :content="meta.description"
-        />
-        <meta head-key="og:type" property="og:type" content="website" />
-        <meta head-key="robots" name="robots" :content="meta.robots" />
-    </Head>
-
-    <div ref="homeRoot" class="hf">
-        <!-- 01 HERO -->
-        <section class="hf-hero" aria-labelledby="hero-heading" data-hero-root>
-            <div class="public-container hf-hero__layout">
-                <div class="hf-hero__copy">
-                    <p class="hf-hero__label" data-hero="label">
-                        PLAI COLLECTIVA {{ eventYear }}
-                    </p>
-
-                    <h1 id="hero-heading" class="hf-hero__title">
-                        <span class="hf-mask"
-                            ><span class="hf-mask__in" data-hero="line"
-                                >Empat Arena.</span
-                            ></span
-                        >
-                        <span class="hf-mask"
-                            ><span class="hf-mask__in" data-hero="line"
-                                >Satu Panggung.</span
-                            ></span
-                        >
-                        <span class="hf-mask"
-                            ><span
-                                class="hf-mask__in hf-hero__accent"
-                                data-hero="line"
-                                >Momenmu.</span
-                            ></span
-                        >
-                    </h1>
-
-                    <p class="hf-hero__sub" data-hero="sub">
-                        Lomba untuk pelajar SMA, SMK, dan MA. Retas, tanding,
-                        bikin, atau manggung. Pilih satu, ajak timmu.
-                    </p>
-
-                    <p class="hf-hero__meta" data-hero="sub">
-                        <span>14–17 Januari 2027</span>
-                        <span>Auditorium PLAI BMD</span>
-                        <strong>Gratis semua cabang</strong>
-                    </p>
-
-                    <div class="hf-hero__actions">
-                        <div data-hero="cta">
-                            <BrutalButton
-                                :href="primaryCta.href"
-                                tone="gold"
-                                size="lg"
-                            >
-                                <span>{{ primaryCta.label }}</span>
-                            </BrutalButton>
-                        </div>
-                        <div data-hero="cta">
-                            <BrutalButton
-                                href="#jadwal"
-                                tone="ghost-light"
-                                size="lg"
-                            >
-                                <span>Lihat Jadwal</span>
-                            </BrutalButton>
-                        </div>
-                    </div>
-
-                    <p
-                        v-if="!anyRegistrationOpen"
-                        class="hf-hero__status"
-                        data-hero="cta"
-                        role="status"
-                    >
-                        Pendaftaran di website belum dibuka.
-                        <Link href="/announcements">Pantau pengumuman</Link>
-                    </p>
-                </div>
-
-                <div class="hf-art" aria-hidden="true">
-                    <svg
-                        class="hf-art__ring"
-                        viewBox="0 0 200 200"
-                        fill="none"
-                        data-hero="ring"
-                    >
-                        <circle
-                            cx="100"
-                            cy="100"
-                            r="96"
-                            stroke="#b5e8f2"
-                            stroke-opacity=".55"
-                            stroke-width="1.5"
-                            stroke-dasharray="3 9"
-                            stroke-linecap="round"
-                        />
-                    </svg>
-
-                    <div class="hf-art__emblem" data-hero="emblem">
-                        <svg viewBox="0 0 200 200" fill="none">
-                            <polygon
-                                points="100,6 194,100 100,194 6,100"
-                                fill="#fbb83b"
-                                stroke="#22353b"
-                                stroke-width="3"
-                            />
-                            <polygon
-                                points="100,30 170,100 100,170 30,100"
-                                fill="none"
-                                stroke="#22353b"
-                                stroke-width="2"
-                                stroke-dasharray="4 6"
-                            />
-                            <text
-                                x="100"
-                                y="98"
-                                text-anchor="middle"
-                                font-family="var(--font-display)"
-                                font-size="30"
-                                fill="#37265f"
-                            >
-                                PLAI
-                            </text>
-                            <text
-                                x="100"
-                                y="128"
-                                text-anchor="middle"
-                                font-family="var(--font-display)"
-                                font-size="26"
-                                fill="#8f1eae"
-                            >
-                                {{ eventYear }}
-                            </text>
-                        </svg>
-                    </div>
-
-                    <div
-                        v-for="obj in heroObjects"
-                        :key="obj.key"
-                        class="hf-art__layer"
-                        :class="obj.cls"
-                        :data-depth="obj.depth"
-                        data-hero="layer"
-                    >
-                        <div class="hf-art__obj" data-hero="obj">
-                            <ArenaBadge :arena="obj.key" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 02 FOUR ARENAS -->
-        <section id="arena" class="hf-arenas">
+            :content="meta.description" /><meta
+            property="og:type"
+            content="website"
+    /></Head>
+    <div ref="homeRoot" class="home-festival">
+        <section class="festival-cover">
             <div class="public-container">
-                <h2 class="hf-display hf-arenas__title">
-                    <span class="hf-mask"
-                        ><span class="hf-mask__in" data-reveal="mask"
-                            >Pilih</span
+                <div class="festival-mast">
+                    <span>PLAI COLLECTIVA</span
+                    ><span>EDISI {{ event?.year ?? 2027 }}</span>
+                </div>
+                <div class="festival-spread">
+                    <div class="min-w-0">
+                        <p class="public-eyebrow text-brand-purple">
+                            Festival kompetisi pelajar
+                        </p>
+                        <h1>Ide besar.<br /><em>Aksi nyata.</em></h1>
+                        <p class="mt-6 max-w-md text-lg leading-relaxed">
+                            Dari teka-teki digital sampai panggung musik,
+                            temukan ruang untuk mencoba idemu bersama pelajar
+                            lain.
+                        </p>
+                        <div
+                            class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"
+                        >
+                            <BrutalButton href="/competitions"
+                                >Jelajahi lomba
+                                <ArrowUpRight
+                                    aria-hidden="true"
+                                    :size="17" /></BrutalButton
+                            ><a class="festival-link" href="#tentang"
+                                >Kenalan dengan COLLECTIVA</a
+                            >
+                        </div>
+                    </div>
+                    <img
+                        class="cover-art"
+                        src="/images/collectiva/hero/suara.svg"
+                        alt=""
+                        width="620"
+                        height="500"
+                        fetchpriority="high"
+                    />
+                </div>
+                <div class="festival-imprint">
+                    <span
+                        >Politeknik Artificial Intelligence Budi Mulia Dua</span
+                    ><span v-if="event?.startsAt"
+                        >{{ date(event.startsAt)
+                        }}<template
+                            v-if="
+                                event.endsAt &&
+                                date(event.startsAt) !== date(event.endsAt)
+                            "
+                        >
+                            – {{ date(event.endsAt) }}</template
                         ></span
+                    ><span v-else-if="!event"
+                        >Informasi edisi sedang disiapkan</span
                     >
-                    <span class="hf-mask"
-                        ><span class="hf-mask__in" data-reveal="mask"
-                            >arenamu.</span
-                        ></span
-                    >
-                </h2>
-
-                <div class="hf-arena-grid">
-                    <!-- FLAGHUNT: terminal -->
-                    <Link
-                        :href="arenaByKey('flaghunt').detailHref"
-                        class="hf-arena hf-arena--flaghunt"
-                        data-arena="flaghunt"
-                    >
-                        <span class="hf-arena__prompt" aria-hidden="true"
-                            >$ ./flaghunt --start<i class="hf-cursor"></i
-                        ></span>
-                        <span class="hf-arena__name"> PLAI<br />FLAGHUNT </span>
-                        <span class="hf-arena__line">{{
-                            ARENA_COPY.flaghunt.line
-                        }}</span>
-                        <span class="hf-arena__go">&gt; masuk_arena</span>
-                        <svg
-                            class="hf-arena__art hf-flag"
-                            viewBox="0 0 160 160"
-                            fill="none"
-                            aria-hidden="true"
-                        >
-                            <rect
-                                x="38"
-                                y="16"
-                                width="10"
-                                height="132"
-                                fill="#ffffff"
-                            />
-                            <g class="hf-flag__cloth" fill="#fbb83b">
-                                <rect x="48" y="16" width="70" height="14" />
-                                <rect x="48" y="30" width="86" height="14" />
-                                <rect x="48" y="44" width="70" height="14" />
-                                <rect x="48" y="58" width="86" height="14" />
-                                <rect x="48" y="72" width="70" height="14" />
-                                <rect
-                                    x="76"
-                                    y="30"
-                                    width="14"
-                                    height="14"
-                                    fill="#121d21"
-                                />
-                                <rect
-                                    x="104"
-                                    y="44"
-                                    width="14"
-                                    height="14"
-                                    fill="#121d21"
-                                />
-                            </g>
-                            <rect
-                                x="20"
-                                y="146"
-                                width="46"
-                                height="8"
-                                fill="#b5e8f2"
-                            />
-                        </svg>
-                    </Link>
-
-                    <!-- CLASH: versus -->
-                    <Link
-                        :href="arenaByKey('clash').detailHref"
-                        class="hf-arena hf-arena--clash"
-                        data-arena="clash"
-                    >
-                        <span class="hf-arena__versus" aria-hidden="true"
-                            >VS</span
-                        >
-                        <span class="hf-arena__name">PLAI CLASH</span>
-                        <span class="hf-arena__line">{{
-                            ARENA_COPY.clash.line
-                        }}</span>
-                        <span class="hf-arena__go">Masuk arena →</span>
-                    </Link>
-
-                    <!-- PLAITHON: blocks assemble -->
-                    <Link
-                        :href="arenaByKey('plaithon').detailHref"
-                        class="hf-arena hf-arena--plaithon"
-                        data-arena="plaithon"
-                    >
-                        <svg
-                            class="hf-arena__art hf-blocks"
-                            viewBox="0 0 160 120"
-                            fill="none"
-                            aria-hidden="true"
-                        >
-                            <rect
-                                class="hf-blocks__a"
-                                x="20"
-                                y="64"
-                                width="40"
-                                height="40"
-                                fill="#37265f"
-                            />
-                            <rect
-                                class="hf-blocks__b"
-                                x="64"
-                                y="64"
-                                width="40"
-                                height="40"
-                                fill="#8f1eae"
-                            />
-                            <rect
-                                class="hf-blocks__c"
-                                x="108"
-                                y="64"
-                                width="40"
-                                height="40"
-                                fill="#37265f"
-                            />
-                            <circle
-                                class="hf-blocks__d"
-                                cx="84"
-                                cy="36"
-                                r="24"
-                                fill="#fbb83b"
-                                stroke="#22353b"
-                                stroke-width="3"
-                            />
-                        </svg>
-                        <span class="hf-arena__name">PLAITHON</span>
-                        <span class="hf-arena__line">{{
-                            ARENA_COPY.plaithon.line
-                        }}</span>
-                        <span class="hf-arena__go">Masuk arena →</span>
-                    </Link>
-
-                    <!-- SONIC: stage -->
-                    <Link
-                        :href="arenaByKey('sonic').detailHref"
-                        class="hf-arena hf-arena--sonic"
-                        data-arena="sonic"
-                    >
-                        <span class="hf-arena__name">PLAI SONIC</span>
-                        <span class="hf-arena__line">{{
-                            ARENA_COPY.sonic.line
-                        }}</span>
-                        <span class="hf-arena__go">Masuk arena →</span>
-                        <span class="hf-eq" aria-hidden="true">
-                            <i
-                                v-for="n in 22"
-                                :key="n"
-                                :style="{
-                                    '--h': `${30 + ((n * 37) % 62)}%`,
-                                    '--d': `${(n % 7) * 90}ms`,
-                                }"
-                            ></i>
-                        </span>
-                    </Link>
                 </div>
             </div>
         </section>
 
-        <!-- 03 EXPERIENCE -->
-        <section class="hf-exp" aria-labelledby="exp-heading">
-            <div class="public-container hf-exp__layout">
-                <div>
-                    <h2 id="exp-heading" class="hf-exp__words">
-                        <span data-scrub="-1">Coba.</span>
-                        <span data-scrub="1" class="hf-exp__outline"
-                            >Tantang.</span
-                        >
-                        <span data-scrub="-1">Bikin.</span>
-                        <span data-scrub="1" class="hf-exp__outline"
-                            >Tunjukkan.</span
-                        >
-                    </h2>
-                    <p class="hf-exp__text" data-reveal="rise">
-                        Coba hal yang belum pernah kamu coba. Uji batas
-                        kemampuanmu, bikin sesuatu bareng teman, lalu tunjukkan
-                        ke semua orang.
-                    </p>
-                </div>
-
-                <div class="hf-stage" aria-hidden="true" data-reveal="stage">
-                    <svg viewBox="0 0 360 380" fill="none">
-                        <polygon
-                            data-stage="beam"
-                            points="180,0 300,300 60,300"
-                            fill="#ffffff"
-                            fill-opacity=".55"
-                        />
-                        <polygon
-                            points="40,300 320,300 350,372 10,372"
-                            fill="#37265f"
-                        />
-                        <rect
-                            x="10"
-                            y="372"
-                            width="340"
-                            height="8"
-                            fill="#22353b"
-                        />
-                        <g data-stage="figure">
-                            <rect
-                                x="62"
-                                y="236"
-                                width="52"
-                                height="64"
-                                fill="#121d21"
-                            />
-                            <rect
-                                x="64"
-                                y="238"
-                                width="48"
-                                height="8"
-                                fill="#b5e8f2"
-                            />
-                        </g>
-                        <g data-stage="figure">
-                            <polygon
-                                points="150,300 130,262 150,224 190,224 210,262 190,300"
-                                fill="#8f1eae"
-                                stroke="#22353b"
-                                stroke-width="3"
-                            />
-                        </g>
-                        <g data-stage="figure">
-                            <circle
-                                cx="236"
-                                cy="268"
-                                r="32"
-                                fill="#fbb83b"
-                                stroke="#22353b"
-                                stroke-width="3"
-                            />
-                        </g>
-                        <g data-stage="figure">
-                            <path
-                                d="M282 300V262a18 18 0 0 1 36 0v38z"
-                                fill="#ffffff"
-                                stroke="#22353b"
-                                stroke-width="3"
-                            />
-                        </g>
-                    </svg>
-                </div>
-            </div>
-        </section>
-
-        <!-- 04 EVENT HIGHLIGHTS -->
-        <section id="jadwal" class="hf-dates" aria-labelledby="dates-heading">
+        <section
+            id="arenas"
+            class="hf hf-arenas public-section"
+            aria-labelledby="arenas-title"
+        >
             <div class="public-container">
-                <h2 id="dates-heading" class="hf-dates__title hf-display">
-                    <span class="hf-mask"
-                        ><span class="hf-mask__in" data-reveal="mask"
-                            >Empat hari.</span
-                        ></span
+                <SectionHeading
+                    id="arenas-title"
+                    eyebrow="Four Arenas Experience"
+                    title="Satu festival, empat cara untuk bersinar."
+                    description="Kenali karakter setiap arena dan pilih tantangan yang paling dekat dengan minatmu."
+                />
+                <div class="hf-arena-grid mt-8">
+                    <Link
+                        v-for="arena in arenas"
+                        :key="arena.slug"
+                        :href="arena.detailHref"
+                        class="hf-arena"
+                        :class="`hf-arena--${arena.key}`"
+                        :data-arena="arena.key"
                     >
-                    <span class="hf-mask"
-                        ><span class="hf-mask__in" data-reveal="mask"
-                            >Satu panggung.</span
-                        ></span
-                    >
-                </h2>
-
-                <ol class="hf-steps">
-                    <li
-                        v-for="d in dateStrip"
-                        :key="d.key"
-                        class="hf-step"
-                        :class="`hf-step--${d.key}`"
-                        data-step
-                    >
-                        <span class="hf-step__day">{{ d.day }}</span>
-                        <span class="hf-step__body">
-                            <span class="hf-step__month">JAN</span>
-                            <span class="hf-step__name">{{ d.name }}</span>
-                        </span>
-                    </li>
-                </ol>
-
-                <div class="hf-dates__foot" data-reveal="rise">
-                    <p>
-                        <span class="hf-pin" aria-hidden="true"></span>
-                        {{ OFFICIAL_EVENT_FACTS.venue }}
-                    </p>
-                    <Link href="/timeline" class="hf-link"
-                        >Lihat jadwal lengkap →</Link
-                    >
+                        <div class="hf-arena__art">
+                            <ArenaBadge :arena="arena.key" />
+                        </div>
+                        <p class="hf-arena__line">{{ arena.category }}</p>
+                        <h3 class="hf-arena__name">{{ arena.name }}</h3>
+                        <p class="mt-3 max-w-sm text-sm leading-6">
+                            {{ arena.description }}
+                        </p>
+                        <span class="hf-arena__go" aria-hidden="true">↗</span>
+                    </Link>
                 </div>
             </div>
         </section>
+        <div class="festival-strip" aria-hidden="true">
+            <span>Berkarya</span> ✳ <span>Berkompetisi</span> ✳
+            <span>Berkolaborasi</span>
+        </div>
 
-        <!-- 05 FINAL CTA -->
-        <section class="hf-cta" aria-labelledby="cta-heading">
-            <div class="hf-cta__sun" data-cta="sun" aria-hidden="true"></div>
-            <div class="hf-cta__year" aria-hidden="true" data-cta="year">
-                {{ eventYear }}
-            </div>
-
-            <div class="hf-cta__badges" aria-hidden="true">
-                <div
-                    v-for="obj in heroObjects"
-                    :key="obj.key"
-                    class="hf-cta__badge"
-                    :class="`hf-cta__badge--${obj.key}`"
-                    data-cta="badge"
-                >
-                    <ArenaBadge :arena="obj.key" />
-                </div>
-            </div>
-
-            <div class="public-container hf-cta__inner">
-                <h2 id="cta-heading" class="hf-cta__title">
-                    <span class="hf-mask"
-                        ><span class="hf-mask__in" data-cta="line"
-                            >Siap rebut</span
-                        ></span
-                    >
-                    <span class="hf-mask"
-                        ><span class="hf-mask__in" data-cta="line"
-                            >panggungnya?</span
-                        ></span
-                    >
-                </h2>
-                <p class="hf-cta__sub" data-cta="fade">
-                    Pilih satu arena, ajak timmu, sampai ketemu di Auditorium
-                    PLAI BMD.
+        <section
+            id="tentang"
+            class="public-section public-container festival-columns"
+        >
+            <SectionHeading
+                eyebrow="Tentang COLLECTIVA"
+                title="Bukan cuma soal menang."
+            />
+            <div>
+                <p class="max-w-2xl text-lg leading-8">
+                    Di PLAI COLLECTIVA, pelajar bertemu lewat hal yang mereka
+                    sukai. Kamu bisa menguji strategi, memainkan aransemen
+                    bersama teman, atau mengubah gagasan menjadi karya yang bisa
+                    dicoba orang lain.
                 </p>
-                <div data-cta="fade">
-                    <BrutalButton href="/competitions" tone="purple" size="lg">
-                        <span>{{
-                            anyRegistrationOpen
-                                ? 'Daftar Sekarang'
-                                : 'Jelajahi Arena'
-                        }}</span>
-                    </BrutalButton>
+                <Link class="festival-link mt-4 inline-block" href="/about"
+                    >Tentang festival</Link
+                >
+                <dl
+                    class="mt-8 grid grid-cols-2 gap-5 border-t border-brand-purple/25 pt-5"
+                >
+                    <div v-if="competitions.length">
+                        <dt class="text-sm">Lomba diumumkan</dt>
+                        <dd class="festival-stat">{{ competitions.length }}</dd>
+                    </div>
+                    <div v-if="!event || event.year === 2027">
+                        <dt class="text-sm">Pendaftaran 2027</dt>
+                        <dd class="festival-stat">Gratis</dd>
+                    </div>
+                    <div v-if="event?.venue">
+                        <dt class="text-sm">Lokasi acara</dt>
+                        <dd class="mt-2 font-bold">{{ event.venue }}</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+        <section id="perlombaan" class="public-section bg-brand-lavender/55">
+            <div class="public-container">
+                <div class="section-row">
+                    <SectionHeading
+                        eyebrow="Perlombaan"
+                        title="Pilih tantanganmu."
+                        :description="
+                            competitions.length
+                                ? 'Kenali format, persyaratan, dan jadwal setiap lomba.'
+                                : 'Kenali bidang lomba COLLECTIVA. Rincian tiap lomba menyusul setelah diumumkan panitia.'
+                        "
+                    /><Link href="/competitions" class="festival-link"
+                        >Semua perlombaan ↗</Link
+                    >
                 </div>
+                <div class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    <CompetitionCard
+                        v-for="competition in competitions"
+                        :key="competition.slug"
+                        :competition="competition"
+                    />
+                    <CompetitionCard
+                        v-for="preview in categoryPreviews"
+                        :key="preview.slug"
+                        :competition="preview"
+                        preview
+                    />
+                </div>
+            </div>
+        </section>
+
+        <section class="public-section bg-brand-deep-purple text-white">
+            <div class="public-container festival-columns">
+                <div>
+                    <SectionHeading
+                        eyebrow="Kenapa ikut?"
+                        title="Coba peran baru."
+                        light
+                    />
+                    <p class="mt-5 max-w-lg leading-8">
+                        Biasanya kamu yang punya ide? Coba juga jadi orang yang
+                        mengujinya. Lewat lomba, kamu bisa berlatih membagi
+                        peran, mendengar masukan, dan mengambil keputusan
+                        bersama.
+                    </p>
+                </div>
+                <div class="border-t border-white/40 pt-5">
+                    <h2 class="font-display text-2xl text-brand-gold">
+                        Siapa yang bisa ikut?
+                    </h2>
+                    <p class="mt-4 leading-7">
+                        <template v-if="!event || event.year === 2027"
+                            >PLAI COLLECTIVA 2027 ditujukan bagi pelajar SMA,
+                            SMK, MA, dan sederajat. </template
+                        >Periksa ketentuan jenjang dan anggota tim untuk lomba
+                        pilihanmu.
+                    </p>
+                    <ul class="mt-4 space-y-2">
+                        <li v-for="c in eligibility" :key="c.slug">
+                            <Link
+                                :href="`/competitions/${encodeURIComponent(c.slug)}`"
+                                class="underline"
+                                >{{ c.name }}</Link
+                            >
+                            ·
+                            {{
+                                c.eligibleLevels
+                                    .map((level) =>
+                                        level === 'sederajat'
+                                            ? level
+                                            : level.toUpperCase(),
+                                    )
+                                    .join(', ')
+                            }}
+                        </li>
+                    </ul>
+                    <Link
+                        v-if="!eligibility.length"
+                        href="/competitions"
+                        class="mt-4 inline-block underline"
+                        >Lihat ketentuan lomba</Link
+                    >
+                </div>
+            </div>
+        </section>
+
+        <section
+            v-if="timelines.length"
+            class="public-container public-section festival-columns"
+        >
+            <div>
+                <SectionHeading
+                    eyebrow="Jadwal acara"
+                    title="Catat tanggalnya!"
+                /><Link href="/timeline" class="festival-link mt-5 inline-block"
+                    >Jadwal lengkap ↗</Link
+                >
+            </div>
+            <div class="timeline-list">
+                <TimelineItem
+                    v-for="(item, i) in timelines"
+                    :key="i"
+                    :item="item"
+                />
+            </div>
+        </section>
+        <section class="public-container public-section festival-columns">
+            <SectionHeading
+                eyebrow="Panduan peserta"
+                title="Dari pilih lomba sampai kirim data."
+            />
+            <ol class="festival-steps">
+                <li v-for="([title, body], i) in steps" :key="title">
+                    <span aria-hidden="true">{{
+                        String(i + 1).padStart(2, '0')
+                    }}</span>
+                    <div>
+                        <h3>{{ title }}</h3>
+                        <p>{{ body }}</p>
+                    </div>
+                </li>
+            </ol>
+        </section>
+        <EventGallery :photos="gallery" />
+        <section
+            v-if="announcements.length"
+            class="public-section bg-brand-blue/35"
+        >
+            <div class="public-container">
+                <div class="section-row">
+                    <SectionHeading title="Kabar dari panitia." /><Link
+                        href="/announcements"
+                        class="festival-link"
+                        >Semua pengumuman ↗</Link
+                    >
+                </div>
+                <div class="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    <AnnouncementCard
+                        v-for="item in announcements"
+                        :key="item.slug"
+                        :announcement="item"
+                    />
+                </div>
+            </div>
+        </section>
+        <section
+            v-if="partnerGroups.length"
+            id="partner"
+            class="public-section bg-brand-lavender/55"
+        >
+            <div class="public-container">
+                <SectionHeading
+                    eyebrow="Sponsor &amp; Partner"
+                    title="Bersama kami, wujudkan COLLECTIVA."
+                /><PartnerShowcase class="mt-8" :groups="partnerGroups" />
+            </div>
+        </section>
+        <section
+            class="public-section public-container festival-columns items-center"
+        >
+            <div class="organizer-print">
+                <img
+                    src="/images/collectiva/branding/plai.webp"
+                    width="512"
+                    height="512"
+                    alt="PLAI"
+                    loading="lazy"
+                />
+            </div>
+            <div>
+                <SectionHeading
+                    eyebrow="Penyelenggara"
+                    title="Politeknik Artificial Intelligence Budi Mulia Dua"
+                />
+                <p class="mt-5 max-w-xl leading-8">
+                    Melalui COLLECTIVA, Politeknik Artificial Intelligence Budi
+                    Mulia Dua mempertemukan pelajar dari berbagai sekolah untuk
+                    berkarya dan berkompetisi di bidang teknologi, musik, dan
+                    esports.
+                </p>
+                <Link href="/contact" class="festival-link mt-4 inline-block"
+                    >Informasi penyelenggara ↗</Link
+                >
+            </div>
+        </section>
+        <section class="public-section bg-brand-lavender/40">
+            <div class="public-container festival-columns">
+                <div>
+                    <SectionHeading title="Pertanyaan peserta" /><Link
+                        href="/faq"
+                        class="festival-link mt-5 inline-block"
+                        >Lihat FAQ lengkap</Link
+                    >
+                </div>
+                <div class="faq-list">
+                    <details v-for="[q, a] in faq" :key="q" class="faq-item">
+                        <summary>
+                            {{ q
+                            }}<span class="faq-plus" aria-hidden="true">+</span>
+                        </summary>
+                        <p>{{ a }}</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+        <section class="public-final-cta">
+            <div class="public-container final-cta-content">
+                <h2 class="max-w-3xl font-display text-4xl sm:text-6xl">
+                    Siap menunjukkan kemampuanmu?
+                </h2>
+                <BrutalButton
+                    :href="
+                        openCompetition
+                            ? `/competitions/${encodeURIComponent(openCompetition.slug)}`
+                            : '/competitions'
+                    "
+                    tone="light"
+                    >{{
+                        openCompetition
+                            ? 'Lihat lomba yang dibuka'
+                            : 'Jelajahi lomba'
+                    }}
+                    <ArrowUpRight aria-hidden="true" :size="17"
+                /></BrutalButton>
             </div>
         </section>
     </div>

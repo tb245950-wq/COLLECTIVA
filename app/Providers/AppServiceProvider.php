@@ -11,7 +11,9 @@ use App\Http\Responses\RoleAwareVerifyEmailResponse;
 use App\Services\Documents\ClamAvDocumentScanner;
 use App\Services\Documents\DocumentScanner;
 use App\Services\Documents\UnavailableDocumentScanner;
+use App\Support\ProductionVite;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Vite;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -32,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        if ($this->app->isProduction()) {
+            $this->app->singleton(Vite::class, ProductionVite::class);
+        }
         $this->app->singleton(LoginResponse::class, RoleAwareLoginResponse::class);
         $this->app->singleton(RegisterResponse::class, RoleAwareRegisterResponse::class);
         $this->app->singleton(PasswordConfirmedResponse::class, RoleAwarePasswordConfirmedResponse::class);

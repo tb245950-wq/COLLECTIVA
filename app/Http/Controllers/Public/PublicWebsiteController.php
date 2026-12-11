@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Public;
 use App\Models\Announcement;
 use App\Models\Competition;
 use App\Models\Event;
+use App\Models\EventPartner;
+use App\Models\PartnershipCategory;
 use App\Models\Timeline;
 use App\Services\RegistrationAvailability;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PublicWebsiteController
 {
@@ -21,7 +25,7 @@ class PublicWebsiteController
     private const array CATEGORY_PREVIEWS = [
         [
             'slug' => 'ctf',
-            'name' => 'Capture The Flag (CTF)',
+            'name' => 'PLAI FLAGHUNT',
             'eyebrow' => 'CYBERSECURITY',
             'description' => 'Uji rasa ingin tahu dan kemampuan problem solving lewat tantangan keamanan siber bergaya Jeopardy.',
             'tone' => 'purple',
@@ -29,7 +33,7 @@ class PublicWebsiteController
         ],
         [
             'slug' => 'hackathon',
-            'name' => 'Hackathon',
+            'name' => 'PLAITHON',
             'eyebrow' => 'INOVASI TEKNOLOGI',
             'description' => 'Kembangkan gagasan teknologi menjadi solusi kreatif yang menjawab tantangan.',
             'tone' => 'gold',
@@ -37,7 +41,7 @@ class PublicWebsiteController
         ],
         [
             'slug' => 'band',
-            'name' => 'Band Competition',
+            'name' => 'PLAI SONIC',
             'eyebrow' => 'MUSIK',
             'description' => 'Bawa energi dan karakter musikmu ke panggung PLAI COLLECTIVA.',
             'tone' => 'lavender',
@@ -45,9 +49,9 @@ class PublicWebsiteController
         ],
         [
             'slug' => 'mlbb',
-            'name' => 'E-Sport',
+            'name' => 'PLAI CLASH',
             'eyebrow' => 'ESPORTS',
-            'description' => 'Informasi judul permainan dan format kompetisi akan diumumkan setelah dikonfirmasi.',
+            'description' => 'Atur strategi tim dan ambil keputusan bersama di arena Mobile Legends: Bang Bang.',
             'tone' => 'blue',
             'symbol' => '5V5',
         ],
@@ -56,11 +60,12 @@ class PublicWebsiteController
     public function home(): Response
     {
         $event = $this->activeEvent();
-        $competitions = $event ? $this->publicCompetitions($event)->get() : collect();
+        $competitions = $this->publicCompetitionList($event);
 
-        return Inertia::render('public/Home', [
+        return $this->publicPage('public/Home', $event, [
             'event' => $this->eventData($event),
-            'competitions' => $competitions->map(fn (Competition $competition): array => $this->competitionCard($competition))->values(),
+            'partnerGroups' => $event ? $this->partnerGroups($event) : [],
+            'gallery' => $event ? (config('collectiva.galleries', [])[$event->slug] ?? []) : [],
             'categoryPreviews' => $competitions->isEmpty() ? self::CATEGORY_PREVIEWS : [],
             'timelines' => $event ? $this->timelineData($event, 4) : [],
             'announcements' => $event ? $this->announcementData($event, 3) : [],
@@ -69,33 +74,55 @@ class PublicWebsiteController
                 'Temukan ruang untuk berkreasi, berkompetisi, dan berkolaborasi bersama PLAI COLLECTIVA, acara Politeknik Artificial Intelligence Budi Mulia Dua.',
                 $event === null ? 'noindex,follow' : 'index,follow',
             ),
-        ]);
+        ], $competitions);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function partnerGroups(Event $event): array
+    {
+        return array_values($event->partnershipCategories()->where('is_active', true)
+            ->withWhereHas('partners', fn ($query) => $query->where('is_published', true)->where('event_id', $event->id))
+            ->get()->map(fn (PartnershipCategory $category): array => [
+                'name' => $category->name,
+                'priority' => $category->visual_priority,
+                'partners' => $category->partners->map(fn (EventPartner $partner): array => [
+                    'name' => $partner->name, 'description' => $partner->description,
+                    'website' => $partner->website_url,
+                    'logo' => route('partners.logo', $partner->id, false),
+                ])->values(),
+            ])->all());
+    }
+
+    public function partnerLogo(int $partner): StreamedResponse
+    {
+        $event = $this->activeEvent();
+        abort_if($event === null, 404);
+
+        return $event->partners()->where('is_published', true)
+            ->whereIn('partnership_category_id', $event->partnershipCategories()->reorder()->where('is_active', true)->select('id'))
+            ->findOrFail($partner)->logoResponse();
     }
 
     public function about(): Response
     {
         $event = $this->activeEvent();
-        $competitions = $event
-            ? $this->publicCompetitions($event)->get()->map(fn (Competition $competition): array => $this->competitionCard($competition))->values()
-            : collect();
 
-        return Inertia::render('public/About', [
+        return $this->publicPage('public/About', $event, [
             'event' => $this->eventData($event),
-            'competitions' => $competitions,
             'categoryPreviews' => self::CATEGORY_PREVIEWS,
             'meta' => $this->meta(
                 'Tentang PLAI COLLECTIVA '.($event->year ?? 2027),
                 'Kenali PLAI COLLECTIVA, ruang kreativitas dan kolaborasi bagi pelajar yang diselenggarakan Politeknik Artificial Intelligence Budi Mulia Dua.',
                 $event === null ? 'noindex,follow' : 'index,follow',
             ),
-        ]);
+        ], $this->publicCompetitionList($event));
     }
 
     public function faq(): Response
     {
         $event = $this->activeEvent();
 
-        return Inertia::render('public/Faq', [
+        return $this->publicPage('public/Faq', $event, [
             'meta' => $this->meta(
                 'FAQ — PLAI COLLECTIVA '.($event->year ?? 2027),
                 'Jawaban atas pertanyaan umum tentang PLAI COLLECTIVA, akun peserta, perlombaan, dan informasi pendaftaran.',
@@ -108,7 +135,7 @@ class PublicWebsiteController
     {
         $event = $this->activeEvent();
 
-        return Inertia::render('public/Contact', [
+        return $this->publicPage('public/Contact', $event, [
             'event' => $this->eventData($event),
             'meta' => $this->meta(
                 'Kontak — PLAI COLLECTIVA '.($event->year ?? 2027),
@@ -122,24 +149,56 @@ class PublicWebsiteController
     {
         $event = $this->activeEvent();
 
-        return Inertia::render('public/competitions/Index', [
+        return $this->publicPage('public/competitions/Index', $event, [
             'event' => $this->eventData($event),
-            'competitions' => $event
-                ? $this->publicCompetitions($event)->get()->map(fn (Competition $competition): array => $this->competitionCard($competition))->values()
-                : [],
             'meta' => $this->meta(
                 'Perlombaan — PLAI COLLECTIVA '.($event->year ?? 2027),
                 'Jelajahi kategori kompetisi PLAI COLLECTIVA. Informasi resmi ditampilkan setelah edisi dan perlombaannya dipublikasikan.',
                 $event === null ? 'noindex,follow' : 'index,follow',
             ),
-        ]);
+        ], $this->publicCompetitionList($event));
     }
 
     public function competition(string $slug): Response
     {
         $event = $this->activeEvent();
 
-        abort_if($event === null, 404);
+        $preview = collect(self::CATEGORY_PREVIEWS)->first(fn (array $category): bool => $category['slug'] === $slug);
+
+        if ($event === null || ($preview !== null && ! $this->publicCompetitions($event)->where('slug', $slug)->exists())) {
+            abort_if($preview === null, 404);
+
+            $data = [
+                'name' => $preview['name'],
+                'slug' => $preview['slug'],
+                'shortDescription' => $preview['description'],
+                'description' => $preview['description'],
+                'status' => 'preview',
+                'registrationStatus' => 'Informasi pendaftaran menyusul',
+                'registrationFeeIdr' => 0,
+                'registrationAvailable' => false,
+                'registrationUnavailableReason' => 'Detail resmi dan pendaftaran lomba akan diumumkan oleh panitia.',
+                'registrationStartUrl' => null,
+                'registrationOpensAt' => null,
+                'registrationClosesAt' => null,
+                'registrationType' => null,
+                'minimumMembers' => null,
+                'maximumMembers' => null,
+                'competitionStartsAt' => null,
+                'competitionEndsAt' => null,
+                'requirements' => [],
+                'guidebookUrl' => null,
+                'timelines' => [],
+            ];
+
+            return $this->publicPage('public/competitions/Show', $event, [
+                'event' => $this->eventData($event),
+                'competition' => $data,
+                'relatedCompetitions' => [],
+                'preview' => true,
+                'meta' => $this->meta($preview['name'].' — PLAI COLLECTIVA', $preview['description'], 'noindex,follow'),
+            ]);
+        }
 
         $competition = $this->publicCompetitions($event)
             ->with(['requirements' => fn ($query) => $query
@@ -188,7 +247,7 @@ class PublicWebsiteController
             ->values()
             ->all();
 
-        return Inertia::render('public/competitions/Show', [
+        return $this->publicPage('public/competitions/Show', $event, [
             'event' => $this->eventData($event),
             'competition' => $data,
             'relatedCompetitions' => $relatedCompetitions,
@@ -203,7 +262,7 @@ class PublicWebsiteController
     {
         $event = $this->activeEvent();
 
-        return Inertia::render('public/timeline/Index', [
+        return $this->publicPage('public/timeline/Index', $event, [
             'event' => $this->eventData($event),
             'timelines' => $event ? $this->timelineData($event) : [],
             'meta' => $this->meta(
@@ -218,7 +277,7 @@ class PublicWebsiteController
     {
         $event = $this->activeEvent();
 
-        return Inertia::render('public/announcements/Index', [
+        return $this->publicPage('public/announcements/Index', $event, [
             'event' => $this->eventData($event),
             'announcements' => $event ? $this->announcementData($event) : [],
             'meta' => $this->meta(
@@ -248,7 +307,7 @@ class PublicWebsiteController
             ->with(['competition:id,name,slug'])
             ->firstOrFail();
 
-        return Inertia::render('public/announcements/Show', [
+        return $this->publicPage('public/announcements/Show', $event, [
             'event' => $this->eventData($event),
             'announcement' => [
                 'title' => $announcement->title,
@@ -264,6 +323,39 @@ class PublicWebsiteController
         ]);
     }
 
+    /** @return Collection<int, Competition> */
+    private function publicCompetitionList(?Event $event): Collection
+    {
+        return $event === null ? collect() : $this->publicCompetitions($event)->get();
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @param  Collection<int, Competition>|null  $competitions  Full directory rows, if the page already needs them.
+     */
+    private function publicPage(string $component, ?Event $event, array $props, ?Collection $competitions = null): Response
+    {
+        if ($competitions !== null) {
+            $props['competitions'] = $competitions->map(fn (Competition $competition): array => $this->competitionCard($competition))->values();
+        }
+
+        return Inertia::render($component, [
+            ...$props,
+            'competitionNavigation' => function () use ($event, $competitions): array {
+                $rows = $competitions ?? ($event === null ? collect() : $this->visibleCompetitions($event)->get(['slug', 'name', 'short_description']));
+                if ($rows->isEmpty()) {
+                    return ['preview' => true, 'items' => array_map(static fn (array $category): array => [
+                        'slug' => $category['slug'], 'name' => $category['name'], 'shortDescription' => $category['description'],
+                    ], self::CATEGORY_PREVIEWS)];
+                }
+
+                return ['preview' => false, 'items' => $rows->map(static fn (Competition $competition): array => [
+                    'slug' => $competition->slug, 'name' => $competition->name, 'shortDescription' => $competition->short_description,
+                ])->values()];
+            },
+        ]);
+    }
+
     private function activeEvent(): ?Event
     {
         return Event::query()
@@ -274,14 +366,17 @@ class PublicWebsiteController
     }
 
     /** @return Builder<Competition> */
+    private function visibleCompetitions(Event $event): Builder
+    {
+        return Competition::query()->publiclyVisible()->where('event_id', $event->id)
+            ->orderBy('sort_order')->orderBy('name')->orderBy('id');
+    }
+
+    /** @return Builder<Competition> */
     private function publicCompetitions(Event $event): Builder
     {
-        return Competition::query()
-            ->publiclyVisible()
-            ->where('event_id', $event->id)
+        return $this->visibleCompetitions($event)
             ->with(['event:id,year,status,published_at,end_at,registration_privacy_approved', 'requirements:id,competition_id,type,applies_to,is_required,allowed_mime_types,maximum_file_size_kb,group_key,group_option,group_part'])
-            ->orderBy('sort_order')
-            ->orderBy('name')
             ->select(['id', 'event_id', 'name', 'slug', 'short_description', 'description', 'registration_type', 'registration_fee_idr', 'quota_policy', 'team_size_configured', 'minimum_members_configured', 'eligibility_configured', 'eligible_school_levels', 'duplicate_registration_policy', 'registration_requirements_confirmed', 'maximum_members_includes_leader', 'substitute_limit', 'substitutes_required', 'substitute_documents_required', 'teacher_advisor_required', 'game_id_required', 'server_zone_id_required', 'instrument_roles_required', 'registration_enabled', 'minimum_members', 'maximum_members', 'registration_opens_at', 'registration_closes_at', 'quota', 'competition_starts_at', 'competition_ends_at', 'guidebook_path', 'status', 'sort_order']);
     }
 
@@ -315,6 +410,7 @@ class PublicWebsiteController
             'shortDescription' => $competition->short_description,
             'status' => $competition->status->value,
             'registrationFeeIdr' => $competition->registration_fee_idr,
+            'eligibleLevels' => $competition->eligibility_configured ? ($competition->eligible_school_levels ?? []) : [],
             'registrationStatus' => $availability['available'] ? 'Pendaftaran dibuka' : $availability['status'],
             'registrationUnavailableReason' => $availability['reason'],
             'registrationAvailable' => $availability['available'],

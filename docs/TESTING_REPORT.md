@@ -1,5 +1,21 @@
 # Testing Report — Phase 8
 
+## Phase 9.6.1 — public competition navigation
+
+The focused Pest run on the verified loopback PostgreSQL database `plai_collectiva_test` passed 15 tests and 371 assertions (PublicCompetitionNavigationTest, PublicWebsiteTest and ProductionViteTest). The navigation projection was exercised on all nine public page types with published, closed, cancelled, draft, previous-edition and future-edition fixtures. PHPStan on the public controller, Pint on the changed PHP files, the frontend format/lint check on five files and TypeScript all passed.
+
+Chromium exercised compiled pages at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 px. The harness intercepted HTTPS requests and served actual Laravel/Inertia test responses without starting an application server. Checks covered all four detail links, a changed slug, the directory, active markers, noninteractive prelaunch previews, pointer and keyboard toggling, tab and arrow navigation, focus after Escape and navigation, desktop outside click, inline mobile disclosure, reduced motion and viewport bounds. On desktop the hero retained its position when the panel opened. Browser coverage used public pages only. [Desktop](evidence/phase_9_6_1/competition-nav-desktop.png) and [mobile](evidence/phase_9_6_1/competition-nav-mobile.png) captures show synthetic published records.
+
+The production build passed and validated 80 manifest entries. A production-mode HTTPS FAQ render connected to the isolated test database and ignored a temporary stale hot marker. All 26 script and link references resolved to local files. There was no public/hot file, external asset request or HMR request. Live deployment, physical devices and assistive-technology readers were not tested.
+
+## Phase 9.6 — festival homepage and partnerships (2026-12-11)
+
+- Verified the connection used the PostgreSQL database `plai_collectiva_test` through loopback before testing. Focused Pest run across EventPartnershipTest, PublicWebsiteTest, AdminManagementTest, TrustedProxyTest and ProductionViteTest passed **27 tests, 372 assertions**. Coverage includes role and confirmed 2FA, edition and category ownership, draft visibility, orders, search, real logo replacement, URL/MIME/size/dimension rejection, audit records and stale hot-file behavior.
+- The default PHPStan 128 MiB worker exhausted its limit. PHPStan passed with zero errors at 512 MiB. Full Pint check passed. Laravel listed 101 routes including vendor routes. TypeScript passed. Vite+ checked the 12 changed frontend source files for format and 11 lintable files with no findings. Repository-wide `npm run check` stopped on existing formatting in `docs/PHASE_9_3_6_VERIFICATION_REPORT.md`, `docs/UPLOAD_PERFORMANCE_REPORT.md`, and `docs/evidence/phase_9_3_6/host-snapshot.json`.
+- Final production build passed in 8.59 seconds. The release check verified 81 manifest entries, referenced chunks, the compiled font stylesheet, absence of public/hot and absence of development-server asset references. Production container resolution selected the manifest-only Vite binding. Served assets in the simulated HTTPS page used the same origin. Node-side URL parsing fallbacks in dependencies are not asset requests.
+- Chromium loaded actual Laravel/Inertia homepage HTML and compiled assets with request interception, without starting an application or tunnel service. Two fixture states (prelaunch and a published edition with competitions, a schedule, an announcement and a partner) passed at **320, 375, 390, 768, 1024, 1440 and 1920 px**. The edition fixture was rolled back and a local artwork stand-in supplied the test logo. Verified page scroll width, publication-dependent partner markup, absence of an empty gallery, keyboard FAQ toggling, mobile menu and Escape behavior, reduced-motion mode, no browser exceptions, missing asset requests or external fetches. Only the public homepage was reviewed in the browser. [Desktop capture](evidence/phase_9_6/home-desktop.png) and [mobile capture](evidence/phase_9_6/home-mobile.png).
+- Full regression and upload benchmarks remain deferred under the host resource gate. Swap use rose from 4229 to 5639 MiB during this session, with observed kernel memory pressure. Live TLS/proxy behavior, screen-reader assessment and administrator browser interactions were outside this verification. No development or production migration, publication, or deployment was performed.
+
 ## Phase 9.3.6 verification update (2026-12-10)
 
 The current full suite passed: **154 passed, 917 assertions, 19.896 seconds**. `npm run check` passed (162 formatted and 97 linted files); TypeScript passed; production build passed (3,833 modules; optional Fontaine optimization notice); Composer validation and platform checks passed; Pint passed; PHPStan passed with 0 errors at a 512 MiB limit. Route listing showed 64 routes. The development DB identity was sanitized and verified as local `plai_collectiva` on loopback; all migrations, including the Phase 9.3 lifecycle migration, report `Ran`. Migration status was read-only.
@@ -62,3 +78,12 @@ php artisan test
 ```
 
 The developer should report the final passing/failed/skipped test and assertion counts. No test result from this audit is presented as a full-suite pass.
+## Phase 9.8.1 verification (2026-12-12)
+
+- Full Pest: **164 passed, 0 failed; 1,188 assertions** on isolated PostgreSQL.
+- TypeScript, frontend check, Pint, and PHPStan (0 errors): passed.
+- Production Vite build: passed; 88 manifest entries; `public/hot` absent.
+- Chromium fixtures: passed at 320, 375, 390, 768, 1024, 1440, and 1920px.
+- Public homepage, Four Arenas, dropdown, four competition details, overflow,
+  console errors, and HMR/localhost request checks: passed.
+- Admin/participant browser pages were not opened in this public fixture run.

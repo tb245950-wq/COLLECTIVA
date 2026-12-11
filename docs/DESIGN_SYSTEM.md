@@ -1,5 +1,7 @@
 # Design System
 
+The Phase 9.6 festival cover uses a warm paper surface with a purple masthead, local display typography and a static gold strip. The cover and four discipline prints replace the former CSS illustrations on the landing page. Partner logos retain their colors on white surfaces. See [landing page design](LANDING_PAGE_DESIGN.md).
+
 ## Direction
 
 The public website uses a light-first Neo-Brutalism and Memphis geometric identity refined with a creative festival editorial rhythm. Expressive type and asymmetric composition remain; warm whitespace, selective borders, and softer workspace surfaces prevent repetitive boxed layouts.
@@ -34,6 +36,14 @@ Color combinations are chosen for legible text (dark ink on light/gold, white on
 ## Participant dashboard
 
 Participant pages use a restrained app shell with desktop sidebar, compact top bar, and collapsible mobile navigation. Light surfaces, subtle borders, and the existing PLAI wordmark support a friendly companion feel. Registration states use the shared Indonesian label mapping and text in addition to semantic color. Settings retain the shared app shell.
+
+## Phase 9.8.1 Four Arenas
+
+Homepage arena cards use the existing purple, gold, lavender, and sky-blue
+identity. `ArenaBadge` supplies reusable geometric marks, while `home.css`
+contains responsive arena layouts. GSAP motion is progressive enhancement only;
+content remains visible without JavaScript and reduced-motion users receive no
+decorative loops.
 
 # Administrator interface
 

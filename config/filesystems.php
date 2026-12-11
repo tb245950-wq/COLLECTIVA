@@ -38,6 +38,13 @@ return [
             'report' => false,
         ],
 
+        'partner-logos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/partner-logos'),
+            'serve' => false,
+            'throw' => true,
+        ],
+
         'participant-private' => [
             'driver' => 'local',
             'root' => env('PARTICIPANT_PRIVATE_ROOT', storage_path('app/private/participant-documents')),

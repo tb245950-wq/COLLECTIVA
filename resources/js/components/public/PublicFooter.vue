@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
+const page = usePage();
 </script>
 
 <template>
@@ -11,11 +12,11 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
             class="public-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.15fr] lg:py-16"
         >
             <div>
-                <Link href="/" aria-label="PLAI COLLECTIVA 2027, beranda"
+                <Link href="/" aria-label="PLAI COLLECTIVA, beranda"
                     ><BrandWordmark
                 /></Link>
                 <p class="mt-4 font-display text-lg tracking-tight text-white">
-                    PLAI COLLECTIVA 2027
+                    PLAI COLLECTIVA
                 </p>
                 <p class="mt-2 max-w-sm text-sm leading-7 text-white/85">
                     Platform resmi kompetisi tahunan tingkat SMA, SMK, MA, dan
@@ -26,7 +27,8 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
                     Politeknik Artificial Intelligence Budi Mulia Dua
                 </p>
                 <p class="mt-1 text-xs leading-6 text-white/75">
-                    Auditorium PLAI BMD · 14–17 Januari 2027
+                    Informasi edisi dan jadwal mengikuti pengumuman resmi
+                    panitia.
                 </p>
             </div>
             <div>
@@ -50,6 +52,16 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
                     <li>
                         <Link href="/timeline" class="footer-link"
                             >Jadwal Resmi</Link
+                        >
+                    </li>
+                    <li
+                        v-if="
+                            Array.isArray(page.props.partnerGroups) &&
+                            page.props.partnerGroups.length
+                        "
+                    >
+                        <a href="#partner" class="footer-link"
+                            >Sponsor &amp; Partner</a
                         >
                     </li>
                     <li><Link href="/faq" class="footer-link">FAQ</Link></li>
@@ -113,9 +125,7 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
             <div
                 class="public-container flex flex-col gap-2 py-5 text-xs text-white/75 sm:flex-row sm:items-center sm:justify-between"
             >
-                <span
-                    >© {{ new Date().getFullYear() }} PLAI COLLECTIVA 2027</span
-                >
+                <span>© {{ new Date().getFullYear() }} PLAI COLLECTIVA</span>
                 <span>Politeknik Artificial Intelligence Budi Mulia Dua</span>
             </div>
         </div>

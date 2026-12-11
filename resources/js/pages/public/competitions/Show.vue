@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { ArrowUpRight, CalendarDays, Users } from '@lucide/vue';
+import { computed } from 'vue';
 import RegistrationStatus from '@/components/public/RegistrationStatus.vue';
 import TimelineItem from '@/components/public/TimelineItem.vue';
 import CompetitionCard from '@/components/public/CompetitionCard.vue';
+import { competitionIdentity } from '@/lib/competitionIdentity';
 import type {
     PublicCompetition,
     PublicEvent,
@@ -47,9 +50,10 @@ type Competition = {
 };
 
 const props = defineProps<{
-    event: PublicEvent;
+    event: PublicEvent | null;
     competition: Competition;
     relatedCompetitions: PublicCompetition[];
+    preview?: boolean;
     meta: PublicMeta;
 }>();
 
@@ -60,6 +64,8 @@ const dateLabel = (value: string | null): string =>
               timeZone: 'Asia/Jakarta',
           }).format(new Date(value))
         : 'Belum diumumkan';
+
+const identity = computed(() => competitionIdentity(props.competition));
 </script>
 
 <template>
@@ -78,19 +84,38 @@ const dateLabel = (value: string | null): string =>
         />
         <meta head-key="robots" name="robots" :content="meta.robots" />
     </Head>
-    <section class="public-page-hero public-page-hero--gold">
+    <section
+        class="competition-detail-hero"
+        :class="`competition-detail-hero--${identity?.artwork ?? 'default'}`"
+    >
         <div class="public-container relative z-10">
             <Link href="/competitions" class="public-back-link"
                 >← Semua perlombaan</Link
             >
-            <p class="public-eyebrow mt-8">
-                EDISI {{ event.year }} · PLAI COLLECTIVA
-            </p>
-            <h1
-                class="mt-4 max-w-4xl font-display text-4xl leading-tight text-brand-deep-purple sm:text-6xl"
-            >
-                {{ competition.name }}
-            </h1>
+            <div class="competition-detail-hero__grid">
+                <div>
+                    <p class="public-eyebrow mt-8">
+                        {{ identity?.category ?? 'ARENA KOMPETISI' }} · EDISI
+                        {{ event?.year ?? 2027 }}
+                    </p>
+                    <h1
+                        class="mt-4 max-w-4xl font-display text-4xl leading-tight text-brand-deep-purple sm:text-6xl"
+                    >
+                        {{ competition.name }}
+                    </h1>
+                    <p v-if="identity" class="competition-detail-hero__tagline">
+                        {{ identity.invitation }}
+                    </p>
+                </div>
+                <img
+                    v-if="identity"
+                    class="competition-detail-hero__art"
+                    :src="`/images/collectiva/competitions/${identity.artwork}.svg`"
+                    :alt="`${competition.name}, ilustrasi kategori ${identity.category}`"
+                    width="320"
+                    height="176"
+                />
+            </div>
             <p
                 v-if="competition.shortDescription"
                 class="mt-5 max-w-3xl text-lg leading-8 text-brand-ink/80"
@@ -100,6 +125,9 @@ const dateLabel = (value: string | null): string =>
             <div class="mt-7">
                 <RegistrationStatus :status="competition.registrationStatus" />
             </div>
+            <p v-if="preview" class="preview-badge mt-3">
+                Pratinjau kategori · detail resmi menyusul
+            </p>
             <p class="mt-3 font-bold">
                 Biaya ikut:
                 {{
@@ -108,11 +136,28 @@ const dateLabel = (value: string | null): string =>
                         : `Rp${competition.registrationFeeIdr.toLocaleString('id-ID')}`
                 }}
             </p>
+            <div class="competition-detail-facts" aria-label="Ringkasan lomba">
+                <span v-if="competition.registrationType">
+                    <Users aria-hidden="true" :size="17" />
+                    {{
+                        competition.registrationType === 'team'
+                            ? 'Tim'
+                            : 'Individu'
+                    }}
+                </span>
+                <span v-if="competition.competitionStartsAt">
+                    <CalendarDays aria-hidden="true" :size="17" />
+                    {{ dateLabel(competition.competitionStartsAt) }}
+                </span>
+            </div>
         </div>
     </section>
     <section class="public-section public-container">
         <div class="detail-grid">
             <article class="prose-event">
+                <p v-if="identity" class="public-eyebrow text-brand-purple">
+                    {{ identity.discipline }}
+                </p>
                 <h2>Tentang lomba ini</h2>
                 <p v-if="competition.description" class="whitespace-pre-line">
                     {{ competition.description }}

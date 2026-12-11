@@ -1,5 +1,7 @@
 # Public Website
 
+The [Phase 9.6 landing page](LANDING_PAGE_DESIGN.md) integrates the existing public data with original illustrations, eligibility, a registration guide, an approved gallery slot and an event-scoped partnership showcase. Empty gallery, schedule, news and partner sections are omitted. Partner navigation is offered on the homepage when the section is present.
+
 ## Phase 9.4 presentation update
 
 Public page headings and supporting copy use concise Indonesian and an editorial event-campaign rhythm. Public routes continue to use approved publication scopes; no dates, contact information, event claims, or registration availability were added. See `docs/UI_UX_REDESIGN.md` for changes and the browser verification limitation.

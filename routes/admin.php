@@ -4,11 +4,23 @@ use App\Http\Controllers\Admin\CompetitionController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EventController;
+use App\Http\Controllers\Admin\PartnershipController;
 use App\Http\Controllers\Admin\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:admin', 'admin.2fa'])->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+
+    Route::controller(PartnershipController::class)->name('partners.')->group(function (): void {
+        Route::get('/partners', 'index')->name('index');
+        Route::prefix('/events/{event}/partnerships')->group(function (): void {
+            Route::post('/categories/{category?}', 'category')->whereNumber('category')->name('category');
+            Route::delete('/categories/{category}', 'deleteCategory')->whereNumber('category')->name('category.delete');
+            Route::post('/partners/{partner?}', 'save')->whereNumber('partner')->middleware('throttle:30,1')->name('save');
+            Route::delete('/partners/{partner}', 'destroy')->whereNumber('partner')->name('destroy');
+            Route::get('/partners/{partner}/logo', 'logo')->whereNumber('partner')->name('logo');
+        });
+    });
 
     Route::get('/events', [EventController::class, 'index'])->name('events.index');
     Route::post('/events', [EventController::class, 'store'])->name('events.store');

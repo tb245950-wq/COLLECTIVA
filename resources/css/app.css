@@ -1184,6 +1184,86 @@
         scroll-margin-top: 5rem;
     }
 
+    .competition-detail-hero {
+        position: relative;
+        overflow: hidden;
+        background: var(--color-brand-lavender);
+        padding-block: 2rem 3.5rem;
+    }
+
+    .competition-detail-hero--ctf {
+        background: var(--color-brand-lavender);
+    }
+    .competition-detail-hero--hackathon {
+        background: var(--color-brand-gold);
+    }
+    .competition-detail-hero--band {
+        background: #f0edf9;
+    }
+    .competition-detail-hero--mlbb {
+        background: var(--color-brand-blue);
+    }
+    .competition-detail-hero--default {
+        background: #faf7ef;
+    }
+
+    .competition-detail-hero__grid {
+        display: grid;
+        align-items: center;
+        gap: 2rem;
+    }
+
+    .competition-detail-hero__art {
+        width: min(100%, 25rem);
+        justify-self: center;
+        border: 1px solid rgb(55 38 95 / 16%);
+        border-radius: 0.75rem;
+        box-shadow: 0.35rem 0.35rem 0 rgb(55 38 95 / 18%);
+    }
+
+    .competition-detail-hero__tagline {
+        margin-top: 1rem;
+        max-width: 34rem;
+        font-size: clamp(1.1rem, 2.2vw, 1.5rem);
+        font-weight: 700;
+        line-height: 1.45;
+        color: var(--color-brand-deep-purple);
+    }
+
+    .competition-detail-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+        margin-top: 1.25rem;
+    }
+
+    .competition-detail-facts span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.7rem;
+        border: 1px solid rgb(55 38 95 / 24%);
+        background: rgb(255 255 255 / 58%);
+        font-size: 0.8rem;
+        font-weight: 800;
+    }
+
+    .preview-badge {
+        display: inline-flex;
+        width: fit-content;
+        border: 1px solid var(--color-brand-purple);
+        background: rgb(255 255 255 / 65%);
+        padding: 0.45rem 0.7rem;
+        font-size: 0.8rem;
+        font-weight: 800;
+    }
+
+    @media (min-width: 768px) {
+        .competition-detail-hero__grid {
+            grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.7fr);
+        }
+    }
+
     .public-page-hero {
         border-bottom: 0;
         padding-block: clamp(4rem, 8vw, 6.5rem);
@@ -1418,44 +1498,116 @@
     }
 }
 
-/* ==========================================================================
-   PLAI COLLECTIVA 2027 — Editorial Youth Competition Festival Homepage
-   ========================================================================== */
 @layer components {
-    .home-festival {
-        --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
-        background-color: #f7f6fb;
-        color: var(--color-brand-ink);
-        overflow-x: clip;
+    .festival-cover {
+        color: var(--color-brand-deep-purple);
+        background: #faf7ef;
+        padding-top: clamp(1.4rem, 3vw, 2.8rem);
     }
-
-    .home-festival ::selection {
-        background-color: var(--color-brand-gold);
-        color: var(--color-brand-ink);
+    .festival-mast,
+    .festival-imprint {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem 1.25rem;
+        border-color: var(--color-brand-purple);
     }
-
-    .public-button--lg {
-        min-height: 52px;
-        padding: 0.85rem 1.5rem;
-        font-size: 0.95rem;
+    .festival-mast {
+        border-bottom-width: 2px;
+        padding-bottom: 0.6rem;
+        font: 0.76rem var(--font-display);
+        letter-spacing: 0.12em;
     }
-
-    .public-button--ghost-light {
-        border: 1.5px solid rgb(255 255 255 / 42%);
-        background: rgb(255 255 255 / 8%);
-        color: #ffffff;
-        box-shadow: none;
+    .festival-imprint {
+        border-top-width: 1px;
+        padding-block: 1rem;
+        font-size: 0.8rem;
+        font-weight: 700;
     }
-
-    .public-button--ink {
-        background: var(--color-brand-ink);
-        color: #ffffff;
+    .festival-spread {
+        display: grid;
+        gap: 0.75rem;
+        align-items: center;
+        padding-block: clamp(2.5rem, 5vw, 5rem) 1.4rem;
     }
-
-    @media (hover: hover) and (pointer: fine) {
-        .public-button--ghost-light:hover {
-            background: rgb(255 255 255 / 16%);
-            border-color: #ffffff;
+    .festival-cover h1 {
+        margin-top: 0.85rem;
+        font-family: var(--font-display);
+        font-size: clamp(3.25rem, 8vw, 7.8rem);
+        line-height: 0.99;
+        letter-spacing: -0.07em;
+    }
+    .festival-cover em {
+        color: var(--color-brand-purple);
+        font-style: normal;
+    }
+    .cover-art {
+        width: min(100%, 36rem);
+        height: auto;
+        justify-self: center;
+    }
+    .festival-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-evenly;
+        padding: 0.85rem 0.4rem;
+        background: var(--color-brand-gold);
+        color: var(--color-brand-deep-purple);
+        text-transform: uppercase;
+        font: clamp(0.58rem, 2.2vw, 1.45rem) var(--font-display);
+    }
+    .festival-link {
+        font-weight: 750;
+        color: var(--color-brand-deep-purple);
+        text-decoration: underline;
+        text-underline-offset: 0.28em;
+        text-decoration-thickness: 1.5px;
+    }
+    .festival-columns {
+        display: grid;
+        gap: 2rem;
+    }
+    .festival-stat {
+        font: clamp(1.65rem, 3vw, 2.8rem) var(--font-display);
+        color: var(--color-brand-purple);
+    }
+    .festival-steps li {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 1.15rem;
+        padding-block: 1rem;
+        border-top: 1px solid var(--color-brand-lavender);
+    }
+    .festival-steps li > span {
+        font: 1.15rem var(--font-display);
+        color: var(--color-brand-purple);
+    }
+    .festival-steps h3 {
+        font-weight: 800;
+    }
+    .festival-steps p {
+        margin-top: 0.3rem;
+        line-height: 1.7;
+    }
+    .organizer-print {
+        display: grid;
+        place-items: center;
+        background: white;
+        border-block: 2px solid var(--color-brand-lavender);
+    }
+    .organizer-print img {
+        width: min(100%, 19rem);
+        height: auto;
+    }
+    @media (min-width: 768px) {
+        .festival-spread {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            padding-bottom: 3rem;
+        }
+        .festival-columns {
+            grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+            gap: clamp(2rem, 6vw, 6rem);
         }
     }
 }
