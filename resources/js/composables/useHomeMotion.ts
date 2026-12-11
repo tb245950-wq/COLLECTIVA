@@ -1,9 +1,9 @@
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { onBeforeUnmount, onMounted } from 'vue';
 import type { Ref } from 'vue';
 
-gsap.registerPlugin(ScrollTrigger);
+type MatchMedia = ReturnType<typeof import('gsap').gsap.matchMedia>;
+type Tween = ReturnType<typeof import('gsap').gsap.to>;
+type TweenVars = Parameters<typeof import('gsap').gsap.from>[1];
 
 type NavigatorWithDeviceHints = Navigator & {
     deviceMemory?: number;
@@ -39,13 +39,28 @@ const once = (trigger: Element | string, start = 'top 86%') => ({
  * users get opacity-only reveals (an alternative, not nothing).
  */
 export function useHomeMotion(rootRef: Ref<HTMLElement | null>): void {
-    let mm: gsap.MatchMedia | undefined;
+    let mm: MatchMedia | undefined;
     let disposed = false;
 
-    onMounted(() => {
+    onMounted(async () => {
         const root = rootRef.value;
 
         if (!root) return;
+
+        // GSAP + ScrollTrigger are ~110 kB. Keep them out of the hydration
+        // path so they never block first paint; the SSR markup is already
+        // visible while these chunks load.
+        const [gsapModule, scrollTriggerModule] = await Promise.all([
+            import('gsap'),
+            import('gsap/ScrollTrigger'),
+        ]);
+
+        if (disposed) return;
+
+        const { gsap } = gsapModule;
+        const { ScrollTrigger } = scrollTriggerModule;
+
+        gsap.registerPlugin(ScrollTrigger);
 
         const lowTier = isLowTierEnvironment();
         const t = lowTier ? 0.75 : 1; // duration scale
@@ -57,7 +72,7 @@ export function useHomeMotion(rootRef: Ref<HTMLElement | null>): void {
 
             // 1. HERO ENTRANCE (~1.4s). Content is readable at once; this
             //    only choreographs it into place.
-            const floats: gsap.core.Tween[] = [];
+            const floats: Tween[] = [];
             let heroVisible = true;
             let entered = false;
             const syncLoops = () =>
@@ -181,11 +196,7 @@ export function useHomeMotion(rootRef: Ref<HTMLElement | null>): void {
                     });
                 });
 
-            const panel = (
-                sel: string,
-                vars: gsap.TweenVars,
-                start = 'top 88%',
-            ) => {
+            const panel = (sel: string, vars: TweenVars, start = 'top 88%') => {
                 const el = root.querySelector<HTMLElement>(sel);
 
                 if (!el) return;
