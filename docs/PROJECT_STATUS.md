@@ -187,3 +187,11 @@ assertions. Production build passed with 88 manifest entries; `public/hot` is
 absent. Browser evidence is documented in `docs/PHASE_9_8_1_VISUAL_VERIFICATION.md`.
 Remote push/deployment and registration activation remain blocked by explicit
 authorization and unresolved guidebook edition conflicts.
+## Phase 9.8.5 — Announcement Center
+
+Announcement Center publik ditambahkan pada branch `feature/announcement-center`.
+Perubahan meliputi lima kategori terpusat, dropdown navigasi desktop/mobile,
+filter kategori/kompetisi/search server-side dengan pagination, urutan pinned dan
+important, serta field admin kategori/ringkasan/status perhatian. Migration
+bersifat additive dan belum dijalankan ke production. Attachment publik dan rich
+text sanitization belum diaktifkan.

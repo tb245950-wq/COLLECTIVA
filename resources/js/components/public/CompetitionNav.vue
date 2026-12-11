@@ -8,7 +8,15 @@ import {
     Flag,
 } from '@lucide/vue';
 import { onClickOutside } from '@vueuse/core';
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onMounted,
+    onUnmounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from 'vue';
 import {
     Collapsible,
     CollapsibleContent,
@@ -47,8 +55,17 @@ const entries = computed(() =>
 
 function setOpen(value: boolean) {
     open.value = value;
+    if (value)
+        window.dispatchEvent(
+            new CustomEvent('public-nav-open', { detail: 'competition' }),
+        );
     if (value) trigger.value?.focus({ preventScroll: true });
 }
+function onOtherMenu(event: Event) {
+    if ((event as CustomEvent).detail !== 'competition') open.value = false;
+}
+onMounted(() => window.addEventListener('public-nav-open', onOtherMenu));
+onUnmounted(() => window.removeEventListener('public-nav-open', onOtherMenu));
 function escape(event: KeyboardEvent) {
     if (!open.value) return;
     event.stopPropagation();

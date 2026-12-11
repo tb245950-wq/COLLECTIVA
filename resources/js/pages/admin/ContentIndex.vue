@@ -31,6 +31,10 @@ type Item = {
     slug?: string;
     content?: string;
     status?: string;
+    category?: string;
+    summary?: string | null;
+    is_important?: boolean;
+    is_pinned?: boolean;
     published_at?: string | null;
     competition?: { name: string };
     event?: { name: string; year: number };
@@ -69,6 +73,10 @@ const form = useForm({
     slug: '',
     content: '',
     status: 'draft',
+    category: 'general',
+    summary: '',
+    is_important: false,
+    is_pinned: false,
     published_at: '',
 });
 const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
@@ -126,6 +134,10 @@ function update(item: Item): void {
             title: item.title ?? '',
             slug: item.slug ?? '',
             content: item.content ?? '',
+            category: item.category ?? 'general',
+            summary: item.summary ?? '',
+            is_important: item.is_important ?? false,
+            is_pinned: item.is_pinned ?? false,
             status: item.status ?? 'draft',
             published_at: item.published_at?.slice(0, 16) ?? '',
         }).patch(`/admin/announcements/${item.id}`);
@@ -175,6 +187,23 @@ function filter(event: Event): void {
             ><label
                 v-if="kind === 'announcements'"
                 class="grid gap-1 text-sm font-semibold"
+                >Kategori<select v-model="form.category" :class="input">
+                    <option value="general">Pengumuman Umum</option>
+                    <option value="registration">Pendaftaran & Seleksi</option>
+                    <option value="schedule">Technical Meeting & Jadwal</option>
+                    <option value="competition">Informasi Perlombaan</option>
+                    <option value="results">Hasil & Pemenang</option>
+                </select></label
+            ><label
+                v-if="kind === 'announcements'"
+                class="grid gap-1 text-sm font-semibold"
+                >Ringkasan<input
+                    v-model="form.summary"
+                    maxlength="300"
+                    :class="input" /></label
+            ><label
+                v-if="kind === 'announcements'"
+                class="grid gap-1 text-sm font-semibold"
                 >Status<select v-model="form.status" :class="input">
                     <option value="draft">Draf</option>
                     <option value="published">Publikasikan</option>
@@ -198,6 +227,16 @@ function filter(event: Event): void {
                         {{ competition.name }}
                     </option>
                 </select></label
+            ><label
+                v-if="kind === 'announcements'"
+                class="flex items-center gap-2 text-sm font-semibold"
+                ><input v-model="form.is_important" type="checkbox" /> Kabar
+                penting</label
+            ><label
+                v-if="kind === 'announcements'"
+                class="flex items-center gap-2 text-sm font-semibold"
+                ><input v-model="form.is_pinned" type="checkbox" /> Sematkan
+                pengumuman</label
             ><label
                 v-if="kind === 'timelines'"
                 class="grid gap-1 text-sm font-semibold"

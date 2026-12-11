@@ -60,6 +60,10 @@ export type PublicAnnouncement = {
     content?: string;
     publishedAt: string | null;
     competition: { name: string; slug: string } | null;
+    summary?: string | null;
+    category?: string;
+    isImportant?: boolean;
+    isPinned?: boolean;
 };
 
 export type PartnerTile = {

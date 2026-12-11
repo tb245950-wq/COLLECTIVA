@@ -87,3 +87,12 @@ The developer should report the final passing/failed/skipped test and assertion 
 - Public homepage, Four Arenas, dropdown, four competition details, overflow,
   console errors, and HMR/localhost request checks: passed.
 - Admin/participant browser pages were not opened in this public fixture run.
+## Phase 9.8.5 verification
+
+- Focused public/dashboard Pest: 19 passed, 521 assertions.
+- TypeScript, frontend check, Pint, dan PHPStan: passed.
+- Production build: passed, 87 manifest entries.
+- Chromium announcement navigation: passed pada 320, 375, 390, 768, 1024,
+  1440, dan 1920px; overflow, Escape, mobile accordion, dan console/network
+  checks lulus.
+- Full suite setelah perubahan ini belum dijalankan.

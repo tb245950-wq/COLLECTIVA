@@ -1,0 +1,205 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import {
+    ArrowRight,
+    Award,
+    CalendarDays,
+    Check,
+    ChevronDown,
+    ClipboardCheck,
+    Megaphone,
+    Trophy,
+} from '@lucide/vue';
+import { onClickOutside } from '@vueuse/core';
+import {
+    computed,
+    onMounted,
+    onUnmounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from 'vue';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { announcementCategories } from '@/lib/announcementCategories';
+
+const props = defineProps<{
+    mobile?: boolean;
+    active: boolean;
+    currentPath: string;
+}>();
+const emit = defineEmits<{ navigate: [] }>();
+const open = ref(false);
+const root = useTemplateRef<HTMLElement>('root');
+const trigger = useTemplateRef<HTMLButtonElement>('trigger');
+const icons = {
+    megaphone: Megaphone,
+    'clipboard-check': ClipboardCheck,
+    'calendar-days': CalendarDays,
+    trophy: Trophy,
+    award: Award,
+};
+const entries = computed(() =>
+    announcementCategories.map((category) => ({
+        ...category,
+        href: `/announcements?category=${category.value}`,
+    })),
+);
+function setOpen(value: boolean) {
+    open.value = value;
+    if (value) {
+        window.dispatchEvent(
+            new CustomEvent('public-nav-open', { detail: 'announcement' }),
+        );
+        trigger.value?.focus({ preventScroll: true });
+    }
+}
+function close() {
+    open.value = false;
+}
+function escape(event: KeyboardEvent) {
+    if (!open.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    trigger.value?.focus();
+}
+function navigate() {
+    close();
+    emit('navigate');
+}
+function onOtherMenu(event: Event) {
+    if ((event as CustomEvent).detail !== 'announcement') close();
+}
+onMounted(() => window.addEventListener('public-nav-open', onOtherMenu));
+onUnmounted(() => window.removeEventListener('public-nav-open', onOtherMenu));
+watch(() => props.currentPath, close);
+onClickOutside(root, () => {
+    if (!props.mobile && open.value) {
+        close();
+        trigger.value?.focus({ preventScroll: true });
+    }
+});
+</script>
+<template>
+    <div
+        ref="root"
+        class="competition-disclosure"
+        :class="{ 'is-mobile': mobile }"
+        @keydown.esc="escape"
+    >
+        <Collapsible :open="open" @update:open="setOpen">
+            <CollapsibleTrigger as-child>
+                <button
+                    ref="trigger"
+                    type="button"
+                    class="competition-trigger"
+                    :class="mobile ? 'public-mobile-link' : 'public-nav-link'"
+                    :data-active="active || undefined"
+                    :aria-current="active ? 'location' : undefined"
+                >
+                    Pengumuman <ChevronDown aria-hidden="true" :size="15" />
+                </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent class="announcement-panel">
+                <ul class="announcement-choices">
+                    <li v-for="entry in entries" :key="entry.value">
+                        <Link
+                            :href="entry.href"
+                            class="announcement-choice"
+                            :aria-current="
+                                currentPath === '/announcements' && undefined
+                            "
+                            @click="navigate"
+                        >
+                            <component
+                                :is="icons[entry.icon]"
+                                aria-hidden="true"
+                                :size="20"
+                            />
+                            <span
+                                ><strong>{{ entry.label }}</strong
+                                ><small>{{ entry.description }}</small></span
+                            >
+                        </Link>
+                    </li>
+                </ul>
+                <Link
+                    href="/announcements"
+                    class="competition-directory"
+                    :aria-current="
+                        currentPath === '/announcements' ? 'page' : undefined
+                    "
+                    @click="navigate"
+                    >Lihat Semua Pengumuman
+                    <Check
+                        v-if="currentPath === '/announcements'"
+                        :size="18" /><ArrowRight v-else :size="18"
+                /></Link>
+            </CollapsibleContent>
+        </Collapsible>
+    </div>
+</template>
+<style scoped>
+.announcement-panel {
+    position: absolute;
+    z-index: 20;
+    inset-block-start: calc(100% + 0.45rem);
+    left: 50%;
+    translate: -50% 0;
+    width: min(38rem, calc(100vw - 2rem));
+    color: var(--color-brand-deep-purple);
+    background: #fff;
+    border: 1px solid var(--color-brand-purple);
+    border-top: 4px solid var(--color-brand-gold);
+    border-radius: 0.75rem;
+    box-shadow: 4px 5px 0 var(--color-brand-lavender);
+}
+.announcement-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    padding: 0.65rem;
+}
+.announcement-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    min-height: 4.4rem;
+    padding: 0.7rem;
+    border-radius: 0.45rem;
+}
+.announcement-choice:hover,
+.announcement-choice:focus-visible {
+    background: var(--color-brand-lavender);
+}
+.announcement-choice span {
+    display: grid;
+    gap: 0.2rem;
+    text-align: left;
+}
+.announcement-choice small {
+    color: var(--color-brand-ink);
+    line-height: 1.4;
+}
+.is-mobile .announcement-panel {
+    position: static;
+    width: auto;
+    translate: none;
+    border: 0;
+    border-top: 1px solid var(--color-brand-lavender);
+    border-radius: 0;
+    box-shadow: none;
+}
+.is-mobile .announcement-choices {
+    grid-template-columns: 1fr;
+}
+@media (max-width: 639px) {
+    .announcement-choices {
+        grid-template-columns: 1fr;
+    }
+}
+</style>

@@ -1,45 +1,137 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
 import EmptyState from '@/components/public/EmptyState.vue';
-import SectionHeading from '@/components/public/SectionHeading.vue';
 import type {
     PublicAnnouncement,
     PublicEvent,
     PublicMeta,
 } from '@/types/public';
-
-defineProps<{
+const props = defineProps<{
     event: PublicEvent | null;
     announcements: PublicAnnouncement[];
     meta: PublicMeta;
+    categories: { value: string; label: string; description: string }[];
+    announcementCompetitions: { name: string; slug: string }[];
+    filters: { category?: string; competition?: string; search?: string };
+    pagination?: {
+        current_page: number;
+        last_page: number;
+        links: { url: string | null; label: string; active: boolean }[];
+    };
 }>();
+const search = ref(props.filters.search ?? '');
+function apply() {
+    router.get(
+        '/announcements',
+        {
+            search: search.value || undefined,
+            category: props.filters.category,
+            competition: props.filters.competition,
+        },
+        { preserveState: true, replace: true },
+    );
+}
+function filter(category?: string) {
+    router.get(
+        '/announcements',
+        {
+            category,
+            competition: props.filters.competition,
+            search: props.filters.search,
+        },
+        { preserveState: true, replace: true },
+    );
+}
 </script>
-
 <template>
-    <Head :title="meta.title">
-        <meta
+    <Head :title="meta.title"
+        ><meta
             head-key="description"
             name="description"
-            :content="meta.description"
-        />
-        <link head-key="canonical" rel="canonical" :href="meta.canonical" />
-        <meta head-key="robots" name="robots" :content="meta.robots" />
-    </Head>
-    <section class="public-page-hero public-page-hero--lavender">
+            :content="meta.description" /><link
+            head-key="canonical"
+            rel="canonical"
+            :href="meta.canonical" /><meta
+            head-key="robots"
+            name="robots"
+            :content="meta.robots"
+    /></Head>
+    <section class="public-page-hero bg-brand-deep-purple text-white">
         <div class="public-container">
-            <SectionHeading
-                eyebrow="KABAR RESMI"
-                :title="`Kabar terbaru COLLECTIVA`"
-                description="Info resmi dan cerita terbaru dari panitia PLAI COLLECTIVA."
-            />
+            <p class="public-eyebrow text-brand-gold">KABAR TERBARU</p>
+            <h1 class="mt-3 max-w-3xl font-display text-5xl sm:text-7xl">
+                Kabar terbaru, langsung dari panitia.
+            </h1>
+            <p class="mt-5 max-w-xl text-lg leading-8 text-white/85">
+                Satu tempat untuk semua kabar PLAI COLLECTIVA.
+            </p>
         </div>
-        <span class="page-hero-shape" aria-hidden="true">✦</span>
     </section>
     <section class="public-section public-container">
+        <div class="grid gap-3 md:grid-cols-[1fr_auto_auto]">
+            <label class="sr-only" for="announcement-search"
+                >Cari pengumuman</label
+            ><input
+                id="announcement-search"
+                v-model="search"
+                class="min-h-12 border-2 border-brand-ink px-4"
+                placeholder="Cari kabar..."
+                @keyup.enter="apply"
+            /><select
+                class="min-h-12 border-2 border-brand-ink px-3"
+                :value="filters.competition"
+                @change="
+                    router.get('/announcements', {
+                        competition:
+                            ($event.target as HTMLSelectElement).value ||
+                            undefined,
+                        category: filters.category,
+                        search: filters.search,
+                    })
+                "
+            >
+                <option value="">Semua perlombaan</option>
+                <option
+                    v-for="competition in announcementCompetitions"
+                    :key="competition.slug"
+                    :value="competition.slug"
+                >
+                    {{ competition.name }}
+                </option></select
+            ><button
+                class="public-button public-button--purple"
+                type="button"
+                @click="apply"
+            >
+                Cari
+            </button>
+        </div>
+        <div class="mt-6 flex flex-wrap gap-2" aria-label="Filter kategori">
+            <button
+                class="rounded-full border-2 border-brand-ink px-4 py-2 text-sm font-bold"
+                :class="!filters.category ? 'bg-brand-gold' : 'bg-white'"
+                @click="filter()"
+            >
+                Semua</button
+            ><button
+                v-for="category in categories"
+                :key="category.value"
+                class="rounded-full border-2 border-brand-ink px-4 py-2 text-sm font-bold"
+                :class="
+                    filters.category === category.value
+                        ? 'bg-brand-lavender'
+                        : 'bg-white'
+                "
+                @click="filter(category.value)"
+            >
+                {{ category.label }}
+            </button>
+        </div>
         <div
             v-if="announcements.length"
-            class="grid gap-5 md:grid-cols-2 lg:grid-cols-3"
+            class="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3"
         >
             <AnnouncementCard
                 v-for="item in announcements"
@@ -50,10 +142,21 @@ defineProps<{
         <EmptyState
             v-else
             title="Belum ada kabar baru."
-            description="Pengumuman resmi dari panitia akan muncul di sini."
+            description="Pantau halaman ini untuk informasi terbaru seputar COLLECTIVA."
         />
-        <Link href="/" class="public-inline-link mt-9 inline-flex"
-            >← Kembali ke beranda</Link
+        <nav
+            v-if="pagination && pagination.last_page > 1"
+            class="mt-10 flex flex-wrap gap-2"
+            aria-label="Halaman pengumuman"
         >
+            <Link
+                v-for="link in pagination.links"
+                :key="link.label"
+                :href="link.url ?? '#'"
+                class="border-2 border-brand-ink px-3 py-2 text-sm"
+                :class="link.active ? 'bg-brand-gold' : 'bg-white'"
+                v-html="link.label"
+            />
+        </nav>
     </section>
 </template>

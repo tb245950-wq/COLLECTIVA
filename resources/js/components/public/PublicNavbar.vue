@@ -5,6 +5,7 @@ import { dashboard, login, register } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { useMediaQuery } from '@vueuse/core';
 import CompetitionNav from '@/components/public/CompetitionNav.vue';
+import AnnouncementNav from '@/components/public/AnnouncementNav.vue';
 import { index as competitionIndex } from '@/routes/competitions';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
 
@@ -73,6 +74,11 @@ const links = [
                         :active="isActive(link.href)"
                         :current-path="currentPath"
                     />
+                    <AnnouncementNav
+                        v-else-if="link.href === '/announcements'"
+                        :active="isActive(link.href)"
+                        :current-path="currentPath"
+                    />
                     <Link
                         v-else
                         :href="link.href"
@@ -136,6 +142,13 @@ const links = [
                 <template v-for="link in links" :key="link.href">
                     <CompetitionNav
                         v-if="link.href === competitionIndex.url()"
+                        :active="isActive(link.href)"
+                        :current-path="currentPath"
+                        mobile
+                        @navigate="isOpen = false"
+                    />
+                    <AnnouncementNav
+                        v-else-if="link.href === '/announcements'"
                         :active="isActive(link.href)"
                         :current-path="currentPath"
                         mobile
