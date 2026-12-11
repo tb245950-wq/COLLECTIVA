@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import {
     ArrowRight,
     Award,
@@ -25,8 +25,6 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { announcementCategories } from '@/lib/announcementCategories';
-import { competitionIdentity } from '@/lib/competitionIdentity';
-import type { CompetitionNavigation } from '@/types/public';
 
 const props = defineProps<{
     mobile?: boolean;
@@ -34,7 +32,6 @@ const props = defineProps<{
     currentPath: string;
 }>();
 const emit = defineEmits<{ navigate: [] }>();
-const page = usePage<{ competitionNavigation: CompetitionNavigation }>();
 const open = ref(false);
 const root = useTemplateRef<HTMLElement>('root');
 const trigger = useTemplateRef<HTMLButtonElement>('trigger');
@@ -50,20 +47,6 @@ const entries = computed(() =>
         ...category,
         href: `/announcements?category=${category.value}`,
     })),
-);
-const competitionEntries = computed(() =>
-    (page.props.competitionNavigation?.items ?? []).map((item) => {
-        const identity = competitionIdentity(item);
-        return {
-            name: item.name,
-            description:
-                identity?.invitation ??
-                item.shortDescription ??
-                'Kabar terbaru dari arena ini.',
-            href: `/announcements?competition=${encodeURIComponent(item.slug)}`,
-            artwork: identity?.artwork ?? null,
-        };
-    }),
 );
 function setOpen(value: boolean) {
     open.value = value;
@@ -144,43 +127,6 @@ onClickOutside(root, () => {
                         </Link>
                     </li>
                 </ul>
-                <template v-if="competitionEntries.length">
-                    <p class="announcement-section-label">Kabar per arena</p>
-                    <ul class="announcement-competition-choices">
-                        <li
-                            v-for="entry in competitionEntries"
-                            :key="entry.href"
-                        >
-                            <Link
-                                :href="entry.href"
-                                class="announcement-competition-choice"
-                                @click="navigate"
-                            >
-                                <span class="announcement-competition-icon">
-                                    <img
-                                        v-if="entry.artwork"
-                                        :src="`/images/collectiva/competitions/${entry.artwork}.svg`"
-                                        alt=""
-                                        width="34"
-                                        height="26"
-                                    />
-                                    <Trophy
-                                        v-else
-                                        aria-hidden="true"
-                                        :size="17"
-                                    />
-                                </span>
-                                <span
-                                    ><strong>{{ entry.name }}</strong
-                                    ><small>{{
-                                        entry.description
-                                    }}</small></span
-                                >
-                                <ArrowRight aria-hidden="true" :size="16" />
-                            </Link>
-                        </li>
-                    </ul>
-                </template>
                 <Link
                     href="/announcements"
                     class="competition-directory"
