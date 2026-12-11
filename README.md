@@ -1,5 +1,7 @@
 # PLAI COLLECTIVA
 
+Phase 9.6 adds the [festival landing page](docs/LANDING_PAGE_DESIGN.md) and [event partner administration](docs/SPONSOR_PARTNER_MANAGEMENT.md). The production build includes a read-only asset check. Review the additive partnership migration and persistent logo storage before an authorized deployment.
+
 **Create. Compete. Collaborate.**
 
 An integrated event and competition management platform by Politeknik Artificial Intelligence Budi Mulia Dua.
@@ -28,12 +30,12 @@ Website ini menjadi pusat informasi sekaligus platform pengelolaan kegiatan yang
 
 PLAI COLLECTIVA menghadirkan empat bidang kompetisi yang menggabungkan teknologi, kreativitas, strategi, dan kolaborasi.
 
-| Competition | Category | Description |
-|---|---|---|
-| Capture The Flag | Cybersecurity | Kompetisi keamanan siber yang menguji kemampuan analisis, pemecahan masalah, dan keterampilan teknis. |
-| Hackathon | Technology & Innovation | Ruang bagi peserta untuk mengembangkan ide dan solusi inovatif berbasis teknologi. |
-| Band Competition | Music & Creativity | Ajang untuk mengekspresikan kreativitas, musikalitas, dan kolaborasi melalui pertunjukan musik. |
-| Mobile Legends | Esports | Kompetisi yang menguji strategi, komunikasi, kerja sama tim, dan kemampuan bermain. |
+| Competition      | Category                | Description                                                                                           |
+| ---------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| Capture The Flag | Cybersecurity           | Kompetisi keamanan siber yang menguji kemampuan analisis, pemecahan masalah, dan keterampilan teknis. |
+| Hackathon        | Technology & Innovation | Ruang bagi peserta untuk mengembangkan ide dan solusi inovatif berbasis teknologi.                    |
+| Band Competition | Music & Creativity      | Ajang untuk mengekspresikan kreativitas, musikalitas, dan kolaborasi melalui pertunjukan musik.       |
+| Mobile Legends   | Esports                 | Kompetisi yang menguji strategi, komunikasi, kerja sama tim, dan kemampuan bermain.                   |
 
 ## ✨ Key Features
 
@@ -91,15 +93,15 @@ The visual identity is designed to communicate creativity, energy, collaboration
 
 ### Brand Color Palette
 
-| Color | Hex |
-|---|---|
+| Color          | Hex       |
+| -------------- | --------- |
 | Primary Purple | `#5B4B9A` |
-| Golden Yellow | `#FBB83B` |
-| Deep Purple | `#37265F` |
-| Lavender | `#E6E1F5` |
-| Dark Ink | `#22353B` |
-| Sky Blue | `#B5E8F2` |
-| White | `#FFFFFF` |
+| Golden Yellow  | `#FBB83B` |
+| Deep Purple    | `#37265F` |
+| Lavender       | `#E6E1F5` |
+| Dark Ink       | `#22353B` |
+| Sky Blue       | `#B5E8F2` |
+| White          | `#FFFFFF` |
 
 ### Design Principles
 
@@ -113,23 +115,23 @@ The visual identity is designed to communicate creativity, energy, collaboration
 
 ## 🛠️ Technology Stack
 
-| Layer | Technology |
-|---|---|
-| Backend | Laravel |
-| Frontend | Vue.js 3 |
-| Programming Language | PHP & TypeScript |
-| Application Integration | Inertia.js |
-| Styling | Tailwind CSS |
-| UI Components | shadcn-vue |
-| Icons | Lucide |
-| Database | PostgreSQL |
-| Authentication | Laravel Fortify |
-| Build Tool | Vite |
-| Document Security | ClamAV |
-| Testing | Pest |
-| Static Analysis | PHPStan |
-| Code Formatting | Laravel Pint |
-| Deployment | Cloudflare Tunnel |
+| Layer                   | Technology        |
+| ----------------------- | ----------------- |
+| Backend                 | Laravel           |
+| Frontend                | Vue.js 3          |
+| Programming Language    | PHP & TypeScript  |
+| Application Integration | Inertia.js        |
+| Styling                 | Tailwind CSS      |
+| UI Components           | shadcn-vue        |
+| Icons                   | Lucide            |
+| Database                | PostgreSQL        |
+| Authentication          | Laravel Fortify   |
+| Build Tool              | Vite              |
+| Document Security       | ClamAV            |
+| Testing                 | Pest              |
+| Static Analysis         | PHPStan           |
+| Code Formatting         | Laravel Pint      |
+| Deployment              | Cloudflare Tunnel |
 
 ## 🏗️ System Architecture
 
@@ -260,6 +262,6 @@ License information has not yet been established.
 
 **PLAI COLLECTIVA**
 
-*Where creativity meets competition, and collaboration creates possibilities.*
+_Where creativity meets competition, and collaboration creates possibilities._
 
 **Create. Compete. Collaborate.**

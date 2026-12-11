@@ -41,7 +41,7 @@ const groups = [
         items: [
             {
                 question: 'Kategori apa saja yang diselenggarakan?',
-                answer: 'Kategori yang telah diinformasikan adalah Capture The Flag (CTF), Hackathon, Band, dan E-Sport. Judul permainan dan format PLAI CLASH belum diumumkan.',
+                answer: 'Kategori yang telah diinformasikan adalah PLAI FLAGHUNT (Capture The Flag), PLAITHON (Hackathon), PLAI SONIC (Band), dan PLAI CLASH (Mobile Legends: Bang Bang). Format teknis yang belum dikonfirmasi akan diumumkan panitia.',
             },
             {
                 question: 'Kapan pendaftaran dibuka?',

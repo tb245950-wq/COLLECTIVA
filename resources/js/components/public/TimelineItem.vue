@@ -20,10 +20,16 @@ const formatDate = (value: string | null, dateOnly: boolean): string => {
     <article class="timeline-item">
         <span class="timeline-item__marker" aria-hidden="true"></span>
         <div class="flex flex-wrap items-center gap-3">
-            <div class="timeline-item__date">
+            <div class="timeline-item__date font-display">
                 {{ formatDate(item.startsAt, item.dateOnly) }}
-                <template v-if="!item.dateOnly && item.endsAt">
-                    – {{ formatDate(item.endsAt, false) }}
+                <template
+                    v-if="
+                        item.endsAt &&
+                        formatDate(item.startsAt, item.dateOnly) !==
+                            formatDate(item.endsAt, item.dateOnly)
+                    "
+                >
+                    – {{ formatDate(item.endsAt, item.dateOnly) }}
                 </template>
             </div>
             <span

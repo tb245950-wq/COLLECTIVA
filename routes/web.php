@@ -8,6 +8,7 @@ require __DIR__.'/admin.php';
 
 Route::controller(PublicWebsiteController::class)->group(function () {
     Route::get('/', 'home')->name('home');
+    Route::get('/partners/{partner}/logo', 'partnerLogo')->whereNumber('partner')->name('partners.logo');
     Route::get('/about', 'about')->name('about');
     Route::get('/faq', 'faq')->name('faq');
     Route::get('/contact', 'contact')->name('contact');

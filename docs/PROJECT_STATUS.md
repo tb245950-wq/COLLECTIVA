@@ -1,5 +1,7 @@
 # Project Status
 
+Phase 9.6 implements the [festival landing page](LANDING_PAGE_DESIGN.md) and [partner administration](SPONSOR_PARTNER_MANAGEMENT.md). The additive migration has been exercised only on the isolated PostgreSQL test database. No sponsors or photos were seeded. The Phase 9.5 release gates still apply. See [current verification](TESTING_REPORT.md).
+
 ## Current phase
 
 Phase 9.5 — deployment preparation is **blocked before service installation/public exposure**. Host has 4 CPUs, 15 GiB RAM, 2.36–3.14 GiB available across observations, up to 16.2 GiB swap used, intermittent swap-in/out, and a healthy ClamAV container using about 986 MiB. Nginx/PHP-FPM are absent; ports 8080/8083 and active Cloudflared ownership are unverified. No production DB, SMTP, approved domain, rotated Tunnel token, or Access policy is ready. A private no-data release is staged with production Composer dependencies, valid Vite manifest, 64 routes and successful Composer platform checks; no `.env` or origin is present. Two focused proxy tests passed (4 assertions); full regression tests were not rerun. No system/DB/service/tunnel changes were made. See `docs/PRODUCTION_READINESS.md` and `docs/PRODUCTION_BETA.md`.

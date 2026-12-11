@@ -34,6 +34,11 @@ const navigation = [
         href: '/admin/announcements',
         group: 'Pengelolaan acara',
     },
+    {
+        label: 'Sponsor & Partner',
+        href: '/admin/partners',
+        group: 'Pengelolaan acara',
+    },
     { label: 'Pendaftaran', href: '/admin/registrations', group: 'Peserta' },
     { label: 'Riwayat aktivitas', href: '/admin/activity', group: 'Sistem' },
 ];

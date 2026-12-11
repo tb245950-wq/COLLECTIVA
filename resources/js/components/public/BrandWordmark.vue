@@ -5,7 +5,7 @@
     >
         <span class="brand-wordmark__logo-window" aria-hidden="true">
             <img
-                src="/images/plai-logo.png"
+                src="/images/collectiva/branding/plai.webp"
                 alt=""
                 class="brand-wordmark__logo"
             />

@@ -1,5 +1,7 @@
 # Administrator Dashboard
 
+The **Sponsor & Partner** destination at `/admin/partners` manages edition-specific categories and logos. The same administrator middleware and confirmed-2FA event policy guard its mutations and private previews. See [partner management](SPONSOR_PARTNER_MANAGEMENT.md).
+
 ## Phase 9.4 presentation update
 
 The dashboard favors a softer panel hierarchy and direct Indonesian labels. Registration status filters use the shared presentation mapping; underlying filter values and admin authorization are unchanged. See `docs/UI_UX_REDESIGN.md`.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
+const page = usePage();
 </script>
 
 <template>
@@ -42,6 +43,16 @@ import BrandWordmark from '@/components/public/BrandWordmark.vue';
                     </li>
                     <li>
                         <Link href="/timeline" class="footer-link">Jadwal</Link>
+                    </li>
+                    <li
+                        v-if="
+                            Array.isArray(page.props.partnerGroups) &&
+                            page.props.partnerGroups.length
+                        "
+                    >
+                        <a href="#partner" class="footer-link"
+                            >Sponsor &amp; Partner</a
+                        >
                     </li>
                     <li><Link href="/faq" class="footer-link">FAQ</Link></li>
                 </ul>

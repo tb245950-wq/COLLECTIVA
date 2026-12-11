@@ -52,6 +52,18 @@ class Event extends Model
             ->where('published_at', '<=', now());
     }
 
+    /** @return HasMany<PartnershipCategory, $this> */
+    public function partnershipCategories(): HasMany
+    {
+        return $this->hasMany(PartnershipCategory::class)->orderBy('display_order')->orderBy('id');
+    }
+
+    /** @return HasMany<EventPartner, $this> */
+    public function partners(): HasMany
+    {
+        return $this->hasMany(EventPartner::class);
+    }
+
     /** @return HasMany<Competition, $this> */
     public function competitions(): HasMany
     {
