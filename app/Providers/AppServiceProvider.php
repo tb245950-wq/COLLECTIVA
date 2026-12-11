@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Providers;
+
+use App\Http\Responses\RoleAwareEmailVerificationNotificationSentResponse;
+use App\Http\Responses\RoleAwareLoginResponse;
+use App\Http\Responses\RoleAwarePasswordConfirmedResponse;
+use App\Http\Responses\RoleAwareRegisterResponse;
+use App\Http\Responses\RoleAwareTwoFactorLoginResponse;
+use App\Http\Responses\RoleAwareVerifyEmailResponse;
+use App\Services\Documents\ClamAvDocumentScanner;
+use App\Services\Documents\DocumentScanner;
+use App\Services\Documents\UnavailableDocumentScanner;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
+use Laravel\Fortify\Contracts\EmailVerificationNotificationSentResponse;
+use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\PasswordConfirmedResponse;
+use Laravel\Fortify\Contracts\RegisterResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
+use Laravel\Fortify\Contracts\VerifyEmailResponse;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        $this->app->singleton(LoginResponse::class, RoleAwareLoginResponse::class);
+        $this->app->singleton(RegisterResponse::class, RoleAwareRegisterResponse::class);
+        $this->app->singleton(PasswordConfirmedResponse::class, RoleAwarePasswordConfirmedResponse::class);
+        $this->app->singleton(EmailVerificationNotificationSentResponse::class, RoleAwareEmailVerificationNotificationSentResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, RoleAwareTwoFactorLoginResponse::class);
+        $this->app->singleton(VerifyEmailResponse::class, RoleAwareVerifyEmailResponse::class);
+        $this->app->singleton(DocumentScanner::class, function (): DocumentScanner {
+            if (config('document_uploads.scanner') !== 'clamd') {
+                return new UnavailableDocumentScanner;
+            }
+
+            return new ClamAvDocumentScanner(
+                (string) config('document_uploads.clamav_host'),
+                (int) config('document_uploads.clamav_port'),
+                (float) config('document_uploads.clamav_connect_timeout_seconds'),
+                (int) config('document_uploads.clamav_timeout_seconds'),
+                (int) config('document_uploads.clamav_maximum_stream_bytes'),
+                (int) config('document_uploads.clamav_signature_max_age_seconds'),
+            );
+        });
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        $trustedProxies = config('app.trusted_proxies', []);
+
+        if (is_array($trustedProxies) && $trustedProxies !== []) {
+            TrustProxies::at($trustedProxies);
+            TrustProxies::withHeaders(
+                Request::HEADER_X_FORWARDED_FOR
+                    | Request::HEADER_X_FORWARDED_PROTO
+                    | Request::HEADER_X_FORWARDED_PORT,
+            );
+        }
+
+        $this->configureDefaults();
+    }
+
+    /**
+     * Configure default behaviors for production-ready applications.
+     */
+    protected function configureDefaults(): void
+    {
+        Date::use(CarbonImmutable::class);
+
+        DB::prohibitDestructiveCommands(
+            app()->isProduction(),
+        );
+
+        Password::defaults(fn (): ?Password => app()->isProduction()
+            ? Password::min(12)
+                ->mixedCase()
+                ->letters()
+                ->numbers()
+                ->symbols()
+                ->uncompromised()
+            : null,
+        );
+    }
+}

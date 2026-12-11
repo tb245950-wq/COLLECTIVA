@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Actions\Registrations;
+
+use App\Enums\MemberRole;
+use App\Enums\RegistrationStatus;
+use App\Enums\RegistrationType;
+use App\Enums\RequirementScope;
+use App\Enums\RequirementType;
+use App\Models\Competition;
+use App\Models\CompetitionRequirement;
+use App\Models\Registration;
+use App\Models\RegistrationStatusHistory;
+use App\Notifications\RegistrationSubmittedNotification;
+use App\Services\RegistrationAvailability;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class SubmitRegistration
+{
+    public function __construct(private readonly RegistrationAvailability $availability) {}
+
+    public function handle(Registration $registration): Registration
+    {
+        $submitted = DB::transaction(function () use ($registration): Registration {
+            $competition = Competition::query()->with('event')->lockForUpdate()->findOrFail($registration->competition_id);
+            $locked = Registration::query()->with(['members', 'documents'])->lockForUpdate()->findOrFail($registration->id);
+
+            if (! in_array($locked->status, [RegistrationStatus::Draft, RegistrationStatus::RevisionRequired], true)) {
+                throw ValidationException::withMessages(['registration' => 'Pendaftaran ini sudah dikirim atau tidak dapat diubah.']);
+            }
+            if ($locked->status === RegistrationStatus::RevisionRequired
+                && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->isPast())) {
+                throw ValidationException::withMessages(['registration' => 'Batas waktu perbaikan belum dikonfirmasi atau telah berakhir.']);
+            }
+
+            $availability = $this->availability->forCompetition($competition);
+            if (! $availability['available']) {
+                throw ValidationException::withMessages(['registration' => $availability['reason']]);
+            }
+
+            $this->validateRegistration($locked, $competition);
+            $this->validateRequiredDocuments($locked);
+
+            $previousStatus = $locked->status->value;
+
+            $locked->forceFill([
+                'status' => RegistrationStatus::Submitted,
+                'submitted_at' => now(),
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+                'review_notes' => null,
+            ])->save();
+
+            RegistrationStatusHistory::query()->create([
+                'registration_id' => $locked->id,
+                'from_status' => $previousStatus,
+                'to_status' => RegistrationStatus::Submitted->value,
+                'actor_user_id' => $locked->user_id,
+            ]);
+
+            DB::afterCommit(function () use ($locked): void {
+                try {
+                    $locked->user->notify(new RegistrationSubmittedNotification($locked));
+                } catch (\Throwable) {
+                    // A mail transport outage must not undo or duplicate a committed submission.
+                }
+            });
+
+            return $locked->load(['competition.event', 'members', 'documents']);
+        }, attempts: 3);
+
+        return $submitted;
+    }
+
+    private function validateRegistration(Registration $registration, Competition $competition): void
+    {
+        $members = $registration->members;
+        $leaders = $members->filter(fn ($member): bool => $member->member_role === MemberRole::Leader);
+        $mainRoster = $members->filter(fn ($member): bool => in_array($member->member_role, [MemberRole::Leader, MemberRole::Member], true));
+        $substitutes = $members->filter(fn ($member): bool => $member->member_role === MemberRole::Substitute);
+        $advisors = $members->filter(fn ($member): bool => $member->member_role === MemberRole::Advisor);
+
+        if ($competition->registration_type === null || $leaders->count() !== 1) {
+            throw ValidationException::withMessages(['members' => 'Data ketua peserta belum lengkap.']);
+        }
+
+        if ($competition->registration_type === RegistrationType::Individual && $mainRoster->count() !== 1) {
+            throw ValidationException::withMessages(['members' => 'Perlombaan individu hanya menerima satu peserta.']);
+        }
+
+        if ($competition->registration_type === RegistrationType::Team && blank($registration->team_name)) {
+            throw ValidationException::withMessages(['teamName' => 'Nama tim wajib diisi.']);
+        }
+
+        if ($competition->registration_type === RegistrationType::Team && $competition->minimum_members !== null && $mainRoster->count() < $competition->minimum_members) {
+            throw ValidationException::withMessages(['members' => 'Jumlah peserta utama belum memenuhi batas minimum yang dikonfigurasi.']);
+        }
+
+        if ($competition->maximum_members !== null) {
+            if ($competition->maximum_members_includes_leader === null) {
+                throw ValidationException::withMessages(['members' => 'Ketentuan apakah batas tim mencakup ketua belum dikonfirmasi.']);
+            }
+
+            $counted = $competition->maximum_members_includes_leader ? $mainRoster->count() : $mainRoster->count() - 1;
+            if ($counted > $competition->maximum_members) {
+                throw ValidationException::withMessages(['members' => 'Jumlah peserta utama melebihi batas perlombaan.']);
+            }
+        }
+
+        if ($competition->substitute_limit !== null && $substitutes->count() > $competition->substitute_limit) {
+            throw ValidationException::withMessages(['members' => 'Jumlah pemain cadangan melebihi batas perlombaan.']);
+        }
+        if ($competition->substitutes_required === true && $substitutes->isEmpty()) {
+            throw ValidationException::withMessages(['members' => 'Pemain cadangan wajib ditambahkan.']);
+        }
+        if ($competition->teacher_advisor_required && $advisors->count() !== 1) {
+            throw ValidationException::withMessages(['members' => 'Satu guru pembimbing wajib didaftarkan.']);
+        }
+        if ($advisors->count() > 1) {
+            throw ValidationException::withMessages(['members' => 'Hanya satu guru pembimbing yang dapat didaftarkan.']);
+        }
+
+        if (blank($registration->school_name) || blank($registration->province) || blank($registration->regency_city) || blank($registration->contact_phone)) {
+            throw ValidationException::withMessages(['identity' => 'Nama sekolah, provinsi, kabupaten/kota, dan WhatsApp kontak wajib dilengkapi.']);
+        }
+
+        foreach ($members as $member) {
+            if (in_array($member->member_role, [MemberRole::Leader, MemberRole::Member, MemberRole::Substitute], true)) {
+                if (blank($member->nisn) || blank($member->school_name) || $member->school_level === null || ! in_array($member->school_level->value, ['sma', 'smk', 'ma', 'sederajat'], true)) {
+                    throw ValidationException::withMessages(['members' => 'Nama, NISN, sekolah, dan jenjang SMA/SMK/MA/sederajat wajib dilengkapi untuk setiap pemain.']);
+                }
+                if ($competition->game_id_required && blank($member->game_id)) {
+                    throw ValidationException::withMessages(['members' => 'Game ID wajib dilengkapi untuk setiap pemain dan cadangan.']);
+                }
+                if ($competition->server_zone_id_required === true && blank($member->game_server_id)) {
+                    throw ValidationException::withMessages(['members' => 'ID server atau zona game wajib dilengkapi.']);
+                }
+                if ($competition->instrument_roles_required && empty($member->instrument_roles)) {
+                    throw ValidationException::withMessages(['members' => 'Instrumen atau peran setiap anggota band wajib dilengkapi.']);
+                }
+            }
+            if ($member->member_role === MemberRole::Advisor && blank($member->nip)) {
+                throw ValidationException::withMessages(['members' => 'NIP guru pembimbing wajib dilengkapi.']);
+            }
+        }
+    }
+
+    private function validateRequiredDocuments(Registration $registration): void
+    {
+        $requirements = $registration->competition->requirements()
+            ->where('is_required', true)
+            ->where('type', RequirementType::Document->value)
+            ->get();
+
+        $groups = $requirements->whereNotNull('group_key')->groupBy('group_key');
+        foreach ($groups as $groupRequirements) {
+            $oneOptionComplete = $groupRequirements->groupBy('group_option')->contains(function ($optionRequirements) use ($registration): bool {
+                return $optionRequirements->every(fn ($requirement): bool => $this->requirementDocumentsComplete($registration, $requirement));
+            });
+            if (! $oneOptionComplete) {
+                throw ValidationException::withMessages(['documents' => 'Pilih dan lengkapi salah satu opsi dokumen persyaratan.']);
+            }
+        }
+
+        foreach ($requirements->whereNull('group_key') as $requirement) {
+            if ($requirement->applies_to === RequirementScope::Registration) {
+                $exists = $registration->documents->contains(fn ($document): bool => $document->competition_requirement_id === $requirement->id && $document->registration_member_id === null && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
+                if (! $exists) {
+                    throw ValidationException::withMessages(['documents' => 'Dokumen wajib belum diunggah.']);
+                }
+
+                continue;
+            }
+
+            $applicableMembers = collect();
+            if (in_array($requirement->applies_to, [RequirementScope::Participant, RequirementScope::Member], true)) {
+                $applicableMembers = $registration->members->filter(fn ($member): bool => in_array($member->member_role, [MemberRole::Leader, MemberRole::Member], true));
+            } elseif ($requirement->applies_to === RequirementScope::Advisor) {
+                $applicableMembers = $registration->members->filter(fn ($member): bool => $member->member_role === MemberRole::Advisor);
+            } elseif ($requirement->applies_to === RequirementScope::Substitute) {
+                $applicableMembers = $registration->members->filter(fn ($member): bool => $member->member_role === MemberRole::Substitute);
+            }
+
+            foreach ($applicableMembers as $member) {
+                $exists = $registration->documents->contains(fn ($document): bool => $document->competition_requirement_id === $requirement->id && $document->registration_member_id === $member->id && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
+                if (! $exists) {
+                    throw ValidationException::withMessages(['documents' => 'Dokumen wajib setiap peserta belum lengkap.']);
+                }
+            }
+        }
+    }
+
+    private function requirementDocumentsComplete(Registration $registration, CompetitionRequirement $requirement): bool
+    {
+        if ($requirement->applies_to === RequirementScope::Registration) {
+            return $registration->documents->contains(fn ($document): bool => $document->competition_requirement_id === $requirement->id
+                && $document->registration_member_id === null && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
+        }
+
+        $roles = match ($requirement->applies_to) {
+            RequirementScope::Advisor => [MemberRole::Advisor],
+            RequirementScope::Substitute => [MemberRole::Substitute],
+            default => [MemberRole::Leader, MemberRole::Member],
+        };
+        $members = $registration->members->filter(fn ($member): bool => in_array($member->member_role, $roles, true));
+
+        return $members->every(fn ($member): bool => $registration->documents->contains(fn ($document): bool => $document->competition_requirement_id === $requirement->id
+            && $document->registration_member_id === $member->id && $document->upload_status === 'uploaded' && $document->security_status === 'clean'));
+    }
+}

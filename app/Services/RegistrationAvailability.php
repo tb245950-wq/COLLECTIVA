@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\CompetitionStatus;
+use App\Enums\EventStatus;
+use App\Enums\RequirementType;
+use App\Models\Competition;
+use App\Services\Documents\DocumentScanner;
+
+class RegistrationAvailability
+{
+    public function __construct(private DocumentScanner $documentScanner) {}
+
+    /** @return array{available: bool, status: string, reason: ?string} */
+    public function forCompetition(Competition $competition): array
+    {
+        $event = $competition->event;
+
+        if ($event === null || $event->status !== EventStatus::Published || $event->published_at === null || $event->published_at->isFuture()) {
+            return $this->unavailable('Informasi event belum dipublikasikan.');
+        }
+
+        if ($event->end_at !== null && $event->end_at->isPast()) {
+            return $this->unavailable('Event telah selesai.', 'Pendaftaran ditutup');
+        }
+
+        if ($competition->status !== CompetitionStatus::Published) {
+            return $this->unavailable('Pendaftaran untuk perlombaan ini belum tersedia.');
+        }
+
+        if (! $competition->registration_enabled) {
+            return $this->unavailable('Pendaftaran website belum diaktifkan oleh penyelenggara.');
+        }
+
+        if (! $event->registration_privacy_approved) {
+            return $this->unavailable('Persetujuan privasi dan pemrosesan data peserta belum dikonfirmasi.');
+        }
+
+        if ($competition->registration_type === null) {
+            return $this->unavailable('Format pendaftaran belum ditetapkan oleh penyelenggara.');
+        }
+
+        if ($competition->registration_opens_at === null || $competition->registration_closes_at === null) {
+            return $this->unavailable('Periode pendaftaran belum ditetapkan oleh penyelenggara.');
+        }
+
+        if ($competition->registration_closes_at->lessThanOrEqualTo($competition->registration_opens_at)) {
+            return $this->unavailable('Periode pendaftaran belum dikonfigurasi dengan benar.');
+        }
+
+        if (! $competition->hasCompleteRegistrationConfiguration()) {
+            return $this->unavailable('Format, ukuran tim, kapasitas, atau periode pendaftaran belum lengkap.');
+        }
+
+        if ($competition->quota_policy === 'finite') {
+            return $this->unavailable('Aturan penggunaan kapasitas terbatas belum dikonfigurasi.');
+        }
+
+        if ($competition->registration_opens_at->isFuture()) {
+            return $this->unavailable('Pendaftaran belum dibuka.', 'Belum dibuka');
+        }
+
+        if ($competition->registration_closes_at->isPast()) {
+            return $this->unavailable('Periode pendaftaran telah berakhir.', 'Pendaftaran ditutup');
+        }
+
+        $requirements = $competition->relationLoaded('requirements')
+            ? $competition->requirements
+            : $competition->requirements()->get();
+
+        foreach ($requirements as $requirement) {
+            if ($requirement->is_required && $requirement->type === RequirementType::Declaration) {
+                return $this->unavailable('Persetujuan dan pernyataan peserta belum dikonfigurasi untuk diproses secara aman.');
+            }
+
+            if ($requirement->type === RequirementType::Document
+                && (empty($requirement->allowed_mime_types) || $requirement->maximum_file_size_kb === null)) {
+                return $this->unavailable('Pengaturan dokumen wajib belum lengkap.');
+            }
+        }
+
+        foreach ($requirements->whereNotNull('group_key')->groupBy('group_key') as $group) {
+            $combined = $group->where('group_option', 'combined')->contains(fn ($requirement): bool => $requirement->group_part === 'combined' && $requirement->is_required);
+            $separateParts = $group->where('group_option', 'separate')->where('is_required', true)->pluck('group_part')->unique()->values()->all();
+            $separate = in_array('pact', $separateParts, true) && in_array('ai_usage_log', $separateParts, true);
+            if (! $combined && ! $separate) {
+                return $this->unavailable('Grup alternatif dokumen belum dikonfigurasi lengkap.');
+            }
+        }
+
+        if (! $this->documentScanner->isAvailable() && $requirements->contains(fn ($requirement): bool => $requirement->type === RequirementType::Document && $requirement->is_required)) {
+            return $this->unavailable('Pemeriksaan keamanan dokumen belum tersedia. Pendaftaran menunggu kesiapan pemindai malware.');
+        }
+
+        return ['available' => true, 'status' => 'Pendaftaran dibuka', 'reason' => null];
+    }
+
+    /** @return array{available: false, status: string, reason: string} */
+    private function unavailable(string $reason, string $status = 'Informasi pendaftaran menyusul'): array
+    {
+        return ['available' => false, 'status' => $status, 'reason' => $reason];
+    }
+}

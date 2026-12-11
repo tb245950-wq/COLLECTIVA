@@ -1,0 +1,42 @@
+<?php
+
+use App\Http\Controllers\Participant\DashboardController;
+use App\Http\Controllers\Participant\RegistrationController;
+use App\Http\Controllers\Participant\RegistrationDocumentController;
+use App\Http\Controllers\Participant\RegistrationMemberController;
+use App\Http\Controllers\Participant\RegistrationUploadSessionController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('dashboard', DashboardController::class)
+    ->middleware(['auth', 'verified', 'role:participant'])
+    ->name('dashboard');
+
+Route::middleware(['auth', 'verified', 'role:participant'])
+    ->name('participant.registrations.')
+    ->group(function (): void {
+        Route::get('registrations', [RegistrationController::class, 'index'])->name('index');
+        Route::get('competitions/{competition}/registration', [RegistrationController::class, 'start'])->name('start');
+        Route::post('competitions/{competition}/registrations', [RegistrationController::class, 'store'])->middleware('throttle:10,1')->name('store');
+
+        Route::scopeBindings()->group(function (): void {
+            Route::get('registrations/{registration}', [RegistrationController::class, 'show'])->name('show');
+            Route::get('registrations/{registration}/edit', [RegistrationController::class, 'edit'])->name('edit');
+            Route::patch('registrations/{registration}', [RegistrationController::class, 'update'])->middleware('throttle:20,1')->name('update');
+            Route::get('registrations/{registration}/review', [RegistrationController::class, 'review'])->name('review');
+            Route::post('registrations/{registration}/submit', [RegistrationController::class, 'submit'])->middleware('throttle:5,1')->name('submit');
+
+            Route::post('registrations/{registration}/members', [RegistrationMemberController::class, 'store'])->middleware('throttle:20,1')->name('members.store');
+            Route::patch('registrations/{registration}/members/{member}', [RegistrationMemberController::class, 'update'])->middleware('throttle:20,1')->name('members.update');
+            Route::delete('registrations/{registration}/members/{member}', [RegistrationMemberController::class, 'destroy'])->middleware('throttle:20,1')->name('members.destroy');
+
+            Route::post('registrations/{registration}/documents', [RegistrationDocumentController::class, 'store'])->middleware('throttle:5,1')->name('documents.store');
+            Route::get('registrations/{registration}/documents/{document}', [RegistrationDocumentController::class, 'download'])->middleware('throttle:30,1')->name('documents.download');
+            Route::delete('registrations/{registration}/documents/{document}', [RegistrationDocumentController::class, 'destroy'])->middleware('throttle:10,1')->name('documents.destroy');
+            Route::post('registrations/{registration}/uploads', [RegistrationUploadSessionController::class, 'store'])->middleware('throttle:10,1,registration-uploads')->name('uploads.store');
+            Route::get('registrations/{registration}/uploads', [RegistrationUploadSessionController::class, 'index'])->name('uploads.index');
+            Route::get('registrations/{registration}/uploads/{uploadSession}', [RegistrationUploadSessionController::class, 'resume'])->name('uploads.show');
+            Route::put('registrations/{registration}/uploads/{uploadSession}/chunks/{index}', [RegistrationUploadSessionController::class, 'chunk'])->whereNumber('index')->middleware('throttle:120,1,registration-upload-chunks')->name('uploads.chunks.store');
+            Route::post('registrations/{registration}/uploads/{uploadSession}/finalize', [RegistrationUploadSessionController::class, 'finalize'])->middleware('throttle:10,1,registration-uploads')->name('uploads.finalize');
+            Route::delete('registrations/{registration}/uploads/{uploadSession}', [RegistrationUploadSessionController::class, 'destroy'])->middleware('throttle:10,1,registration-uploads')->name('uploads.destroy');
+        });
+    });
