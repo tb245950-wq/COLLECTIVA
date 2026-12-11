@@ -37,6 +37,14 @@ Color combinations are chosen for legible text (dark ink on light/gold, white on
 
 Participant pages use a restrained app shell with desktop sidebar, compact top bar, and collapsible mobile navigation. Light surfaces, subtle borders, and the existing PLAI wordmark support a friendly companion feel. Registration states use the shared Indonesian label mapping and text in addition to semantic color. Settings retain the shared app shell.
 
+## Phase 9.8.1 Four Arenas
+
+Homepage arena cards use the existing purple, gold, lavender, and sky-blue
+identity. `ArenaBadge` supplies reusable geometric marks, while `home.css`
+contains responsive arena layouts. GSAP motion is progressive enhancement only;
+content remains visible without JavaScript and reduced-motion users receive no
+decorative loops.
+
 # Administrator interface
 
 The administrator shell uses a distinct deep-purple sidebar, light content area, responsive mobile navigation, visible active links, status flash region, skip link, and readable management forms/tables. It reuses central brand tokens and official PLAI logo. Administrative screens favor clear data and low decoration; publication and review controls retain server authorization. No full accessibility audit is claimed.

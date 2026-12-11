@@ -177,3 +177,13 @@ This is historical Phase 8 guidance. The Phase 7 `admin_audits` migration was re
 ## Recommended next phase
 
 Phase 8 — Testing, Security Hardening, and Production Readiness Audit. First apply the reviewed audit migration locally, run the PostgreSQL test suite, complete browser verification, and resolve organizer decisions before considering registration/review operations for real participants.
+## Phase 9.8.1 — Final Visual Integration QA (2026-12-12)
+
+Four Arenas is now active on the public homepage using database-driven
+competition props. ArenaBadge, home.css, GSAP motion, WebP branding, footer, and
+BrutalButton improvements are rendered or executed. Chromium verification passed
+at 320/375/390/768/1024/1440/1920px. Full Pest passed with 164 tests and 1,188
+assertions. Production build passed with 88 manifest entries; `public/hot` is
+absent. Browser evidence is documented in `docs/PHASE_9_8_1_VISUAL_VERIFICATION.md`.
+Remote push/deployment and registration activation remain blocked by explicit
+authorization and unresolved guidebook edition conflicts.

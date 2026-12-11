@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { ArrowUpRight } from '@lucide/vue';
 import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
+import ArenaBadge from '@/components/public/home/ArenaBadge.vue';
 import BrutalButton from '@/components/public/BrutalButton.vue';
 import CompetitionCard from '@/components/public/CompetitionCard.vue';
 import EventGallery from '@/components/public/EventGallery.vue';
@@ -19,6 +20,10 @@ import type {
     PublicMeta,
     PublicTimelineItem,
 } from '@/types/public';
+import { resolveArenas } from '@/lib/collectiva2027';
+import { useHomeMotion } from '@/composables/useHomeMotion';
+
+const homeRoot = ref<HTMLElement | null>(null);
 
 const props = defineProps<{
     event: PublicEvent | null;
@@ -38,6 +43,10 @@ const openCompetition = computed(() =>
 const eligibility = computed(() =>
     props.competitions.filter((c) => c.eligibleLevels.length),
 );
+const arenas = computed(() =>
+    resolveArenas(props.competitions, props.categoryPreviews),
+);
+useHomeMotion(homeRoot);
 const date = (value: string) =>
     new Intl.DateTimeFormat('id-ID', {
         dateStyle: 'long',
@@ -97,325 +106,366 @@ const faq = computed(() => [
             property="og:type"
             content="website"
     /></Head>
-    <section class="festival-cover">
-        <div class="public-container">
-            <div class="festival-mast">
-                <span>PLAI COLLECTIVA</span
-                ><span>EDISI {{ event?.year ?? 2027 }}</span>
-            </div>
-            <div class="festival-spread">
-                <div class="min-w-0">
-                    <p class="public-eyebrow text-brand-purple">
-                        Festival kompetisi pelajar
-                    </p>
-                    <h1>Ide besar.<br /><em>Aksi nyata.</em></h1>
-                    <p class="mt-6 max-w-md text-lg leading-relaxed">
-                        Dari teka-teki digital sampai panggung musik, temukan
-                        ruang untuk mencoba idemu bersama pelajar lain.
-                    </p>
-                    <div
-                        class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"
-                    >
-                        <BrutalButton href="/competitions"
-                            >Jelajahi lomba
-                            <ArrowUpRight
-                                aria-hidden="true"
-                                :size="17" /></BrutalButton
-                        ><a class="festival-link" href="#tentang"
-                            >Kenalan dengan COLLECTIVA</a
+    <div ref="homeRoot" class="home-festival">
+        <section class="festival-cover">
+            <div class="public-container">
+                <div class="festival-mast">
+                    <span>PLAI COLLECTIVA</span
+                    ><span>EDISI {{ event?.year ?? 2027 }}</span>
+                </div>
+                <div class="festival-spread">
+                    <div class="min-w-0">
+                        <p class="public-eyebrow text-brand-purple">
+                            Festival kompetisi pelajar
+                        </p>
+                        <h1>Ide besar.<br /><em>Aksi nyata.</em></h1>
+                        <p class="mt-6 max-w-md text-lg leading-relaxed">
+                            Dari teka-teki digital sampai panggung musik,
+                            temukan ruang untuk mencoba idemu bersama pelajar
+                            lain.
+                        </p>
+                        <div
+                            class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"
                         >
+                            <BrutalButton href="/competitions"
+                                >Jelajahi lomba
+                                <ArrowUpRight
+                                    aria-hidden="true"
+                                    :size="17" /></BrutalButton
+                            ><a class="festival-link" href="#tentang"
+                                >Kenalan dengan COLLECTIVA</a
+                            >
+                        </div>
                     </div>
+                    <img
+                        class="cover-art"
+                        src="/images/collectiva/hero/suara.svg"
+                        alt=""
+                        width="620"
+                        height="500"
+                        fetchpriority="high"
+                    />
                 </div>
-                <img
-                    class="cover-art"
-                    src="/images/collectiva/hero/suara.svg"
-                    alt=""
-                    width="620"
-                    height="500"
-                    fetchpriority="high"
-                />
-            </div>
-            <div class="festival-imprint">
-                <span>Politeknik Artificial Intelligence Budi Mulia Dua</span
-                ><span v-if="event?.startsAt"
-                    >{{ date(event.startsAt)
-                    }}<template
-                        v-if="
-                            event.endsAt &&
-                            date(event.startsAt) !== date(event.endsAt)
-                        "
-                    >
-                        – {{ date(event.endsAt) }}</template
-                    ></span
-                ><span v-else-if="!event"
-                    >Informasi edisi sedang disiapkan</span
-                >
-            </div>
-        </div>
-    </section>
-    <div class="festival-strip" aria-hidden="true">
-        <span>Berkarya</span> ✳ <span>Berkompetisi</span> ✳
-        <span>Berkolaborasi</span>
-    </div>
-
-    <section
-        id="tentang"
-        class="public-section public-container festival-columns"
-    >
-        <SectionHeading
-            eyebrow="Tentang COLLECTIVA"
-            title="Bukan cuma soal menang."
-        />
-        <div>
-            <p class="max-w-2xl text-lg leading-8">
-                Di PLAI COLLECTIVA, pelajar bertemu lewat hal yang mereka sukai.
-                Kamu bisa menguji strategi, memainkan aransemen bersama teman,
-                atau mengubah gagasan menjadi karya yang bisa dicoba orang lain.
-            </p>
-            <Link class="festival-link mt-4 inline-block" href="/about"
-                >Tentang festival</Link
-            >
-            <dl
-                class="mt-8 grid grid-cols-2 gap-5 border-t border-brand-purple/25 pt-5"
-            >
-                <div v-if="competitions.length">
-                    <dt class="text-sm">Lomba diumumkan</dt>
-                    <dd class="festival-stat">{{ competitions.length }}</dd>
-                </div>
-                <div v-if="!event || event.year === 2027">
-                    <dt class="text-sm">Pendaftaran 2027</dt>
-                    <dd class="festival-stat">Gratis</dd>
-                </div>
-                <div v-if="event?.venue">
-                    <dt class="text-sm">Lokasi acara</dt>
-                    <dd class="mt-2 font-bold">{{ event.venue }}</dd>
-                </div>
-            </dl>
-        </div>
-    </section>
-    <section id="perlombaan" class="public-section bg-brand-lavender/55">
-        <div class="public-container">
-            <div class="section-row">
-                <SectionHeading
-                    eyebrow="Perlombaan"
-                    title="Pilih tantanganmu."
-                    :description="
-                        competitions.length
-                            ? 'Kenali format, persyaratan, dan jadwal setiap lomba.'
-                            : 'Kenali bidang lomba COLLECTIVA. Rincian tiap lomba menyusul setelah diumumkan panitia.'
-                    "
-                /><Link href="/competitions" class="festival-link"
-                    >Semua perlombaan ↗</Link
-                >
-            </div>
-            <div class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                <CompetitionCard
-                    v-for="competition in competitions"
-                    :key="competition.slug"
-                    :competition="competition"
-                />
-                <CompetitionCard
-                    v-for="preview in categoryPreviews"
-                    :key="preview.slug"
-                    :competition="preview"
-                    preview
-                />
-            </div>
-        </div>
-    </section>
-
-    <section class="public-section bg-brand-deep-purple text-white">
-        <div class="public-container festival-columns">
-            <div>
-                <SectionHeading
-                    eyebrow="Kenapa ikut?"
-                    title="Coba peran baru."
-                    light
-                />
-                <p class="mt-5 max-w-lg leading-8">
-                    Biasanya kamu yang punya ide? Coba juga jadi orang yang
-                    mengujinya. Lewat lomba, kamu bisa berlatih membagi peran,
-                    mendengar masukan, dan mengambil keputusan bersama.
-                </p>
-            </div>
-            <div class="border-t border-white/40 pt-5">
-                <h2 class="font-display text-2xl text-brand-gold">
-                    Siapa yang bisa ikut?
-                </h2>
-                <p class="mt-4 leading-7">
-                    <template v-if="!event || event.year === 2027"
-                        >PLAI COLLECTIVA 2027 ditujukan bagi pelajar SMA, SMK,
-                        MA, dan sederajat. </template
-                    >Periksa ketentuan jenjang dan anggota tim untuk lomba
-                    pilihanmu.
-                </p>
-                <ul class="mt-4 space-y-2">
-                    <li v-for="c in eligibility" :key="c.slug">
-                        <Link
-                            :href="`/competitions/${encodeURIComponent(c.slug)}`"
-                            class="underline"
-                            >{{ c.name }}</Link
+                <div class="festival-imprint">
+                    <span
+                        >Politeknik Artificial Intelligence Budi Mulia Dua</span
+                    ><span v-if="event?.startsAt"
+                        >{{ date(event.startsAt)
+                        }}<template
+                            v-if="
+                                event.endsAt &&
+                                date(event.startsAt) !== date(event.endsAt)
+                            "
                         >
-                        ·
-                        {{
-                            c.eligibleLevels
-                                .map((level) =>
-                                    level === 'sederajat'
-                                        ? level
-                                        : level.toUpperCase(),
-                                )
-                                .join(', ')
-                        }}
-                    </li>
-                </ul>
-                <Link
-                    v-if="!eligibility.length"
-                    href="/competitions"
-                    class="mt-4 inline-block underline"
-                    >Lihat ketentuan lomba</Link
-                >
-            </div>
-        </div>
-    </section>
-
-    <section
-        v-if="timelines.length"
-        class="public-container public-section festival-columns"
-    >
-        <div>
-            <SectionHeading
-                eyebrow="Jadwal acara"
-                title="Catat tanggalnya!"
-            /><Link href="/timeline" class="festival-link mt-5 inline-block"
-                >Jadwal lengkap ↗</Link
-            >
-        </div>
-        <div class="timeline-list">
-            <TimelineItem
-                v-for="(item, i) in timelines"
-                :key="i"
-                :item="item"
-            />
-        </div>
-    </section>
-    <section class="public-container public-section festival-columns">
-        <SectionHeading
-            eyebrow="Panduan peserta"
-            title="Dari pilih lomba sampai kirim data."
-        />
-        <ol class="festival-steps">
-            <li v-for="([title, body], i) in steps" :key="title">
-                <span aria-hidden="true">{{
-                    String(i + 1).padStart(2, '0')
-                }}</span>
-                <div>
-                    <h3>{{ title }}</h3>
-                    <p>{{ body }}</p>
+                            – {{ date(event.endsAt) }}</template
+                        ></span
+                    ><span v-else-if="!event"
+                        >Informasi edisi sedang disiapkan</span
+                    >
                 </div>
-            </li>
-        </ol>
-    </section>
-    <EventGallery :photos="gallery" />
-    <section
-        v-if="announcements.length"
-        class="public-section bg-brand-blue/35"
-    >
-        <div class="public-container">
-            <div class="section-row">
-                <SectionHeading title="Kabar dari panitia." /><Link
-                    href="/announcements"
-                    class="festival-link"
-                    >Semua pengumuman ↗</Link
+            </div>
+        </section>
+
+        <section
+            id="arenas"
+            class="hf hf-arenas public-section"
+            aria-labelledby="arenas-title"
+        >
+            <div class="public-container">
+                <SectionHeading
+                    id="arenas-title"
+                    eyebrow="Four Arenas Experience"
+                    title="Satu festival, empat cara untuk bersinar."
+                    description="Kenali karakter setiap arena dan pilih tantangan yang paling dekat dengan minatmu."
+                />
+                <div class="hf-arena-grid mt-8">
+                    <Link
+                        v-for="arena in arenas"
+                        :key="arena.slug"
+                        :href="arena.detailHref"
+                        class="hf-arena"
+                        :class="`hf-arena--${arena.key}`"
+                        :data-arena="arena.key"
+                    >
+                        <div class="hf-arena__art">
+                            <ArenaBadge :arena="arena.key" />
+                        </div>
+                        <p class="hf-arena__line">{{ arena.category }}</p>
+                        <h3 class="hf-arena__name">{{ arena.name }}</h3>
+                        <p class="mt-3 max-w-sm text-sm leading-6">
+                            {{ arena.description }}
+                        </p>
+                        <span class="hf-arena__go" aria-hidden="true">↗</span>
+                    </Link>
+                </div>
+            </div>
+        </section>
+        <div class="festival-strip" aria-hidden="true">
+            <span>Berkarya</span> ✳ <span>Berkompetisi</span> ✳
+            <span>Berkolaborasi</span>
+        </div>
+
+        <section
+            id="tentang"
+            class="public-section public-container festival-columns"
+        >
+            <SectionHeading
+                eyebrow="Tentang COLLECTIVA"
+                title="Bukan cuma soal menang."
+            />
+            <div>
+                <p class="max-w-2xl text-lg leading-8">
+                    Di PLAI COLLECTIVA, pelajar bertemu lewat hal yang mereka
+                    sukai. Kamu bisa menguji strategi, memainkan aransemen
+                    bersama teman, atau mengubah gagasan menjadi karya yang bisa
+                    dicoba orang lain.
+                </p>
+                <Link class="festival-link mt-4 inline-block" href="/about"
+                    >Tentang festival</Link
+                >
+                <dl
+                    class="mt-8 grid grid-cols-2 gap-5 border-t border-brand-purple/25 pt-5"
+                >
+                    <div v-if="competitions.length">
+                        <dt class="text-sm">Lomba diumumkan</dt>
+                        <dd class="festival-stat">{{ competitions.length }}</dd>
+                    </div>
+                    <div v-if="!event || event.year === 2027">
+                        <dt class="text-sm">Pendaftaran 2027</dt>
+                        <dd class="festival-stat">Gratis</dd>
+                    </div>
+                    <div v-if="event?.venue">
+                        <dt class="text-sm">Lokasi acara</dt>
+                        <dd class="mt-2 font-bold">{{ event.venue }}</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+        <section id="perlombaan" class="public-section bg-brand-lavender/55">
+            <div class="public-container">
+                <div class="section-row">
+                    <SectionHeading
+                        eyebrow="Perlombaan"
+                        title="Pilih tantanganmu."
+                        :description="
+                            competitions.length
+                                ? 'Kenali format, persyaratan, dan jadwal setiap lomba.'
+                                : 'Kenali bidang lomba COLLECTIVA. Rincian tiap lomba menyusul setelah diumumkan panitia.'
+                        "
+                    /><Link href="/competitions" class="festival-link"
+                        >Semua perlombaan ↗</Link
+                    >
+                </div>
+                <div class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    <CompetitionCard
+                        v-for="competition in competitions"
+                        :key="competition.slug"
+                        :competition="competition"
+                    />
+                    <CompetitionCard
+                        v-for="preview in categoryPreviews"
+                        :key="preview.slug"
+                        :competition="preview"
+                        preview
+                    />
+                </div>
+            </div>
+        </section>
+
+        <section class="public-section bg-brand-deep-purple text-white">
+            <div class="public-container festival-columns">
+                <div>
+                    <SectionHeading
+                        eyebrow="Kenapa ikut?"
+                        title="Coba peran baru."
+                        light
+                    />
+                    <p class="mt-5 max-w-lg leading-8">
+                        Biasanya kamu yang punya ide? Coba juga jadi orang yang
+                        mengujinya. Lewat lomba, kamu bisa berlatih membagi
+                        peran, mendengar masukan, dan mengambil keputusan
+                        bersama.
+                    </p>
+                </div>
+                <div class="border-t border-white/40 pt-5">
+                    <h2 class="font-display text-2xl text-brand-gold">
+                        Siapa yang bisa ikut?
+                    </h2>
+                    <p class="mt-4 leading-7">
+                        <template v-if="!event || event.year === 2027"
+                            >PLAI COLLECTIVA 2027 ditujukan bagi pelajar SMA,
+                            SMK, MA, dan sederajat. </template
+                        >Periksa ketentuan jenjang dan anggota tim untuk lomba
+                        pilihanmu.
+                    </p>
+                    <ul class="mt-4 space-y-2">
+                        <li v-for="c in eligibility" :key="c.slug">
+                            <Link
+                                :href="`/competitions/${encodeURIComponent(c.slug)}`"
+                                class="underline"
+                                >{{ c.name }}</Link
+                            >
+                            ·
+                            {{
+                                c.eligibleLevels
+                                    .map((level) =>
+                                        level === 'sederajat'
+                                            ? level
+                                            : level.toUpperCase(),
+                                    )
+                                    .join(', ')
+                            }}
+                        </li>
+                    </ul>
+                    <Link
+                        v-if="!eligibility.length"
+                        href="/competitions"
+                        class="mt-4 inline-block underline"
+                        >Lihat ketentuan lomba</Link
+                    >
+                </div>
+            </div>
+        </section>
+
+        <section
+            v-if="timelines.length"
+            class="public-container public-section festival-columns"
+        >
+            <div>
+                <SectionHeading
+                    eyebrow="Jadwal acara"
+                    title="Catat tanggalnya!"
+                /><Link href="/timeline" class="festival-link mt-5 inline-block"
+                    >Jadwal lengkap ↗</Link
                 >
             </div>
-            <div class="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                <AnnouncementCard
-                    v-for="item in announcements"
-                    :key="item.slug"
-                    :announcement="item"
+            <div class="timeline-list">
+                <TimelineItem
+                    v-for="(item, i) in timelines"
+                    :key="i"
+                    :item="item"
                 />
             </div>
-        </div>
-    </section>
-    <section
-        v-if="partnerGroups.length"
-        id="partner"
-        class="public-section bg-brand-lavender/55"
-    >
-        <div class="public-container">
+        </section>
+        <section class="public-container public-section festival-columns">
             <SectionHeading
-                eyebrow="Sponsor &amp; Partner"
-                title="Bersama kami, wujudkan COLLECTIVA."
-            /><PartnerShowcase class="mt-8" :groups="partnerGroups" />
-        </div>
-    </section>
-    <section
-        class="public-section public-container festival-columns items-center"
-    >
-        <div class="organizer-print">
-            <img
-                src="/images/collectiva/branding/plai.webp"
-                width="512"
-                height="512"
-                alt="PLAI"
-                loading="lazy"
+                eyebrow="Panduan peserta"
+                title="Dari pilih lomba sampai kirim data."
             />
-        </div>
-        <div>
-            <SectionHeading
-                eyebrow="Penyelenggara"
-                title="Politeknik Artificial Intelligence Budi Mulia Dua"
-            />
-            <p class="mt-5 max-w-xl leading-8">
-                Melalui COLLECTIVA, Politeknik Artificial Intelligence Budi
-                Mulia Dua mempertemukan pelajar dari berbagai sekolah untuk
-                berkarya dan berkompetisi di bidang teknologi, musik, dan
-                esports.
-            </p>
-            <Link href="/contact" class="festival-link mt-4 inline-block"
-                >Informasi penyelenggara ↗</Link
-            >
-        </div>
-    </section>
-    <section class="public-section bg-brand-lavender/40">
-        <div class="public-container festival-columns">
+            <ol class="festival-steps">
+                <li v-for="([title, body], i) in steps" :key="title">
+                    <span aria-hidden="true">{{
+                        String(i + 1).padStart(2, '0')
+                    }}</span>
+                    <div>
+                        <h3>{{ title }}</h3>
+                        <p>{{ body }}</p>
+                    </div>
+                </li>
+            </ol>
+        </section>
+        <EventGallery :photos="gallery" />
+        <section
+            v-if="announcements.length"
+            class="public-section bg-brand-blue/35"
+        >
+            <div class="public-container">
+                <div class="section-row">
+                    <SectionHeading title="Kabar dari panitia." /><Link
+                        href="/announcements"
+                        class="festival-link"
+                        >Semua pengumuman ↗</Link
+                    >
+                </div>
+                <div class="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    <AnnouncementCard
+                        v-for="item in announcements"
+                        :key="item.slug"
+                        :announcement="item"
+                    />
+                </div>
+            </div>
+        </section>
+        <section
+            v-if="partnerGroups.length"
+            id="partner"
+            class="public-section bg-brand-lavender/55"
+        >
+            <div class="public-container">
+                <SectionHeading
+                    eyebrow="Sponsor &amp; Partner"
+                    title="Bersama kami, wujudkan COLLECTIVA."
+                /><PartnerShowcase class="mt-8" :groups="partnerGroups" />
+            </div>
+        </section>
+        <section
+            class="public-section public-container festival-columns items-center"
+        >
+            <div class="organizer-print">
+                <img
+                    src="/images/collectiva/branding/plai.webp"
+                    width="512"
+                    height="512"
+                    alt="PLAI"
+                    loading="lazy"
+                />
+            </div>
             <div>
-                <SectionHeading title="Pertanyaan peserta" /><Link
-                    href="/faq"
-                    class="festival-link mt-5 inline-block"
-                    >Lihat FAQ lengkap</Link
+                <SectionHeading
+                    eyebrow="Penyelenggara"
+                    title="Politeknik Artificial Intelligence Budi Mulia Dua"
+                />
+                <p class="mt-5 max-w-xl leading-8">
+                    Melalui COLLECTIVA, Politeknik Artificial Intelligence Budi
+                    Mulia Dua mempertemukan pelajar dari berbagai sekolah untuk
+                    berkarya dan berkompetisi di bidang teknologi, musik, dan
+                    esports.
+                </p>
+                <Link href="/contact" class="festival-link mt-4 inline-block"
+                    >Informasi penyelenggara ↗</Link
                 >
             </div>
-            <div class="faq-list">
-                <details v-for="[q, a] in faq" :key="q" class="faq-item">
-                    <summary>
-                        {{ q
-                        }}<span class="faq-plus" aria-hidden="true">+</span>
-                    </summary>
-                    <p>{{ a }}</p>
-                </details>
+        </section>
+        <section class="public-section bg-brand-lavender/40">
+            <div class="public-container festival-columns">
+                <div>
+                    <SectionHeading title="Pertanyaan peserta" /><Link
+                        href="/faq"
+                        class="festival-link mt-5 inline-block"
+                        >Lihat FAQ lengkap</Link
+                    >
+                </div>
+                <div class="faq-list">
+                    <details v-for="[q, a] in faq" :key="q" class="faq-item">
+                        <summary>
+                            {{ q
+                            }}<span class="faq-plus" aria-hidden="true">+</span>
+                        </summary>
+                        <p>{{ a }}</p>
+                    </details>
+                </div>
             </div>
-        </div>
-    </section>
-    <section class="public-final-cta">
-        <div class="public-container final-cta-content">
-            <h2 class="max-w-3xl font-display text-4xl sm:text-6xl">
-                Siap menunjukkan kemampuanmu?
-            </h2>
-            <BrutalButton
-                :href="
-                    openCompetition
-                        ? `/competitions/${encodeURIComponent(openCompetition.slug)}`
-                        : '/competitions'
-                "
-                tone="light"
-                >{{
-                    openCompetition
-                        ? 'Lihat lomba yang dibuka'
-                        : 'Jelajahi lomba'
-                }}
-                <ArrowUpRight aria-hidden="true" :size="17"
-            /></BrutalButton>
-        </div>
-    </section>
+        </section>
+        <section class="public-final-cta">
+            <div class="public-container final-cta-content">
+                <h2 class="max-w-3xl font-display text-4xl sm:text-6xl">
+                    Siap menunjukkan kemampuanmu?
+                </h2>
+                <BrutalButton
+                    :href="
+                        openCompetition
+                            ? `/competitions/${encodeURIComponent(openCompetition.slug)}`
+                            : '/competitions'
+                    "
+                    tone="light"
+                    >{{
+                        openCompetition
+                            ? 'Lihat lomba yang dibuka'
+                            : 'Jelajahi lomba'
+                    }}
+                    <ArrowUpRight aria-hidden="true" :size="17"
+                /></BrutalButton>
+            </div>
+        </section>
+    </div>
 </template>

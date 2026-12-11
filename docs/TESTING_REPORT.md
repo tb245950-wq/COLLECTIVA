@@ -78,3 +78,12 @@ php artisan test
 ```
 
 The developer should report the final passing/failed/skipped test and assertion counts. No test result from this audit is presented as a full-suite pass.
+## Phase 9.8.1 verification (2026-12-12)
+
+- Full Pest: **164 passed, 0 failed; 1,188 assertions** on isolated PostgreSQL.
+- TypeScript, frontend check, Pint, and PHPStan (0 errors): passed.
+- Production Vite build: passed; 88 manifest entries; `public/hot` absent.
+- Chromium fixtures: passed at 320, 375, 390, 768, 1024, 1440, and 1920px.
+- Public homepage, Four Arenas, dropdown, four competition details, overflow,
+  console errors, and HMR/localhost request checks: passed.
+- Admin/participant browser pages were not opened in this public fixture run.

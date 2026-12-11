@@ -42,4 +42,5 @@ approval operator.
 - `npm run types:check` — passed.
 - Production build dan `check-vite-assets.php` — passed; 88 Vite entries.
 - `public/hot` tidak ada.
-- Browser verification belum dijalankan pada sesi ini.
+- Browser verification Phase 9.8.1 selesai pada seluruh viewport 320–1920px;
+  detail evidence ada di `PHASE_9_8_1_VISUAL_VERIFICATION.md`.
