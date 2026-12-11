@@ -58,7 +58,9 @@ function filter(category?: string) {
             name="robots"
             :content="meta.robots"
     /></Head>
-    <section class="public-page-hero bg-brand-deep-purple text-white">
+    <section
+        class="announcement-center__hero public-page-hero bg-brand-deep-purple text-white"
+    >
         <div class="public-container">
             <p class="public-eyebrow text-brand-gold">KABAR TERBARU</p>
             <h1 class="mt-3 max-w-3xl font-display text-5xl sm:text-7xl">
@@ -69,8 +71,10 @@ function filter(category?: string) {
             </p>
         </div>
     </section>
-    <section class="public-section public-container">
-        <div class="grid gap-3 md:grid-cols-[1fr_auto_auto]">
+    <section class="announcement-center public-section public-container">
+        <div
+            class="announcement-center__filters grid gap-3 md:grid-cols-[1fr_auto_auto]"
+        >
             <label class="sr-only" for="announcement-search"
                 >Cari pengumuman</label
             ><input
@@ -108,7 +112,10 @@ function filter(category?: string) {
                 Cari
             </button>
         </div>
-        <div class="mt-6 flex flex-wrap gap-2" aria-label="Filter kategori">
+        <div
+            class="announcement-center__categories mt-6 flex flex-wrap gap-2"
+            aria-label="Filter kategori"
+        >
             <button
                 class="rounded-full border-2 border-brand-ink px-4 py-2 text-sm font-bold"
                 :class="!filters.category ? 'bg-brand-gold' : 'bg-white'"
@@ -160,3 +167,56 @@ function filter(category?: string) {
         </nav>
     </section>
 </template>
+<style scoped>
+.announcement-center__hero {
+    position: relative;
+    overflow: hidden;
+}
+.announcement-center__hero::after {
+    content: '✦';
+    position: absolute;
+    right: 8%;
+    bottom: -1.5rem;
+    color: var(--color-brand-gold);
+    font: 8rem/1 var(--font-display);
+    opacity: 0.22;
+    transform: rotate(14deg);
+}
+.announcement-center__filters {
+    padding: 1rem;
+    background: #fffdf8;
+    border: 2px solid var(--color-brand-ink);
+    box-shadow: 5px 5px 0 var(--color-brand-lavender);
+}
+.announcement-center__filters input:focus,
+.announcement-center__filters select:focus {
+    outline: 3px solid var(--color-brand-gold);
+    outline-offset: 2px;
+}
+.announcement-center__categories {
+    padding-bottom: 1.1rem;
+    border-bottom: 2px solid var(--color-brand-lavender);
+}
+.announcement-center__categories button {
+    transition:
+        transform 0.16s ease,
+        background-color 0.16s ease;
+}
+.announcement-center__categories button:hover {
+    transform: translateY(-2px);
+}
+@media (max-width: 639px) {
+    .announcement-center__filters {
+        padding: 0.75rem;
+    }
+    .announcement-center__hero::after {
+        right: -1rem;
+        font-size: 6rem;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .announcement-center__categories button {
+        transition: none;
+    }
+}
+</style>
