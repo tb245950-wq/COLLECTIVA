@@ -36,11 +36,13 @@ class RegistrationTest extends TestCase
             'password' => 'password',
             'password_confirmation' => 'password',
             'privacy_consent' => '1',
+            'terms_consent' => '1',
         ]);
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
         $this->assertDatabaseHas('users', ['email' => 'test@example.com', 'role' => 'participant', 'email_verified_at' => null]);
+        $this->assertDatabaseHas('terms_acceptances', ['user_id' => auth()->id(), 'terms_version' => 'synthetic-terms-v1']);
         Notification::assertSentTo(auth()->user(), VerifyEmail::class);
     }
 
@@ -52,6 +54,7 @@ class RegistrationTest extends TestCase
             'password' => 'password',
             'password_confirmation' => 'password',
             'privacy_consent' => '1',
+            'terms_consent' => '1',
         ])->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertDatabaseHas('users', ['email' => 'participant@example.com', 'role' => 'participant']);
@@ -91,6 +94,7 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'password',
             'role' => 'admin',
             'privacy_consent' => '1',
+            'terms_consent' => '1',
         ]);
 
         $response->assertRedirect(route('dashboard', absolute: false));

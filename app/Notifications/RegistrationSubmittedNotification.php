@@ -4,12 +4,19 @@ namespace App\Notifications;
 
 use App\Models\Registration;
 use App\Models\User;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class RegistrationSubmittedNotification extends Notification
+class RegistrationSubmittedNotification extends Notification implements ShouldQueue
 {
-    public function __construct(private readonly Registration $registration) {}
+    use Queueable;
+
+    public function __construct(private readonly int $registrationId)
+    {
+        $this->afterCommit();
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array
@@ -19,12 +26,13 @@ class RegistrationSubmittedNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $registration = Registration::query()->with('competition')->findOrFail($this->registrationId);
         $name = $notifiable instanceof User ? $notifiable->name : 'Peserta';
 
         return (new MailMessage)
             ->subject('Pendaftaran PLAI COLLECTIVA telah diterima')
             ->greeting('Halo '.$name.',')
-            ->line('Pendaftaran '.$this->registration->registration_code.' untuk '.$this->registration->competition->name.' telah diterima dan menunggu verifikasi penyelenggara.')
-            ->action('Lihat pendaftaran', route('participant.registrations.show', $this->registration));
+            ->line('Pendaftaran '.$registration->registration_code.' untuk '.$registration->competition->name.' telah diterima dan menunggu verifikasi penyelenggara.')
+            ->action('Lihat pendaftaran', route('participant.registrations.show', $registration));
     }
 }

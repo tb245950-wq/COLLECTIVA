@@ -15,6 +15,8 @@ abstract class TestCase extends BaseTestCase
         config([
             'collectiva.registration_launch.privacy_policy_file' => base_path('tests/Fixtures/synthetic-privacy-policy.txt'),
             'collectiva.registration_launch.privacy_policy_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
+            'collectiva.registration_launch.terms_file' => base_path('tests/Fixtures/synthetic-terms.txt'),
+            'collectiva.registration_launch.terms_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
         ]);
         $connection = DB::connection();
         $identity = $connection->selectOne('select current_database() as database, current_user as role, inet_server_addr()::text as address, inet_server_port() as port');

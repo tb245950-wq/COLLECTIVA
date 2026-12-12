@@ -126,11 +126,9 @@ defineProps<{
             class="flex min-h-11 items-center justify-center rounded-md border border-input px-4 font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
             >Lanjutkan dengan Google</a
         >
-        <a
-            v-if="oauthProviders.includes('github')"
-            href="/auth/github/redirect"
-            class="flex min-h-11 items-center justify-center rounded-md border border-input px-4 font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
-            >Lanjutkan dengan GitHub</a
-        >
     </div>
+    <p class="mt-6 text-center text-xs text-muted-foreground">
+        <a href="/privacy-policy" class="underline">Kebijakan Privasi</a>
+        · <a href="/terms-of-service" class="underline">Ketentuan Layanan</a>
+    </p>
 </template>

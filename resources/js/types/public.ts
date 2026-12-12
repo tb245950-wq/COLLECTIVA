@@ -54,6 +54,7 @@ export type CategoryPreview = {
 
 export type PublicTimelineItem = {
     title: string;
+    syncKey: string | null;
     description: string | null;
     startsAt: string | null;
     endsAt: string | null;

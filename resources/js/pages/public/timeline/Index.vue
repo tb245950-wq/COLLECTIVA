@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import EmptyState from '@/components/public/EmptyState.vue';
 import SectionHeading from '@/components/public/SectionHeading.vue';
 import TimelineItem from '@/components/public/TimelineItem.vue';
@@ -14,6 +17,26 @@ defineProps<{
     timelines: PublicTimelineItem[];
     meta: PublicMeta;
 }>();
+const timelineRoot = ref<HTMLElement | null>(null);
+let motion: gsap.MatchMedia | undefined;
+onMounted(() => {
+    if (!timelineRoot.value) return;
+    gsap.registerPlugin(ScrollTrigger);
+    motion = gsap.matchMedia(timelineRoot.value);
+    motion.add('(prefers-reduced-motion: no-preference)', () => {
+        const items = timelineRoot.value?.querySelectorAll('.timeline-item');
+        items?.forEach((item) => {
+            gsap.from(item, {
+                opacity: 0,
+                y: 24,
+                duration: 0.45,
+                ease: 'power2.out',
+                scrollTrigger: { trigger: item, start: 'top 90%', once: true },
+            });
+        });
+    });
+});
+onBeforeUnmount(() => motion?.revert());
 </script>
 
 <template>
@@ -41,12 +64,20 @@ defineProps<{
         </div>
         <span class="page-hero-shape" aria-hidden="true">✳</span>
     </section>
-    <section class="public-section public-container">
+    <section ref="timelineRoot" class="public-section public-container">
+        <a
+            v-if="timelines.length"
+            href="/timeline/calendar.ics"
+            class="public-inline-link mb-7 inline-flex"
+            >Unduh kalender (.ics) ↗</a
+        >
         <div v-if="timelines.length" class="timeline-list timeline-list--page">
             <TimelineItem
                 v-for="(item, index) in timelines"
                 :key="`${item.title}-${index}`"
                 :item="item"
+                :event-starts-at="event?.startsAt"
+                :event-ends-at="event?.endsAt"
             />
         </div>
         <EmptyState
@@ -63,27 +94,65 @@ defineProps<{
 <style scoped>
 .timeline-list--page {
     position: relative;
-    border-left: 0;
+    display: grid;
+    gap: 1.25rem;
+    margin: 0;
+    border: 0;
+    padding: 0 0 0 2rem;
 }
 .timeline-list--page::before {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 2px;
-    background: var(--color-brand-lavender);
-    transform-origin: top;
+    inset: 0 auto 0 0.5rem;
+    width: 3px;
+    background: var(--color-brand-purple);
 }
-@media (prefers-reduced-motion: no-preference) {
-    .timeline-list--page::before {
-        animation: draw-line var(--motion-editorial) var(--ease-enter);
+.timeline-list--page :deep(.timeline-item) {
+    border: 2px solid var(--color-brand-ink);
+    background: white;
+    padding: 1.25rem;
+    box-shadow: 4px 4px 0 var(--color-brand-deep-purple);
+}
+.timeline-list--page :deep(.timeline-item__marker) {
+    top: 1.4rem;
+    left: -2.15rem;
+}
+.timeline-list--page :deep(.timeline-item:nth-child(4n + 2)) {
+    box-shadow: 4px 4px 0 var(--color-brand-bright-purple);
+}
+.timeline-list--page :deep(.timeline-item:nth-child(4n + 3)) {
+    box-shadow: 4px 4px 0 var(--color-brand-gold);
+}
+.timeline-list--page :deep(.timeline-item:nth-child(4n + 4)) {
+    box-shadow: 4px 4px 0 var(--color-brand-blue);
+}
+.timeline-list--page :deep(.timeline-item--registration) {
+    background: var(--color-brand-lavender);
+}
+@media (min-width: 768px) {
+    .timeline-list--page {
+        padding: 0;
     }
-    @keyframes draw-line {
-        from {
-            transform: scaleY(0.1);
-        }
-        to {
-            transform: scaleY(1);
-        }
+    .timeline-list--page::before {
+        left: 50%;
+    }
+    .timeline-list--page :deep(.timeline-item) {
+        width: calc(50% - 2rem);
+    }
+    .timeline-list--page :deep(.timeline-item:nth-child(odd)) {
+        justify-self: start;
+    }
+    .timeline-list--page :deep(.timeline-item:nth-child(even)) {
+        justify-self: end;
+    }
+    .timeline-list--page
+        :deep(.timeline-item:nth-child(odd) .timeline-item__marker) {
+        right: -2.7rem;
+        left: auto;
+    }
+    .timeline-list--page
+        :deep(.timeline-item:nth-child(even) .timeline-item__marker) {
+        left: -2.35rem;
     }
 }
 </style>

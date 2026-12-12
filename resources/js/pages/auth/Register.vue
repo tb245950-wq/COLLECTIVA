@@ -120,13 +120,29 @@ defineOptions({
                 />
                 <span
                     >Saya telah membaca
-                    <a href="/privacy" class="underline"
-                        >kebijakan privasi yang disetujui panitia</a
+                    <a href="/privacy-policy" class="underline"
+                        >Kebijakan Privasi</a
                     >
                     dan menyetujui pemrosesan data pendaftaran.</span
                 >
             </label>
             <InputError :message="errors.privacy_consent" />
+            <label class="flex items-start gap-3 text-sm">
+                <input
+                    type="checkbox"
+                    name="terms_consent"
+                    value="1"
+                    required
+                    class="mt-1"
+                />
+                <span
+                    >Saya menyetujui
+                    <a href="/terms-of-service" class="underline"
+                        >Ketentuan Layanan</a
+                    >.</span
+                >
+            </label>
+            <InputError :message="errors.terms_consent" />
 
             <Button
                 type="submit"
@@ -168,18 +184,35 @@ defineOptions({
                 />
                 <span
                     >Saya menyetujui
-                    <a href="/privacy" class="underline">kebijakan privasi</a>
+                    <a href="/privacy-policy" class="underline"
+                        >Kebijakan Privasi</a
+                    >
                     untuk pembuatan akun ini.</span
                 >
             </label>
             <InputError :message="errors.privacy_consent" />
+            <label class="flex items-start gap-3 text-sm">
+                <input
+                    type="checkbox"
+                    name="terms_consent"
+                    value="1"
+                    required
+                    class="mt-1"
+                />
+                <span
+                    >Saya menyetujui
+                    <a href="/terms-of-service" class="underline"
+                        >Ketentuan Layanan</a
+                    >.</span
+                >
+            </label>
+            <InputError :message="errors.terms_consent" />
             <Button
                 type="submit"
                 variant="outline"
                 :disabled="processing"
                 class="min-h-11 w-full"
-                >Daftar dengan
-                {{ provider === 'google' ? 'Google' : 'GitHub' }}</Button
+                >Daftar dengan Google</Button
             >
         </Form>
     </div>

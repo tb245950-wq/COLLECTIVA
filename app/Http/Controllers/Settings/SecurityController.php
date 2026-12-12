@@ -26,9 +26,9 @@ class SecurityController extends Controller
             'isAdministrator' => $request->user()->hasRole(UserRole::Admin),
             'twoFactorMandatory' => $request->user()->hasRole(UserRole::Admin),
             'oauthProviders' => $request->user()->hasRole(UserRole::Participant)
-                ? array_values(array_filter(['google', 'github'], static fn (string $provider): bool => filled(config('services.'.$provider.'.client_id'))
+                ? array_filter(['google'], static fn (string $provider): bool => filled(config('services.'.$provider.'.client_id'))
                     && filled(config('services.'.$provider.'.client_secret'))
-                    && config('services.'.$provider.'.redirect') === route('oauth.callback', ['provider' => $provider])))
+                    && config('services.'.$provider.'.redirect') === route('oauth.callback', ['provider' => $provider]))
                 : [],
             'linkedOauthProviders' => OauthIdentity::query()->where('user_id', $request->user()->id)->pluck('provider')->all(),
         ];

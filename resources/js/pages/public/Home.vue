@@ -356,7 +356,8 @@ const faq = computed(() => [
             <div>
                 <SectionHeading
                     eyebrow="Jadwal acara"
-                    title="Catat tanggalnya!"
+                    title="THE JOURNEY STARTS HERE."
+                    description="Catat tanggalnya, persiapkan timmu, dan jadilah bagian dari perjalanan PLAI COLLECTIVA 2027."
                 /><Link href="/timeline" class="festival-link mt-5 inline-block"
                     >Jadwal lengkap ↗</Link
                 >
@@ -366,6 +367,8 @@ const faq = computed(() => [
                     v-for="(item, i) in timelines"
                     :key="i"
                     :item="item"
+                    :event-starts-at="event?.startsAt"
+                    :event-ends-at="event?.endsAt"
                 />
             </div>
         </section>

@@ -53,6 +53,28 @@ class OfficialScheduleConsistencyTest extends TestCase
         }
     }
 
+    public function test_latest_official_timeline_is_ordered_and_keeps_competition_links(): void
+    {
+        (new OfficialEventInformationSeeder)->run();
+        $event = Event::query()->where('year', 2027)->sole();
+        $ordered = $event->timelines()->orderBy('starts_at')->orderBy('sort_order')->pluck('sync_key')->all();
+        $this->assertSame([
+            'registration_open', 'plaithon_webinar', 'registration_close', 'finalists_announcement',
+            'plaithon_technical_meeting', 'clash_technical_meeting', 'sonic_technical_meeting',
+            'flaghunt_technical_meeting', 'opening_ceremony', 'flaghunt_competition',
+            'plaithon_final', 'clash_competition', 'sonic_final', 'awarding',
+        ], $ordered);
+
+        $this->assertSame('2026-12-10 00:00:00', $event->timelines()->where('sync_key', 'registration_open')->sole()->starts_at?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'));
+        $this->assertSame('2027-01-10 00:00:00', $event->timelines()->where('sync_key', 'registration_close')->sole()->starts_at?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'));
+        foreach (['plaithon_technical_meeting' => 'plaithon', 'clash_technical_meeting' => 'plai-clash', 'sonic_technical_meeting' => 'plai-sonic', 'flaghunt_technical_meeting' => 'plai-flaghunt'] as $key => $slug) {
+            $timeline = $event->timelines()->where('sync_key', $key)->sole();
+            $this->assertSame($slug, $timeline->competition?->slug);
+        }
+        $this->assertSame('Auditorium PLAI BMD', $event->timelines()->where('sync_key', 'clash_competition')->sole()->location);
+        $this->assertNull($event->timelines()->where('sync_key', 'plaithon_final')->sole()->location);
+    }
+
     public function test_official_definitions_never_place_a_2027_competition_in_the_2026_calendar(): void
     {
         $event = OfficialEventInformationSeeder::eventDefinition();

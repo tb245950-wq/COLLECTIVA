@@ -15,11 +15,13 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\RegistrationStatusHistory;
+use App\Notifications\RegistrationStatusChangedNotification;
 use App\Services\Documents\PrivateDocumentStorage;
 use App\Services\RegistrationAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -259,6 +261,13 @@ class RegistrationController extends Controller
                 'subject_type' => Registration::class,
                 'subject_id' => $locked->id,
             ]);
+            DB::afterCommit(function () use ($locked, $status): void {
+                try {
+                    $locked->user->notify(new RegistrationStatusChangedNotification($locked->id, $status));
+                } catch (\Throwable) {
+                    Log::warning('Registration status notification could not be queued.');
+                }
+            });
         }, attempts: 3);
     }
 

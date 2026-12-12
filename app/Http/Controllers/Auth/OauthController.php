@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Requests\Auth\StartOauthRegistrationRequest;
 use App\Models\OauthIdentity;
 use App\Models\ParticipantConsent;
+use App\Models\TermsAcceptance;
 use App\Models\User;
 use App\Support\AuthenticatedDestination;
 use App\Support\RegistrationLaunchGate;
@@ -28,7 +29,7 @@ use Throwable;
 
 class OauthController
 {
-    private const array PROVIDERS = ['google', 'github'];
+    private const array PROVIDERS = ['google'];
 
     public function redirect(Request $request, string $provider): RedirectResponse
     {
@@ -62,6 +63,7 @@ class OauthController
         $request->session()->put('oauth_provider', $provider);
         $request->session()->put('oauth_user_id', null);
         $request->session()->put('oauth_consent_version', $launchGate->policyVersion());
+        $request->session()->put('oauth_terms_version', $launchGate->termsVersion());
 
         return Inertia::location($this->driver($provider)->redirect()->getTargetUrl());
     }
@@ -74,6 +76,7 @@ class OauthController
         $startedProvider = $request->session()->pull('oauth_provider');
         $startedUserId = $request->session()->pull('oauth_user_id');
         $consentVersion = $request->session()->pull('oauth_consent_version');
+        $termsVersion = $request->session()->pull('oauth_terms_version');
         if ($startedProvider !== $provider || ! in_array($intent, ['login', 'link', 'register'], true)
             || (in_array($intent, ['login', 'register'], true) && $request->user() !== null)
             || ($intent === 'link' && ($request->user() === null || $request->user()->id !== $startedUserId))) {
@@ -106,9 +109,7 @@ class OauthController
         }
         $email = $profile->getEmail();
         $email = is_string($email) ? Str::lower(trim($email)) : null;
-        $verifiedEmail = $provider === 'github'
-            ? $email !== null // Socialite requests the verified primary email endpoint.
-            : $email !== null && $profile->getRaw()['email_verified'] === true;
+        $verifiedEmail = $email !== null && $profile->getRaw()['email_verified'] === true;
         try {
             if ($intent === 'link') {
                 $user = $request->user();
@@ -134,13 +135,14 @@ class OauthController
                 }
                 $launchGate = app(RegistrationLaunchGate::class);
                 if ($intent !== 'register' || ! $launchGate->accountCreationAllowed()
-                    || ! is_string($consentVersion) || ! hash_equals($launchGate->policyVersion(), $consentVersion)) {
+                    || ! is_string($consentVersion) || ! hash_equals($launchGate->policyVersion(), $consentVersion)
+                    || ! is_string($termsVersion) || ! hash_equals($launchGate->termsVersion(), $termsVersion)) {
                     return to_route('login')->withErrors(['oauth' => 'Pembuatan akun belum dibuka.']);
                 }
                 if (User::query()->where('email', $email)->exists()) {
                     return to_route('login')->withErrors(['oauth' => 'Alamat email sudah digunakan. Masuk ke akun tersebut, lalu hubungkan penyedia dari pengaturan akun.']);
                 }
-                $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $consentVersion): User {
+                $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $consentVersion, $termsVersion): User {
                     $created = User::create([
                         'name' => Str::limit(trim((string) ($profile->getName() ?: $profile->getNickname() ?: 'Peserta')), 255, ''),
                         'email' => $email,
@@ -151,6 +153,7 @@ class OauthController
                     $created->save();
                     OauthIdentity::create(['user_id' => $created->id, 'provider' => $provider, 'provider_user_id' => $providerId]);
                     ParticipantConsent::create(['user_id' => $created->id, 'privacy_policy_version' => $consentVersion, 'accepted_at' => Carbon::now()]);
+                    TermsAcceptance::create(['user_id' => $created->id, 'terms_version' => $termsVersion, 'accepted_at' => Carbon::now()]);
 
                     return $created;
                 });

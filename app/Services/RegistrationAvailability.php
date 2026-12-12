@@ -65,7 +65,7 @@ class RegistrationAvailability
             return $this->unavailable('Pendaftaran belum dibuka.', 'Belum dibuka');
         }
 
-        if ($competition->registration_closes_at->isPast()) {
+        if ($competition->registration_closes_at->lessThanOrEqualTo(now())) {
             return $this->unavailable('Periode pendaftaran telah berakhir.', 'Pendaftaran ditutup');
         }
 

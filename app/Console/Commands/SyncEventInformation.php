@@ -150,6 +150,13 @@ class SyncEventInformation extends Command
             }
             $this->line("{$slug} structured content: ".($existingContent === null ? 'create' : (OfficialCompetitionContent::fingerprint($existingContent) === OfficialCompetitionContent::fingerprint($content) ? 'preserve' : 'update')));
             $description = $official[$slug]['description'];
+            foreach (['registration_opens_at', 'registration_closes_at'] as $field) {
+                $currentWindow = $competition->getAttribute($field)?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:sP');
+                if ($currentWindow !== null && $currentWindow !== $official[$slug][$field]) {
+                    $this->warn("{$slug}: existing {$field} differs from the approved registration window.");
+                    $conflicts++;
+                }
+            }
             if (filled($competition->description) && $competition->description !== $description) {
                 $this->warn("{$slug}: existing description differs and requires administrator review.");
                 $conflicts++;
@@ -221,7 +228,7 @@ class SyncEventInformation extends Command
                 $timelinePlan[$key] = [$existing?->id, $definition];
             }
         }
-        $this->line('Unchanged: publication, registration activation, registration dates, finite capacity, requirements, documents and historical editions.');
+        $this->line('Unchanged: publication, registration activation, finite capacity, requirements, documents and historical editions. Missing registration timestamps use the approved Jakarta window.');
         $this->line('Empty descriptions may be filled from the official definition. Differing descriptions require review.');
         if (! $this->option('apply')) {
             return self::SUCCESS;
@@ -231,7 +238,7 @@ class SyncEventInformation extends Command
 
             return self::FAILURE;
         }
-        DB::transaction(function () use ($event, $plan, $planId, $identity, $eventChanges, $timelinePlan, $applyActor): void {
+        DB::transaction(function () use ($event, $plan, $planId, $identity, $eventChanges, $timelinePlan, $applyActor, $official): void {
             DB::select('select pg_advisory_xact_lock(?)', [20270988]);
             Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
             $competitionIds = $event->competitions()->orderBy('id')->lockForUpdate()->pluck('id');
@@ -288,6 +295,8 @@ class SyncEventInformation extends Command
                     'minimum_members_configured' => true,
                     'competition_starts_at' => $date.' 00:00:00+07:00',
                     'competition_ends_at' => $date.' 00:00:00+07:00',
+                    'registration_opens_at' => $locked->registration_opens_at ?? $official[$locked->slug]['registration_opens_at'],
+                    'registration_closes_at' => $locked->registration_closes_at ?? $official[$locked->slug]['registration_closes_at'],
                 ]);
                 if ($locked->isDirty()) {
                     $locked->save();

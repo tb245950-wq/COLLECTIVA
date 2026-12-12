@@ -14,6 +14,6 @@ class StartOauthRegistrationRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return ['privacy_consent' => ['accepted']];
+        return ['privacy_consent' => ['accepted'], 'terms_consent' => ['accepted']];
     }
 }

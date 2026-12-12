@@ -14,6 +14,7 @@ use App\Models\RegistrationStatusHistory;
 use App\Notifications\RegistrationSubmittedNotification;
 use App\Services\RegistrationAvailability;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class SubmitRegistration
@@ -61,9 +62,10 @@ class SubmitRegistration
 
             DB::afterCommit(function () use ($locked): void {
                 try {
-                    $locked->user->notify(new RegistrationSubmittedNotification($locked));
+                    $locked->user->notify(new RegistrationSubmittedNotification($locked->id));
                 } catch (\Throwable) {
                     // A mail transport outage must not undo or duplicate a committed submission.
+                    Log::warning('Registration submission notification could not be queued.');
                 }
             });
 

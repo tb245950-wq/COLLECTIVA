@@ -154,14 +154,10 @@ defineOptions({
                 class="inline-flex min-h-11 items-center rounded-md border border-input px-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
             >
                 <span v-if="linkedOauthProviders.includes(provider)"
-                    >{{
-                        provider === 'google' ? 'Google' : 'GitHub'
-                    }}
-                    terhubung</span
+                    >Google terhubung</span
                 >
                 <a v-else :href="`/settings/oauth/${provider}/link`"
-                    >Hubungkan
-                    {{ provider === 'google' ? 'Google' : 'GitHub' }}</a
+                    >Hubungkan Google</a
                 >
             </span>
         </div>

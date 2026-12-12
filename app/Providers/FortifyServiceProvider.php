@@ -103,7 +103,7 @@ class FortifyServiceProvider extends ServiceProvider
     /** @return list<string> */
     private function availableOauthProviders(): array
     {
-        return array_values(array_filter(['google', 'github'], static function (string $provider): bool {
+        return array_values(array_filter(['google'], static function (string $provider): bool {
             $settings = config('services.'.$provider);
 
             return is_array($settings) && filled($settings['client_id'] ?? null)

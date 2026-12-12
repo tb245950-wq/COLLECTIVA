@@ -21,9 +21,13 @@ return [
         'privacy_policy_file' => env('REGISTRATION_PRIVACY_POLICY_FILE'),
         'privacy_policy_sha256' => env('REGISTRATION_PRIVACY_POLICY_SHA256'),
         'privacy_policy_approved' => (bool) env('REGISTRATION_PRIVACY_POLICY_APPROVED', false),
+        'terms_version' => env('REGISTRATION_TERMS_VERSION'),
+        'terms_file' => env('REGISTRATION_TERMS_FILE'),
+        'terms_sha256' => env('REGISTRATION_TERMS_SHA256'),
+        'terms_approved' => (bool) env('REGISTRATION_TERMS_APPROVED', false),
         'participant_consent_approved' => (bool) env('REGISTRATION_PARTICIPANT_CONSENT_APPROVED', false),
         'guardian_consent_procedure_approved' => (bool) env('REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED', false),
-        'retention_days' => env('REGISTRATION_RETENTION_DAYS'),
+        'retention_policy_approved' => (bool) env('REGISTRATION_RETENTION_POLICY_APPROVED', false),
     ],
 
     // Production synchronization is disabled until NETISH target identity and

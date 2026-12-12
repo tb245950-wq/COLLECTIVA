@@ -122,14 +122,15 @@ class DashboardController extends Controller
             ->with('competition:id,name,slug')
             ->orderBy('starts_at')
             ->limit(5)
-            ->get(['id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location'])
+            ->get(['id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sync_key'])
             ->map(fn (Timeline $timeline): array => [
                 'id' => $timeline->id,
                 'title' => $timeline->title,
                 'description' => $timeline->description,
                 'startsAt' => $this->isoDate($timeline->starts_at),
                 'endsAt' => $this->isoDate($timeline->ends_at),
-                'dateOnly' => $timeline->starts_at !== null
+                'dateOnly' => ! in_array($timeline->sync_key, ['registration_open', 'registration_close'], true)
+                    && $timeline->starts_at !== null
                     && $timeline->starts_at->copy()->setTimezone('Asia/Jakarta')->format('H:i:s') === '00:00:00'
                     && ($timeline->ends_at === null || $timeline->ends_at->copy()->setTimezone('Asia/Jakarta')->format('H:i:s') === '00:00:00'),
                 'location' => $timeline->location,

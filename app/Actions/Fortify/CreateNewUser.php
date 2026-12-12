@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\UserRole;
 use App\Models\ParticipantConsent;
+use App\Models\TermsAcceptance;
 use App\Models\User;
 use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ class CreateNewUser implements CreatesNewUsers
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'privacy_consent' => ['accepted'],
+            'terms_consent' => ['accepted'],
         ])->validate();
 
         return DB::transaction(function () use ($input, $launchGate): User {
@@ -51,6 +53,11 @@ class CreateNewUser implements CreatesNewUsers
             ParticipantConsent::create([
                 'user_id' => $user->id,
                 'privacy_policy_version' => $launchGate->policyVersion(),
+                'accepted_at' => now(),
+            ]);
+            TermsAcceptance::create([
+                'user_id' => $user->id,
+                'terms_version' => $launchGate->termsVersion(),
                 'accepted_at' => now(),
             ]);
 
