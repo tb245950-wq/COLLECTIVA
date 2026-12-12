@@ -4,6 +4,7 @@
 
 - Timeline V2 spreadsheet: https://docs.google.com/spreadsheets/d/15iQrMEwx-EZsSFfHD5XahoAV8pAhDsJqs0-za-JzThk/edit?gid=925784899#gid=925784899
 - Referenced event proposal: https://docs.google.com/document/d/1dsm6tmzOkEf0uxqoRMUJVJM8218znPnrTKsd_MCnC7A/edit
+- Approved Grand Design PLAI Collectiva 2027 presentation (private storage, `storage/app/private/official-sources/`): authoritative for the four competition days.
 
 The spreadsheet's `Timeline Kegiatan` tab identifies Asia/Jakarta as its timezone. The referenced proposal was inspected before use. Internal run-of-show details, promotion plans, contact details, and private meeting information are not included in public event data.
 
@@ -12,11 +13,11 @@ The spreadsheet's `Timeline Kegiatan` tab identifies Asia/Jakarta as its timezon
 | Competition   | Category and information                                                                       | Technical meeting                                               | Competition date |
 | ------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------- |
 | PLAI FLAGHUNT | Capture The Flag (CTF); participants bring their own devices                                   | 13 January 2027, offline                                        | 14 January 2027  |
-| PLAI CLASH    | E-Sport; Mobile Legends: Bang Bang; match/tournament format not confirmed                      | 12 January 2027, online, Room 2                                 | 15 January 2027  |
-| PLAITHON      | Hackathon; proposal submission, top 10 teams advance to pitching                               | 12 January 2027, online, Room 1; finalists announced 11 January | 16 January 2027  |
+| PLAI CLASH    | E-Sport; Mobile Legends: Bang Bang; match/tournament format not confirmed                      | 12 January 2027, online, Room 2                                 | 16 January 2027  |
+| PLAITHON      | Hackathon; proposal submission, top 10 teams advance to pitching                               | 12 January 2027, online, Room 1; finalists announced 11 January | 15 January 2027  |
 | PLAI SONIC    | Band; initial video recording may be made at BMD Music or independently; top 10 teams selected | 12 January 2027, online, Room 3; finalists announced 11 January | 17 January 2027  |
 
-Event timeline: Open Submission begins 10 December 2026 (closing date pending); finalist announcement and technical meeting information on 11 January 2027; online technical meetings on 12 January; offline CTF technical meeting on 13 January; opening ceremony and PLAI FLAGHUNT on 14 January; PLAI CLASH on 15 January; PLAITHON on 16 January; PLAI SONIC and awarding/closing on 17 January.
+Event timeline: Open Submission begins 10 December 2026 (closing date pending); finalist announcement and technical meeting information on 11 January 2027; online technical meetings on 12 January; offline CTF technical meeting on 13 January; opening ceremony and PLAI FLAGHUNT on 14 January; PLAITHON final on 15 January; PLAI CLASH on 16 January; PLAI SONIC and awarding/closing on 17 January. These four competition days match the approved Grand Design presentation (slides 4 and 6, "Januari 2027"), which the operator confirmed as the current source; an earlier table revision had the PLAITHON and PLAI CLASH days reversed.
 
 The referenced proposal gives the opening ceremony time as 08:00–10:45 WIB. No other exact competition or meeting times are available. Where the data model represents date-only events, records use midnight as a storage convention and the UI suppresses the time.
 

@@ -16,11 +16,24 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  */
-#[Fillable(['event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order'])]
+#[Fillable(['event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order', 'sync_key', 'sync_fingerprint'])]
 class Timeline extends Model
 {
     /** @use HasFactory<TimelineFactory> */
     use HasFactory;
+
+    public function syncFingerprint(): string
+    {
+        return hash('sha256', json_encode([
+            'competition_id' => $this->competition_id,
+            'title' => $this->title,
+            'description' => $this->description,
+            'starts_at' => $this->starts_at?->utc()->format('Y-m-d H:i:s'),
+            'ends_at' => $this->ends_at?->utc()->format('Y-m-d H:i:s'),
+            'location' => $this->location,
+            'sort_order' => $this->sort_order,
+        ], JSON_THROW_ON_ERROR));
+    }
 
     protected function casts(): array
     {

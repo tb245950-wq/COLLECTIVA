@@ -79,7 +79,14 @@ class RegistrationController extends Controller
         $availabilityState = $availability->forCompetition($registration->competition);
 
         return Inertia::render('participant/registrations/Show', [
-            'registration' => $this->detail($registration, $availabilityState),
+            'registration' => [
+                ...$this->detail($registration, $availabilityState),
+                'statusHistory' => $registration->statusHistory->map(fn ($item): array => [
+                    'status' => $item->to_status,
+                    'at' => $item->created_at->format(DATE_ATOM),
+                    'note' => $item->participant_visible_note,
+                ])->all(),
+            ],
             'requirements' => $this->requirements($registration->competition),
             'editable' => $this->isEditable($registration) && $availabilityState['available'],
             'availability' => $availabilityState,
@@ -89,7 +96,7 @@ class RegistrationController extends Controller
     public function edit(Registration $registration, RegistrationAvailability $availability): Response
     {
         $this->authorize('update', $registration);
-        $registration->load(['competition.event', 'members', 'documents.requirement', 'statusHistory']);
+        $registration->load(['competition.event', 'members', 'documents.requirement']);
         $availabilityState = $availability->forCompetition($registration->competition);
 
         return Inertia::render('participant/registrations/Edit', [
@@ -188,11 +195,6 @@ class RegistrationController extends Controller
             'status' => $registration->status->value,
             'submittedAt' => $registration->submitted_at?->format(DATE_ATOM),
             'updatedAt' => $registration->updated_at?->format(DATE_ATOM),
-            'statusHistory' => $registration->statusHistory->map(fn ($item): array => [
-                'status' => $item->to_status,
-                'at' => $item->created_at->format(DATE_ATOM),
-                'note' => $item->participant_visible_note,
-            ])->all(),
             'canContinue' => $editableStatus && $availabilityState['available'],
             'actionBlockedReason' => $editableStatus && ! $availabilityState['available'] ? $availabilityState['reason'] : null,
             'competition' => ['name' => $registration->competition->name, 'slug' => $registration->competition->slug],

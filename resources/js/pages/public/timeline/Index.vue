@@ -29,9 +29,14 @@ defineProps<{
     <section class="public-page-hero public-page-hero--blue">
         <div class="public-container">
             <SectionHeading
+                as="h1"
                 eyebrow="JADWAL RESMI"
-                :title="`Catat tanggal pentingnya!`"
-                :description="`Jadwal edisi ${event?.year ?? 2027} ditampilkan menurut waktu Jakarta.`"
+                title="Catat tanggalnya!"
+                :description="
+                    event
+                        ? `Jadwal edisi ${event.year} dalam Waktu Indonesia Barat (WIB).`
+                        : 'Semua waktu mengikuti Waktu Indonesia Barat (WIB).'
+                "
             />
         </div>
         <span class="page-hero-shape" aria-hidden="true">✳</span>
@@ -54,3 +59,31 @@ defineProps<{
         >
     </section>
 </template>
+
+<style scoped>
+.timeline-list--page {
+    position: relative;
+    border-left: 0;
+}
+.timeline-list--page::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 2px;
+    background: var(--color-brand-lavender);
+    transform-origin: top;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .timeline-list--page::before {
+        animation: draw-line var(--motion-editorial) var(--ease-enter);
+    }
+    @keyframes draw-line {
+        from {
+            transform: scaleY(0.1);
+        }
+        to {
+            transform: scaleY(1);
+        }
+    }
+}
+</style>

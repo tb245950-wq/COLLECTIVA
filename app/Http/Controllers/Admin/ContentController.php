@@ -87,6 +87,7 @@ class ContentController extends Controller
         $this->authorize('create', Timeline::class);
         $data = $this->timelineData($request);
         DB::transaction(function () use ($data, $request): void {
+            Event::query()->whereKey($data['event_id'])->lockForUpdate()->firstOrFail();
             $item = Timeline::create($data);
             $this->audit($request, 'timeline.created', $item);
         });
@@ -99,7 +100,9 @@ class ContentController extends Controller
         $this->authorize('update', $timeline);
         $data = $this->timelineData($request);
         DB::transaction(function () use ($data, $timeline, $request): void {
+            Event::query()->whereKey([$timeline->event_id, $data['event_id']])->orderBy('id')->lockForUpdate()->get();
             $item = Timeline::query()->lockForUpdate()->findOrFail($timeline->id);
+            abort_unless($item->event_id === $timeline->event_id, 409, 'Jadwal telah berubah. Muat ulang halaman dan coba lagi.');
             $item->fill($data)->save();
             $this->audit($request, 'timeline.updated', $item);
         });

@@ -35,7 +35,7 @@ defineProps<{
     <section class="public-page-hero">
         <div class="public-container">
             <p class="public-eyebrow">
-                {{ event ? `EDISI ${event.year}` : 'PLAI COLLECTIVA 2027' }}
+                {{ event ? `EDISI ${event.year}` : 'PLAI COLLECTIVA' }}
             </p>
             <h1
                 class="mt-4 max-w-4xl font-display text-4xl leading-tight text-brand-deep-purple sm:text-6xl"

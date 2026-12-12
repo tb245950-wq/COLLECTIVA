@@ -24,3 +24,8 @@ No official rules, dates, contact details, quotas, or competition-specific docum
 - Browser screenshots, visual viewport checks, and browser console review could not be performed: the session had no connected apps or browsers. Perform manual review at 320, 375, 390, 768, 1024, 1440, and 1920 px before release.
 
 These checks do not establish full accessibility compliance or production readiness.
+
+
+## Phase 9.8.7
+
+Phase 9.8.7 refines the public festival pages, authentication shell, participant registration and administrator overview. The owner-supplied two-robot artwork is optimized as a 1200 × 600 WebP for the home hero.

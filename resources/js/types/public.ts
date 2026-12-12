@@ -16,6 +16,16 @@ export type PublicEvent = {
     endsAt: string | null;
 };
 
+export type PublicCompetitionContent = {
+    sections: { id: string; title: string; items: string[] }[];
+    judging: {
+        id: string;
+        title: string;
+        finalized: boolean;
+        criteria: { id: string; label: string; weight: number }[];
+    }[];
+};
+
 export type PublicCompetition = {
     name: string;
     slug: string;

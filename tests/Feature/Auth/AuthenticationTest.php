@@ -5,7 +5,9 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
+use PHPUnit\Framework\Attributes\TestWith;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -13,11 +15,23 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_screen_can_be_rendered()
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_login_screen_shares_the_current_account_registration_setting(bool $enabled): void
     {
-        $response = $this->get(route('login'));
+        $features = array_diff(config('fortify.features'), [Features::registration()]);
 
-        $response->assertOk();
+        if ($enabled) {
+            $features[] = Features::registration();
+        }
+
+        config(['fortify.features' => array_values($features)]);
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('auth/Login')
+                ->where('canRegister', $enabled));
     }
 
     public function test_users_can_authenticate_using_the_login_screen()

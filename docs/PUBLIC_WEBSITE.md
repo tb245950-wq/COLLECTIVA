@@ -47,3 +47,8 @@ The user supplied the transparent PLAI logo, now stored at `public/images/plai-l
 Public pages render title, description, canonical, Open Graph, and robots metadata. Pre-launch pages without a public event use `noindex,follow`; authenticated app and authentication layouts use `noindex,nofollow`. Canonical URLs use Laravel's current configured origin, so production `APP_URL` must be set to the approved domain. The current Inertia client rendering is not pre-rendered for crawlers; social preview and indexing quality should be checked on the production hosting setup. No sitemap or analytics service is added.
 
 Registration starts are connected to the protected Phase 5 flow only when available; the current unconfigured event has no active registration CTA. Competition scoring and payment are absent. No browser dimensions/Lighthouse score is reported until measured in an actual browser.
+
+
+## Phase 9.8.7
+
+The homepage displays the owner-supplied mascot image, optimized locally as WebP with descriptive alternative text.

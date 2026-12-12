@@ -9,6 +9,26 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:root {
+    --motion-fast: 150ms;
+    --motion-standard: 240ms;
+    --motion-enter: 380ms;
+    --motion-editorial: 620ms;
+    --motion-stagger: 55ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+    --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --motion-fast: 0ms;
+        --motion-standard: 0ms;
+        --motion-enter: 0ms;
+        --motion-editorial: 0ms;
+        --motion-stagger: 0ms;
+    }
+}
+
 @theme inline {
     --font-sans:
         'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif,
@@ -1308,40 +1328,6 @@
         border-top: 0;
     }
 
-    .registration-panel {
-        border: 1px solid rgb(34 53 59 / 12%);
-        border-radius: 1.25rem;
-        box-shadow: 0 10px 28px rgb(34 53 59 / 7%);
-    }
-
-    .registration-input {
-        min-height: 3rem;
-        border: 1px solid #d1cadb;
-        border-radius: 0.8rem;
-        background: white;
-        transition:
-            border-color 140ms ease,
-            box-shadow 140ms ease;
-    }
-
-    .registration-input:focus-visible {
-        outline: none;
-        border-color: var(--color-brand-purple);
-        box-shadow: 0 0 0 4px rgb(91 75 154 / 16%);
-    }
-
-    .registration-step {
-        border: 1px solid rgb(34 53 59 / 13%);
-        border-radius: 0.8rem;
-        background: white;
-    }
-
-    .registration-step--active {
-        border-color: transparent;
-        background: var(--color-brand-lavender);
-        color: var(--color-brand-deep-purple);
-    }
-
     .participant-workspace {
         background: #f8f7fb;
     }
@@ -1428,62 +1414,67 @@
     }
 
     .registration-panel {
-        border: 2px solid var(--color-brand-ink);
+        scroll-margin-top: 6rem;
+        border: 1px solid rgb(34 53 59 / 15%);
+        border-radius: 1rem;
         background: var(--color-white);
-        padding: 1.25rem;
-        box-shadow: var(--shadow-brutal);
+        padding: clamp(1rem, 3vw, 1.75rem);
+    }
+
+    .registration-input,
+    .registration-step {
+        min-height: 2.75rem;
+        border: 1px solid rgb(34 53 59 / 38%);
+        border-radius: 0.65rem;
+        background: var(--color-white);
+        color: var(--color-brand-ink);
+        transition:
+            border-color var(--motion-fast) var(--ease-standard),
+            background-color var(--motion-fast) var(--ease-standard);
     }
 
     .registration-input {
-        min-height: 2.75rem;
         width: 100%;
-        border: 2px solid var(--color-brand-ink);
-        border-radius: 0;
-        background: white;
         padding: 0.625rem 0.75rem;
-        color: var(--color-brand-ink);
     }
 
-    .registration-input:focus-visible {
+    .registration-input:focus-visible,
+    .registration-step:focus-visible {
         outline: 3px solid var(--color-brand-purple);
         outline-offset: 2px;
     }
 
     .registration-step {
-        border: 2px solid var(--color-brand-ink);
-        background: white;
-        padding: 0.75rem;
+        display: grid;
+        place-content: center;
+        padding: 0.6rem;
         font-weight: 700;
         text-align: center;
         text-decoration: none;
     }
 
-    .registration-step--active {
-        background: var(--color-brand-gold);
+    .registration-step:hover {
+        border-color: var(--color-brand-purple);
     }
 
-    @media (min-width: 640px) {
-        .registration-panel {
-            padding: 1.75rem;
+    .registration-step[aria-current] {
+        border-color: var(--color-brand-deep-purple);
+        background: var(--color-brand-lavender);
+        color: var(--color-brand-deep-purple);
+        text-decoration: underline;
+        text-underline-offset: 0.24em;
+    }
+
+    :is(.participant-workspace, .admin-workspace)
+        [data-slot='button']:enabled:active {
+        translate: 0 1px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        :is(.participant-workspace, .admin-workspace)
+            [data-slot='button']:enabled:active {
+            translate: none;
         }
-    }
-}
-
-@layer components {
-    .registration-panel {
-        border: 1px solid rgb(34 53 59 / 12%);
-        border-radius: 1.25rem;
-        box-shadow: 0 10px 28px rgb(34 53 59 / 8%);
-    }
-
-    .registration-input,
-    .registration-step {
-        border: 1px solid rgb(34 53 59 / 22%);
-        border-radius: 0.75rem;
-    }
-
-    .registration-step {
-        border-radius: 0.9rem;
     }
 
     .participant-workspace [class*='border-brand-ink'],
@@ -1542,10 +1533,27 @@
         color: var(--color-brand-purple);
         font-style: normal;
     }
-    .cover-art {
-        width: min(100%, 36rem);
-        height: auto;
+    .cover-art-wrap {
+        width: min(100%, 34rem);
         justify-self: center;
+    }
+    .cover-art {
+        width: 100%;
+        height: auto;
+    }
+    @media (prefers-reduced-motion: no-preference) and (update: fast) {
+        .cover-art-wrap {
+            animation: mascot-float 5s ease-in-out infinite;
+        }
+    }
+    @keyframes mascot-float {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+        50% {
+            transform: translateY(-12px);
+        }
     }
     .festival-strip {
         display: flex;
@@ -1602,7 +1610,7 @@
     }
     @media (min-width: 768px) {
         .festival-spread {
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
             padding-bottom: 3rem;
         }
         .festival-columns {

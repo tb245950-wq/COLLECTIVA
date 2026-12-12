@@ -61,7 +61,11 @@ onUnmounted(() => clearTwoFactorAuthData());
                     #default="{ processing }"
                 >
                     <Button type="submit" :disabled="processing">
-                        Aktifkan 2FA
+                        {{
+                            processing
+                                ? 'Menyiapkan…'
+                                : 'Aktifkan autentikasi dua faktor'
+                        }}
                     </Button>
                 </Form>
             </div>
@@ -83,7 +87,11 @@ onUnmounted(() => clearTwoFactorAuthData());
                         type="submit"
                         :disabled="processing"
                     >
-                        Nonaktifkan 2FA
+                        {{
+                            processing
+                                ? 'Memproses…'
+                                : 'Nonaktifkan autentikasi dua faktor'
+                        }}
                     </Button>
                 </Form>
             </div>

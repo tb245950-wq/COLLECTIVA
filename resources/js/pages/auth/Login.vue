@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { ArrowRight } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -8,19 +9,19 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Selamat datang kembali!',
-        description: 'Masuk untuk melanjutkan ke akun COLLECTIVA.',
+        title: 'Halo, pejuang!',
+        description: 'Masuk ke akun COLLECTIVA untuk melanjutkan perjalananmu.',
     },
 });
 
 defineProps<{
     status?: string;
+    canRegister: boolean;
     canResetPassword: boolean;
 }>();
 </script>
@@ -30,6 +31,7 @@ defineProps<{
 
     <div
         v-if="status"
+        role="status"
         class="mb-4 text-center text-sm font-medium text-green-600"
     >
         {{ status }}
@@ -48,13 +50,13 @@ defineProps<{
                     id="email"
                     type="email"
                     name="email"
+                    :aria-invalid="Boolean(errors.email)"
+                    :aria-describedby="errors.email ? 'email-error' : undefined"
                     required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="email"
+                    autocomplete="username"
                     placeholder="email@example.com"
                 />
-                <InputError :message="errors.email" />
+                <InputError id="email-error" :message="errors.email" />
             </div>
 
             <div class="grid gap-2">
@@ -64,7 +66,6 @@ defineProps<{
                         v-if="canResetPassword"
                         :href="request()"
                         class="text-sm"
-                        :tabindex="5"
                     >
                         Lupa kata sandi?
                     </TextLink>
@@ -72,17 +73,23 @@ defineProps<{
                 <PasswordInput
                     id="password"
                     name="password"
+                    :aria-invalid="Boolean(errors.password)"
+                    :aria-describedby="
+                        errors.password ? 'password-error' : undefined
+                    "
                     required
-                    :tabindex="2"
                     autocomplete="current-password"
                     placeholder="Kata sandi"
                 />
-                <InputError :message="errors.password" />
+                <InputError id="password-error" :message="errors.password" />
             </div>
 
             <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
+                <Label
+                    for="remember"
+                    class="flex min-h-11 cursor-pointer items-center gap-3"
+                >
+                    <Checkbox id="remember" name="remember" />
                     <span>Ingat saya</span>
                 </Label>
             </div>
@@ -90,18 +97,21 @@ defineProps<{
             <Button
                 type="submit"
                 class="mt-4 w-full"
-                :tabindex="4"
                 :disabled="processing"
                 data-test="login-button"
             >
                 <Spinner v-if="processing" />
-                Masuk
+                {{ processing ? 'Sedang masuk…' : 'Masuk sekarang' }}
+                <ArrowRight v-if="!processing" :size="17" aria-hidden="true" />
             </Button>
         </div>
 
-        <div class="text-center text-sm text-muted-foreground">
+        <div
+            v-if="canRegister"
+            class="text-center text-sm text-muted-foreground"
+        >
             Belum punya akun?
-            <TextLink :href="register()" :tabindex="5">Buat akun</TextLink>
+            <TextLink href="/register">Buat akun</TextLink>
         </div>
     </Form>
 </template>

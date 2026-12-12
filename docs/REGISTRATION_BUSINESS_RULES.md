@@ -54,3 +54,9 @@ At Phase 7, administrative review actions were blocked because capacity policy w
 PLAI COLLECTIVA 2027 is free and has unlimited registration capacity. The latter is represented by an explicit `unlimited` policy with a null quota. Hackathon and Band each have a finalist cap of 10, separate from registration. PLAI CLASH is Mobile Legends: Bang Bang with a five-player main roster including captain and one optional maximum substitute. PLAITHON has max five and PLAI FLAGHUNT max three, but whether those maxima include the leader remains unresolved. Band formation has no arbitrary maximum.
 
 The minimum roster, detailed eligibility, substitute/document rules, server/zone ID, registration close date, document templates, privacy and consent, per-competition duplicate policy, data retention, and finalist judging remain unresolved. These missing decisions are represented as incomplete configuration. Registration and finalist selection remain disabled.
+
+## Operator decisions for 2027
+
+The operator approved one team per account per competition, leader included in the main roster, free registration, members from different schools, Google Drive audition links for PLAI SONIC, unlimited registration until a capacity is configured, revisions until an organizer-defined deadline, manual verification and selection, unique registration numbers, and a mandatory teacher supervisor. These decisions must be reconciled with existing configuration and workflows before activation. They are not all implemented by the synchronization command. Existing unknown capacity values are not automatically reinterpreted.
+
+Existing finite capacity is retained by test-only synchronization. Empty unconfigured capacity can be set explicitly unlimited; targets and finalist counts are not registration quotas. Official registration activation remains separately controlled.

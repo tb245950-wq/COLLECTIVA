@@ -40,6 +40,11 @@ const openCompetition = computed(() =>
         (c) => c.registrationAvailable && c.registrationStartUrl,
     ),
 );
+const allFree = computed(
+    () =>
+        props.competitions.length > 0 &&
+        props.competitions.every((item) => item.registrationFeeIdr === 0),
+);
 const eligibility = computed(() =>
     props.competitions.filter((c) => c.eligibleLevels.length),
 );
@@ -73,8 +78,8 @@ const steps = [
 const faq = computed(() => [
     [
         'Berapa biaya pendaftarannya?',
-        !props.event || props.event.year === 2027
-            ? 'Pendaftaran PLAI COLLECTIVA 2027 gratis.'
+        allFree.value
+            ? 'Semua lomba yang sudah diumumkan bisa kamu ikuti secara gratis.'
             : 'Lihat informasi biaya pada halaman lomba pilihanmu.',
     ],
     [
@@ -111,14 +116,18 @@ const faq = computed(() => [
             <div class="public-container">
                 <div class="festival-mast">
                     <span>PLAI COLLECTIVA</span
-                    ><span>EDISI {{ event?.year ?? 2027 }}</span>
+                    ><span v-if="event">EDISI {{ event.year }}</span>
                 </div>
                 <div class="festival-spread">
                     <div class="min-w-0">
                         <p class="public-eyebrow text-brand-purple">
                             Festival kompetisi pelajar
                         </p>
-                        <h1>Ide besar.<br /><em>Aksi nyata.</em></h1>
+                        <h1>
+                            <span class="festival-headline-line"
+                                >Ide besar.</span
+                            ><em class="festival-headline-line">Aksi nyata.</em>
+                        </h1>
                         <p class="mt-6 max-w-md text-lg leading-relaxed">
                             Dari teka-teki digital sampai panggung musik,
                             temukan ruang untuk mencoba idemu bersama pelajar
@@ -137,14 +146,16 @@ const faq = computed(() => [
                             >
                         </div>
                     </div>
-                    <img
-                        class="cover-art"
-                        src="/images/collectiva/hero/suara.svg"
-                        alt=""
-                        width="620"
-                        height="500"
-                        fetchpriority="high"
-                    />
+                    <div class="cover-art-wrap">
+                        <img
+                            class="cover-art"
+                            src="/images/collectiva/hero/mascot.webp"
+                            alt="Dua maskot robot COLLECTIVA menyambut pengunjung"
+                            width="1200"
+                            height="600"
+                            fetchpriority="high"
+                        />
+                    </div>
                 </div>
                 <div class="festival-imprint">
                     <span
@@ -167,6 +178,7 @@ const faq = computed(() => [
         </section>
 
         <section
+            v-if="arenas.length"
             id="arenas"
             class="hf hf-arenas public-section"
             aria-labelledby="arenas-title"
@@ -175,7 +187,12 @@ const faq = computed(() => [
                 <SectionHeading
                     id="arenas-title"
                     eyebrow="Four Arenas Experience"
-                    title="Satu festival, empat cara untuk bersinar."
+                    light
+                    :title="
+                        arenas.length === 4
+                            ? 'Satu festival, empat arena.'
+                            : 'Temukan arenamu.'
+                    "
                     description="Kenali karakter setiap arena dan pilih tantangan yang paling dekat dengan minatmu."
                 />
                 <div class="hf-arena-grid mt-8">
@@ -185,9 +202,9 @@ const faq = computed(() => [
                         :href="arena.detailHref"
                         class="hf-arena"
                         :class="`hf-arena--${arena.key}`"
-                        :data-arena="arena.key"
+                        :id="arena.key ? `arena-${arena.key}` : undefined"
                     >
-                        <div class="hf-arena__art">
+                        <div v-if="arena.key" class="hf-arena__art">
                             <ArenaBadge :arena="arena.key" />
                         </div>
                         <p class="hf-arena__line">{{ arena.category }}</p>
@@ -230,8 +247,8 @@ const faq = computed(() => [
                         <dt class="text-sm">Lomba diumumkan</dt>
                         <dd class="festival-stat">{{ competitions.length }}</dd>
                     </div>
-                    <div v-if="!event || event.year === 2027">
-                        <dt class="text-sm">Pendaftaran 2027</dt>
+                    <div v-if="allFree">
+                        <dt class="text-sm">Biaya pendaftaran</dt>
                         <dd class="festival-stat">Gratis</dd>
                     </div>
                     <div v-if="event?.venue">
@@ -292,10 +309,7 @@ const faq = computed(() => [
                         Siapa yang bisa ikut?
                     </h2>
                     <p class="mt-4 leading-7">
-                        <template v-if="!event || event.year === 2027"
-                            >PLAI COLLECTIVA 2027 ditujukan bagi pelajar SMA,
-                            SMK, MA, dan sederajat. </template
-                        >Periksa ketentuan jenjang dan anggota tim untuk lomba
+                        Periksa ketentuan jenjang dan anggota tim untuk lomba
                         pilihanmu.
                     </p>
                     <ul class="mt-4 space-y-2">

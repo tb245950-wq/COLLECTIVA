@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $revision_deadline_at
  * @property Carbon|null $competition_starts_at
  * @property Carbon|null $competition_ends_at
+ * @property array<string, mixed>|null $public_content
+ * @property string|null $content_sync_fingerprint
  */
 #[Fillable(['event_id', 'name', 'slug', 'short_description', 'description', 'registration_type', 'registration_fee_idr', 'quota_policy', 'minimum_members', 'maximum_members', 'team_size_configured', 'minimum_members_configured', 'eligibility_configured', 'eligible_school_levels', 'duplicate_registration_policy', 'registration_requirements_confirmed', 'maximum_members_includes_leader', 'substitute_limit', 'substitutes_required', 'substitute_documents_required', 'teacher_advisor_required', 'game_id_required', 'server_zone_id_required', 'instrument_roles_required', 'revision_deadline_at', 'finalist_limit', 'finalist_selection_enabled', 'registration_enabled', 'quota', 'registration_opens_at', 'registration_closes_at', 'competition_starts_at', 'competition_ends_at', 'guidebook_path', 'status', 'sort_order'])]
 class Competition extends Model
@@ -66,6 +68,7 @@ class Competition extends Model
             'competition_starts_at' => 'datetime',
             'competition_ends_at' => 'datetime',
             'sort_order' => 'integer',
+            'public_content' => 'array',
         ];
     }
 

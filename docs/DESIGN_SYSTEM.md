@@ -52,3 +52,8 @@ The administrator shell uses a distinct deep-purple sidebar, light content area,
 # Phase 9.0.1 page system
 
 The public About, FAQ, and Contact pages reuse the public layout, hero treatments, typography, color tokens, and geometric decoration. FAQ interactions use native `<details>/<summary>` controls for keyboard support without adding a dependency. Public navigation marks the current destination, including competition and announcement detail routes.
+
+
+## Phase 9.8.7
+
+Phase 9.8.7 adds shared motion timing tokens and a festival authentication layout. The public hero uses the owner-supplied mascot artwork.

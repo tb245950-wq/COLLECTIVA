@@ -7,16 +7,8 @@ import {
     ChevronDown,
     Flag,
 } from '@lucide/vue';
-import { onClickOutside } from '@vueuse/core';
-import {
-    computed,
-    nextTick,
-    onMounted,
-    onUnmounted,
-    ref,
-    useTemplateRef,
-    watch,
-} from 'vue';
+import { computed } from 'vue';
+import { usePublicDisclosure } from '@/composables/usePublicDisclosure';
 import {
     Collapsible,
     CollapsibleContent,
@@ -33,9 +25,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ navigate: [] }>();
 const page = usePage<{ competitionNavigation: CompetitionNavigation }>();
-const open = ref(false);
-const root = useTemplateRef<HTMLElement>('root');
-const trigger = useTemplateRef<HTMLButtonElement>('trigger');
+const { open, setOpen, escape, focusLeft, moveFocus, navigate, focusMain } =
+    usePublicDisclosure(
+        () => Boolean(props.mobile),
+        () => emit('navigate'),
+    );
 const navigation = computed(() => page.props.competitionNavigation);
 const entries = computed(() =>
     navigation.value.items.map((item) => {
@@ -52,83 +46,6 @@ const entries = computed(() =>
         };
     }),
 );
-
-function setOpen(value: boolean) {
-    open.value = value;
-    if (value)
-        window.dispatchEvent(
-            new CustomEvent('public-nav-open', { detail: 'competition' }),
-        );
-    if (value) trigger.value?.focus({ preventScroll: true });
-}
-function onOtherMenu(event: Event) {
-    if ((event as CustomEvent).detail !== 'competition') open.value = false;
-}
-onMounted(() => window.addEventListener('public-nav-open', onOtherMenu));
-onUnmounted(() => window.removeEventListener('public-nav-open', onOtherMenu));
-function escape(event: KeyboardEvent) {
-    if (!open.value) return;
-    event.stopPropagation();
-    event.preventDefault();
-    open.value = false;
-    trigger.value?.focus();
-}
-function focusLeft(event: FocusEvent) {
-    if (
-        !props.mobile &&
-        event.relatedTarget instanceof Node &&
-        !root.value?.contains(event.relatedTarget)
-    )
-        open.value = false;
-}
-onClickOutside(root, () => {
-    if (!props.mobile && open.value) {
-        open.value = false;
-        if (
-            document.activeElement === document.body ||
-            root.value?.contains(document.activeElement)
-        )
-            trigger.value?.focus({ preventScroll: true });
-    }
-});
-watch(
-    () => page.url,
-    () => {
-        open.value = false;
-    },
-);
-async function moveFocus(event: KeyboardEvent, direction: number) {
-    event.preventDefault();
-    if (!open.value) {
-        open.value = true;
-        // Reka mounts the links and removes the hidden state after the Vue update.
-        await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => resolve()),
-        );
-    }
-    if (!open.value || !root.value?.contains(document.activeElement)) return;
-    const links = [
-        ...(root.value?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []),
-    ];
-    if (!links.length) return;
-    const current = links.findIndex((link) => link === document.activeElement);
-    const target =
-        current < 0
-            ? direction > 0
-                ? 0
-                : links.length - 1
-            : (current + direction + links.length) % links.length;
-    links[target]?.focus();
-}
-function navigate() {
-    open.value = false;
-    emit('navigate');
-}
-function focusMain() {
-    void nextTick(() =>
-        document.getElementById('main-content')?.focus({ preventScroll: true }),
-    );
-}
 </script>
 
 <template>
@@ -156,19 +73,18 @@ function focusMain() {
             </CollapsibleTrigger>
             <CollapsibleContent class="competition-panel" :aria-hidden="!open">
                 <p v-if="navigation.preview" class="preview-note">
-                    Pratinjau kategori. Detail lomba akan tersedia setelah
-                    diumumkan panitia.
+                    Jelajahi pratinjau arena. Ketentuan lengkap mengikuti
+                    pengumuman panitia.
                 </p>
                 <ul class="competition-choices">
                     <li v-for="entry in entries" :key="entry.slug">
-                        <component
-                            :is="entry.href ? Link : 'div'"
-                            :href="entry.href ?? undefined"
+                        <Link
+                            :href="entry.href"
                             class="competition-choice"
                             :aria-current="
                                 entry.href === currentPath ? 'page' : undefined
                             "
-                            @click="entry.href ? navigate() : undefined"
+                            @click="navigate"
                             @success="focusMain"
                         >
                             <span class="choice-art">
@@ -211,7 +127,7 @@ function focusMain() {
                                 aria-hidden="true"
                                 :size="16"
                             />
-                        </component>
+                        </Link>
                     </li>
                 </ul>
                 <Link
@@ -391,13 +307,13 @@ a.competition-choice:focus-visible,
 }
 @media (prefers-reduced-motion: no-preference) {
     .competition-trigger svg {
-        transition: transform 130ms ease;
+        transition: transform var(--motion-fast) ease;
     }
     .competition-panel[data-state='open'] {
-        animation: reveal 130ms ease-out;
+        animation: reveal var(--motion-fast) ease-out;
     }
     .competition-panel[data-state='closed']:not([hidden]) {
-        animation: reveal 90ms ease-in reverse;
+        animation: reveal var(--motion-fast) ease-in reverse;
     }
     @keyframes reveal {
         from {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { useBrowserLocation } from '@vueuse/core';
 import ParticipantLayout from '@/layouts/ParticipantLayout.vue';
 import RegistrationDocumentUpload from '@/components/participant/RegistrationDocumentUpload.vue';
 import RegistrationMemberRow from '@/components/participant/RegistrationMemberRow.vue';
@@ -123,6 +124,12 @@ const saveIdentity = () =>
     form.patch(`/registrations/${props.registration.id}`, {
         preserveScroll: true,
     });
+const location = useBrowserLocation();
+const steps = [
+    { hash: '#identity', label: '1. Identitas' },
+    { hash: '#members', label: '2. Peserta' },
+    { hash: '#documents', label: '3. Dokumen' },
+];
 const addMember = () =>
     newMember.post(`/registrations/${props.registration.id}/members`, {
         preserveScroll: true,
@@ -167,12 +174,17 @@ const removeDocument = (document: Document) =>
             class="grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
             <a
-                href="#identity"
-                class="registration-step registration-step--active"
-                >1. Identitas</a
+                v-for="step in steps"
+                :key="step.hash"
+                :href="step.hash"
+                :aria-current="
+                    (location.hash || '#identity') === step.hash
+                        ? 'location'
+                        : undefined
+                "
+                class="registration-step"
+                >{{ step.label }}</a
             >
-            <a href="#members" class="registration-step">2. Peserta</a>
-            <a href="#documents" class="registration-step">3. Dokumen</a>
             <Link
                 :href="`/registrations/${registration.id}/review`"
                 class="registration-step"
@@ -358,6 +370,9 @@ const removeDocument = (document: Document) =>
                 >
                     {{ form.processing ? 'Menyimpan…' : 'Simpan identitas' }}
                 </button>
+                <p role="status" class="self-center text-sm font-semibold">
+                    {{ form.recentlySuccessful ? 'Identitas tersimpan.' : '' }}
+                </p>
             </form>
         </section>
 
@@ -617,7 +632,7 @@ const removeDocument = (document: Document) =>
             <Link
                 href="/registrations"
                 class="public-button public-button--secondary"
-                >Simpan dan keluar</Link
+                >Kembali ke daftar</Link
             >
             <Link
                 v-if="availability.available"

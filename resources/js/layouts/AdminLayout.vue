@@ -152,7 +152,7 @@ const closeMobileMenu = async (): Promise<void> => {
         <div
             v-if="open"
             id="admin-mobile-nav"
-            class="fixed inset-x-0 top-16 z-40 border-b-2 border-brand-ink bg-brand-deep-purple p-4 text-white shadow-brutal lg:hidden"
+            class="fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b-2 border-brand-ink bg-brand-deep-purple p-4 text-white lg:hidden"
             @keydown.esc="closeMobileMenu"
         >
             <nav aria-label="Navigasi administrator mobile" class="space-y-1">
@@ -188,11 +188,16 @@ const closeMobileMenu = async (): Promise<void> => {
                         PLAI COLLECTIVA · Ruang panitia
                     </p>
                     <p class="font-semibold">
-                        {{ title || 'Ruang kerja panitia' }}
+                        {{
+                            title ||
+                            navigation.find((item) => active(item.href))
+                                ?.label ||
+                            'Ruang kerja panitia'
+                        }}
                     </p>
                 </div>
                 <Link href="/settings/security" class="underline"
-                    >Profil & keamanan</Link
+                    >Keamanan akun</Link
                 >
             </div>
             <div class="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6 lg:p-8">

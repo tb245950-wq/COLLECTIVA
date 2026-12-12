@@ -19,7 +19,7 @@ const groups = [
             },
             {
                 question: 'Apakah pendaftaran berbayar?',
-                answer: 'Informasi biaya untuk edisi ini belum dikonfirmasi. Periksa pengumuman resmi sebelum mendaftar.',
+                answer: 'Lihat biaya pada halaman lomba pilihanmu sebelum mendaftar.',
             },
         ],
     },
@@ -32,7 +32,7 @@ const groups = [
             },
             {
                 question: 'Bagaimana jika belum dapat masuk?',
-                answer: 'Gunakan pemulihan kata sandi atau kirim ulang verifikasi email melalui halaman akun. Jika masih mengalami kendala, pantau kontak resmi yang akan diumumkan.',
+                answer: 'Gunakan pemulihan kata sandi atau kirim ulang verifikasi email melalui halaman akun. Kalau masih ada kendala, hubungi panitia melalui halaman kontak.',
             },
         ],
     },
@@ -45,11 +45,11 @@ const groups = [
             },
             {
                 question: 'Kapan pendaftaran dibuka?',
-                answer: 'Open Submission direncanakan mulai 10 Desember 2026. Tanggal penutupan masih menunggu konfirmasi dan pengumpulan awal ini tidak berarti pendaftaran melalui website telah dibuka.',
+                answer: 'Tanggal pembukaan dan penutupan tercantum pada halaman masing-masing lomba setelah jadwalnya diumumkan.',
             },
             {
                 question: 'Apakah pendaftaran kompetisi sudah dibuka?',
-                answer: 'Belum. Pendaftaran tetap ditutup sampai konfigurasi resmi setiap kompetisi diselesaikan dan dipublikasikan.',
+                answer: 'Cek status di halaman lomba pilihanmu. Tombol mulai pendaftaran tersedia saat kamu sudah bisa mendaftar.',
             },
             {
                 question: 'Apakah lomba individu atau tim?',
@@ -62,7 +62,7 @@ const groups = [
         items: [
             {
                 question: 'Dokumen apa yang perlu disiapkan?',
-                answer: 'Persyaratan dokumen resmi belum diumumkan. Jangan mengirim dokumen pribadi melalui kanal yang belum dikonfirmasi.',
+                answer: 'Periksa daftar berkas pada halaman lomba pilihanmu. Kirim dokumen pendaftaran melalui area peserta.',
             },
             {
                 question: 'Bagaimana status pendaftaran diverifikasi?',
@@ -103,10 +103,7 @@ const groups = [
             :key="group.title"
             :aria-label="group.title"
         >
-            <SectionHeading
-                :eyebrow="group.title.toUpperCase()"
-                :title="group.title"
-            />
+            <SectionHeading :title="group.title" />
             <div class="faq-list mt-7">
                 <details
                     v-for="item in group.items"

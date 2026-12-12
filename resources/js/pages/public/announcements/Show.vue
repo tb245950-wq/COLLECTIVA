@@ -58,8 +58,12 @@ const formatDate = (value: string | null): string =>
         </div>
         <span class="page-hero-shape" aria-hidden="true">✦</span>
     </section>
-    <article class="public-section public-container">
-        <div class="announcement-content">{{ announcement.content }}</div>
+    <article class="public-section public-container max-w-3xl!">
+        <div
+            class="announcement-content mx-auto max-w-prose text-[1.05rem] leading-[1.85] wrap-anywhere"
+        >
+            {{ announcement.content }}
+        </div>
         <Link href="/announcements" class="public-inline-link mt-10 inline-flex"
             >← Kembali ke kabar terbaru</Link
         >

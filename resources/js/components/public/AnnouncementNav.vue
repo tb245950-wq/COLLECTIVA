@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
     Award,
@@ -10,15 +10,8 @@ import {
     Megaphone,
     Trophy,
 } from '@lucide/vue';
-import { onClickOutside } from '@vueuse/core';
-import {
-    computed,
-    onMounted,
-    onUnmounted,
-    ref,
-    useTemplateRef,
-    watch,
-} from 'vue';
+import { computed } from 'vue';
+import { usePublicDisclosure } from '@/composables/usePublicDisclosure';
 import {
     Collapsible,
     CollapsibleContent,
@@ -32,9 +25,11 @@ const props = defineProps<{
     currentPath: string;
 }>();
 const emit = defineEmits<{ navigate: [] }>();
-const open = ref(false);
-const root = useTemplateRef<HTMLElement>('root');
-const trigger = useTemplateRef<HTMLButtonElement>('trigger');
+const { open, setOpen, escape, focusLeft, moveFocus, navigate, focusMain } =
+    usePublicDisclosure(
+        () => Boolean(props.mobile),
+        () => emit('navigate'),
+    );
 const icons = {
     megaphone: Megaphone,
     'clipboard-check': ClipboardCheck,
@@ -42,54 +37,31 @@ const icons = {
     trophy: Trophy,
     award: Award,
 };
+const page = usePage<{ filters?: { category?: string | null } }>();
+const selectedCategory = computed(() =>
+    props.currentPath === '/announcements'
+        ? page.props.filters?.category
+        : undefined,
+);
+const allSelected = computed(
+    () => props.currentPath === '/announcements' && !selectedCategory.value,
+);
 const entries = computed(() =>
     announcementCategories.map((category) => ({
         ...category,
         href: `/announcements?category=${category.value}`,
     })),
 );
-function setOpen(value: boolean) {
-    open.value = value;
-    if (value) {
-        window.dispatchEvent(
-            new CustomEvent('public-nav-open', { detail: 'announcement' }),
-        );
-        trigger.value?.focus({ preventScroll: true });
-    }
-}
-function close() {
-    open.value = false;
-}
-function escape(event: KeyboardEvent) {
-    if (!open.value) return;
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-    trigger.value?.focus();
-}
-function navigate() {
-    close();
-    emit('navigate');
-}
-function onOtherMenu(event: Event) {
-    if ((event as CustomEvent).detail !== 'announcement') close();
-}
-onMounted(() => window.addEventListener('public-nav-open', onOtherMenu));
-onUnmounted(() => window.removeEventListener('public-nav-open', onOtherMenu));
-watch(() => props.currentPath, close);
-onClickOutside(root, () => {
-    if (!props.mobile && open.value) {
-        close();
-        trigger.value?.focus({ preventScroll: true });
-    }
-});
 </script>
 <template>
     <div
         ref="root"
         class="announcement-disclosure"
         :class="{ 'is-mobile': mobile }"
+        @focusout="focusLeft"
         @keydown.esc="escape"
+        @keydown.down="moveFocus($event, 1)"
+        @keydown.up="moveFocus($event, -1)"
     >
         <Collapsible :open="open" @update:open="setOpen">
             <CollapsibleTrigger as-child>
@@ -111,9 +83,12 @@ onClickOutside(root, () => {
                             :href="entry.href"
                             class="announcement-choice"
                             :aria-current="
-                                currentPath === '/announcements' && undefined
+                                selectedCategory === entry.value
+                                    ? 'page'
+                                    : undefined
                             "
                             @click="navigate"
+                            @success="focusMain"
                         >
                             <component
                                 :is="icons[entry.icon]"
@@ -130,14 +105,13 @@ onClickOutside(root, () => {
                 <Link
                     href="/announcements"
                     class="competition-directory"
-                    :aria-current="
-                        currentPath === '/announcements' ? 'page' : undefined
-                    "
+                    :aria-current="allSelected ? 'page' : undefined"
                     @click="navigate"
+                    @success="focusMain"
                     >Lihat Semua Pengumuman
-                    <Check
-                        v-if="currentPath === '/announcements'"
-                        :size="18" /><ArrowRight v-else :size="18"
+                    <Check v-if="allSelected" :size="18" /><ArrowRight
+                        v-else
+                        :size="18"
                 /></Link>
             </CollapsibleContent>
         </Collapsible>
@@ -160,7 +134,8 @@ onClickOutside(root, () => {
     left: 50%;
     translate: -50% 0;
     width: min(40rem, calc(100vw - 2rem));
-    overflow: hidden;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
     color: var(--color-brand-deep-purple);
     background: #fffdf8;
     border: 2px solid var(--color-brand-purple);
@@ -188,17 +163,53 @@ onClickOutside(root, () => {
     margin-top: 0.15rem;
     color: var(--color-brand-purple);
 }
-.announcement-choice:nth-child(2) > svg {
-    color: #b47700;
+.announcement-choice svg {
+    box-sizing: content-box;
+    background: var(--color-brand-lavender);
+    padding: 0.45rem;
+    border-radius: 0.4rem;
 }
-.announcement-choice:nth-child(3) > svg {
-    color: #278c9e;
+.announcement-choices li:nth-child(2n) svg {
+    background: var(--color-brand-gold);
 }
-.announcement-choice:nth-child(4) > svg {
-    color: var(--color-brand-bright-purple);
+.announcement-choices li:nth-child(3n) svg {
+    background: var(--color-brand-blue);
 }
-.announcement-choice:nth-child(5) > svg {
-    color: #cb7b20;
+.announcement-choice[aria-current='page'] strong {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.announcement-panel :focus-visible {
+    outline: 2px solid var(--color-brand-purple) !important;
+    outline-offset: -3px;
+}
+.is-mobile .announcement-trigger {
+    width: 100%;
+    justify-content: space-between;
+}
+.announcement-trigger[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .announcement-trigger svg {
+        transition: transform var(--motion-fast) var(--ease-enter);
+    }
+    .announcement-panel[data-state='open'] {
+        animation: panel-reveal var(--motion-fast) var(--ease-enter);
+    }
+    .announcement-panel[data-state='closed']:not([hidden]) {
+        animation: panel-reveal var(--motion-fast) ease-in reverse;
+    }
+    @keyframes panel-reveal {
+        from {
+            opacity: 0.7;
+            transform: translateY(-4px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
 }
 .announcement-choice:hover,
 .announcement-choice:focus-visible {
@@ -232,67 +243,9 @@ onClickOutside(root, () => {
     background: #f7aa25;
     outline: none;
 }
-.announcement-section-label {
-    padding: 0.15rem 0.95rem 0.35rem;
-    color: var(--color-brand-purple);
-    font-size: 0.68rem;
-    font-weight: 900;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-}
-.announcement-competition-choices {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.3rem;
-    padding: 0 0.7rem 0.7rem;
-}
-.announcement-competition-choice {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 3.2rem;
-    padding: 0.45rem 0.55rem;
-    border-radius: 0.45rem;
-}
-.announcement-competition-choice:hover,
-.announcement-competition-choice:focus-visible {
-    background: var(--color-brand-blue);
-    outline: none;
-}
-.announcement-competition-choice span:nth-child(2) {
-    display: grid;
-    min-width: 0;
-    gap: 0.1rem;
-    text-align: left;
-}
-.announcement-competition-choice strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.82rem;
-}
-.announcement-competition-choice small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--color-brand-ink);
-    font-size: 0.7rem;
-}
-.announcement-competition-choice > svg {
-    margin-left: auto;
-    flex: 0 0 auto;
-}
-.announcement-competition-icon {
-    display: grid;
-    place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    flex: 0 0 auto;
-    background: var(--color-brand-lavender);
-    border-radius: 0.35rem;
-}
 .is-mobile .announcement-panel {
     position: static;
+    max-height: none;
     width: auto;
     translate: none;
     border: 0;
@@ -302,10 +255,6 @@ onClickOutside(root, () => {
 }
 .is-mobile .announcement-choices {
     grid-template-columns: 1fr;
-}
-.is-mobile .announcement-competition-choices {
-    grid-template-columns: 1fr;
-    padding-inline: 0;
 }
 @media (max-width: 639px) {
     .announcement-choices {

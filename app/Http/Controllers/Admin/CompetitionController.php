@@ -143,8 +143,10 @@ class CompetitionController extends Controller
         if (($data['quota_policy'] ?? $competition->quota_policy ?? 'unconfigured') === 'finite' && ($data['quota'] ?? $competition->quota ?? null) === null) {
             abort(422, 'Kebijakan kapasitas terbatas memerlukan nilai kuota.');
         }
-        if (Event::query()->whereKey($data['event_id'])->value('year') === 2027 && ($data['quota_policy'] ?? $competition->quota_policy ?? null) === 'finite') {
-            abort(422, 'Kebijakan kapasitas PLAI COLLECTIVA 2027 telah ditetapkan tidak terbatas.');
+        $editionYear = (int) Event::query()->whereKey($data['event_id'])->value('year');
+        if (in_array($editionYear, (array) config('collectiva.unlimited_capacity_editions', []), true)
+            && ($data['quota_policy'] ?? $competition->quota_policy ?? null) === 'finite') {
+            abort(422, "Kapasitas edisi {$editionYear} ditetapkan tidak terbatas oleh penyelenggara dan hanya dapat diubah melalui proses yang disetujui.");
         }
         if ($request->boolean('finalist_selection_enabled')) {
             abort(422, 'Pemilihan finalis dinonaktifkan sampai alur penilaian disahkan.');

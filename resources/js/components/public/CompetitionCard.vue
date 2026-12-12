@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { show } from '@/routes/competitions';
 import { competitionIdentity } from '@/lib/competitionIdentity';
 import RegistrationStatus from '@/components/public/RegistrationStatus.vue';
 import type { CategoryPreview, PublicCompetition } from '@/types/public';
@@ -76,19 +77,15 @@ const formatDate = (value: string | null): string | null =>
                     "
                 />
                 <Link
-                    v-if="!preview && 'slug' in category"
-                    :href="`/competitions/${encodeURIComponent(category.slug)}`"
+                    :href="show.url(encodeURIComponent(category.slug))"
                     class="font-extrabold text-brand-deep-purple underline decoration-2 underline-offset-4 hover:text-brand-bright-purple focus-visible:outline-2 focus-visible:outline-offset-4"
                 >
-                    Lihat lomba<span class="sr-only">
-                        {{ category.name }}</span
-                    > <span aria-hidden="true">↗</span>
+                    {{ preview ? 'Lihat pratinjau' : 'Lihat lomba'
+                    }}<span class="sr-only"> {{ category.name }}</span> <span
+                        aria-hidden="true"
+                        >↗</span
+                    >
                 </Link>
-                <span
-                    v-else
-                    class="text-xs font-bold tracking-wide text-brand-ink/70 uppercase"
-                    >Pratinjau kategori</span
-                >
             </div>
         </div>
     </article>

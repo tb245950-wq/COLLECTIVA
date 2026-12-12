@@ -217,7 +217,8 @@ watch(
                         :href="logout()"
                         method="post"
                         as="button"
-                        class="inline-flex min-h-10 items-center gap-2 rounded-full border border-brand-ink/10 bg-white px-3 text-sm font-bold hover:bg-brand-lavender focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple md:hidden"
+                        aria-label="Keluar"
+                        class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-brand-ink/10 bg-white px-3 text-sm font-bold hover:bg-brand-lavender focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple md:hidden"
                     >
                         <LogOut class="size-4" aria-hidden="true" /><span
                             class="hidden sm:inline"

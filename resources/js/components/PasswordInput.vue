@@ -24,7 +24,7 @@ defineExpose({
 <template>
     <div class="relative">
         <Input
-            v-focus="props.autofocus"
+            v-focus="props.autofocus === true"
             ref="inputRef"
             :type="showPassword ? 'text' : 'password'"
             :class="cn('pr-10', props.class)"
@@ -41,7 +41,7 @@ defineExpose({
             :aria-label="
                 showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
             "
-            :tabindex="-1"
+            :aria-pressed="showPassword"
         >
             <EyeOff v-if="showPassword" class="size-4" />
             <Eye v-else class="size-4" />

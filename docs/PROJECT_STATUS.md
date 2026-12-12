@@ -195,3 +195,65 @@ filter kategori/kompetisi/search server-side dengan pagination, urutan pinned da
 important, serta field admin kategori/ringkasan/status perhatian. Migration
 bersifat additive dan belum dijalankan ke production. Attachment publik dan rich
 text sanitization belum diaktifkan.
+
+
+## Phase 9.8.7
+
+Phase 9.8.7 source changes are in progress on feature/immersive-ui-auth-experience. Registration activation and production deployment require separate authorization.
+
+
+## 2027 synchronization
+
+The 16-slide source presentation and its notes were inspected. Existing published records require review and synchronization. Registration remains subject to existing activation gates.
+
+## Phase 9.8.8 provisioning continuation
+
+Missing-edition dry-run and test-only provisioning are implemented. The 2027 edition was not created in the existing local database. Competition detail presentation, existing-edition synchronization, reviewed backup and restore, audit logging, browser verification and safe non-test apply remain incomplete. Do not proceed to production activation on this basis.
+
+## Phase 9.8.8 closure continuation
+
+Existing-edition test-only synchronization uses an advisory transaction lock, rechecks roster conflicts and records a CLI audit. Full existing-edition synchronization and deterministic plan verification remain incomplete. An archive backup exists; restore rehearsal remains blocked by missing database creation permission. Four competition desktop/mobile screenshots were captured against synthetic test data; complete browser verification remains pending.
+
+Reviewed-plan continuation: the test-only synchronization command prints a deterministic plan identifier, requires it during apply, rejects stale snapshots and records it in the CLI audit. Complete existing-edition synchronization, non-test safety verification, structured competition pages and full browser verification remain open.
+
+## Recovery rehearsal update
+
+The private backup was restored successfully to the separately provisioned `plai_collectiva_restore` database. Source and restored row fingerprints matched for all 22 public tables. Constraint inventories matched; 20 CHECK constraint definitions displayed cast-serialization differences that still need semantic review. The existing local source was not modified by the restore, and no 2027 apply was performed.
+
+Recovery Task A constraint review is complete for the PostgreSQL database archive: 20 differing CHECK definitions were classified equivalent, supported by catalog analysis and 541 synthetic combinations. Private files and application configuration are outside the archive; broader recovery and event synchronization gates remain separate.
+
+## Task B continuation
+
+Existing-edition test synchronization reuses official seed descriptions for empty fields, preserves differing administrator content through conflict rejection, sets finalist counts and handles explicit capacity conservatively. Participant roster mutations now lock competition before registration. Complete structured content, stable timeline synchronization, concurrency coverage and non-test apply remain open.
+
+## Task B.1
+
+An additive migration introduces edition-scoped stable timeline identities and fingerprints. Test-only existing-edition synchronization creates missing official records, updates previously synchronized unedited records, flags legacy/administrator-edited conflicts and preserves unrelated manual records. Non-test apply remains blocked and the migration has not been applied to the local or production database. Structured competition content and full concurrency safeguards remain separate tasks.
+
+## Task B.2 structured content
+
+Competition records have edition-scoped JSONB public content and a synchronization fingerprint. Ordered sections and finalized judging stages use stable IDs. Official definitions validate unique IDs and require finalized weighted stages to total 100%. A differing manual fingerprint blocks synchronization. Existing guidebook handling remains separate; admin structured editing and the full presentation UI remain future work. Pending migrations are never applied automatically to a non-test database.
+
+## Task B.2
+
+Structured public content and judging definitions are provisioned for four 2027 competitions in isolated tests. An additive JSONB migration is pending for local non-test databases, together with the previous timeline identity migration. Local dry-run stops safely before generating an incomplete plan. Structured admin editing, public presentation UI and non-test apply remain future work.
+
+## Task B.3 continuation
+
+A validated authorized draft-content action and timeline/event lock coordination were added. The actual synchronization process was tested against a concurrent SQL writer at an observed PostgreSQL lock barrier. Complete concurrent application scenarios, a dedicated migration rehearsal database, migration and full synchronization rehearsal, and verified non-test apply safeguards remain open. The four local migrations remain pending; no local migration or apply was run.
+
+Final Task B.3 verification: full isolated regression 188 tests / 1,366 assertions. The dedicated migration rehearsal database `plai_collectiva_migration_rehearsal` was not found, so migration and synchronization rehearsal remain blocked pending administrator provisioning. Local `plai_collectiva` remains at 11 applied migrations with four pending and 1 event, 4 competitions, 0 timelines. Non-test apply stays blocked.
+
+The separate PostgreSQL migration rehearsal database has been provisioned and verified. Restore and all four pending migrations succeeded there, and 2027 provisioning produced a draft edition, four disabled competitions and 14 official timeline identities. A repeated synchronization did not duplicate records. Two simultaneous actual sync processes serialized with one stale-plan rejection; sync and the actual content-draft action also serialized safely in the observed ordering. Synthetic legacy registration/document migration coverage and the remaining concurrency scenarios remain open. No local non-test apply or migration occurred.
+
+## Task B.3 final closure continuation
+
+Additional isolated application races exercised actual synchronization against `StartRegistration` in both observed orderings and concurrent `SubmitRegistration` calls. Roster HTTP races, admin HTTP races, complete rollback/deadlock scenarios, historical registration/document migration fixtures and controlled local apply safeguards remain open. A separate empty legacy rehearsal database was requested because existing evidence databases must be preserved and the application role cannot create databases.
+
+The provisioned legacy rehearsal passed synthetic historical registration/document preservation through four migrations and 2027 synchronization. Additional actual StartRegistration/sync races in two orderings and concurrent SubmitRegistration were observed on isolated test fixtures. The remaining application concurrency matrix and controlled local non-test apply safeguards remain open, so Task B.3 and beta readiness are not complete.
+
+Task B.3 additional isolated concurrency verification now covers participant member create/update/delete and submit HTTP paths, administrator competition/event/timeline HTTP paths, simultaneous roster creation and a bounded registration lock timeout. Both operations were observed waiting before release. Some inverse orderings and controlled local apply authorization remain unverified; these finite scenarios do not establish universal deadlock freedom.
+
+## Task C beta UI
+
+Competition detail sections and judging visualization consume the edition-scoped structured public content. Account registration is disabled by default through `ACCOUNT_REGISTRATION_ENABLED`; isolated tests explicitly enable it where required. Production configuration and cached configuration must be verified before any beta release. Local non-test migrations, event sync, publication and deployment remain separately gated. Task B.3 remains incomplete.

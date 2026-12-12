@@ -521,6 +521,7 @@ async function cancelUpload(): Promise<void> {
             aria-live="polite"
         >
             <progress
+                :aria-label="`Kemajuan unggahan ${requirement.name}`"
                 class="h-3 w-full accent-brand-purple"
                 max="100"
                 :value="progress"

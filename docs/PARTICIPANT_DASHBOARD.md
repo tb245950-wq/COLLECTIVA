@@ -51,3 +51,8 @@ Phase 7 review transitions update the same registration status fields used by th
 # Navigation completion note
 
 The participant information links resolve to shared published public pages for competitions, timeline, and announcements. Protected registration, profile, and security destinations remain participant-role/verification guarded; registration availability and document ownership rules are unchanged. See [Navigation Map](NAVIGATION_MAP.md).
+
+
+## Phase 9.8.7
+
+The participant overview uses actual registration summaries. Registration detail now receives its participant-visible status history and the editor indicates the active in-page section.

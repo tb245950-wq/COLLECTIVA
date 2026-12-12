@@ -30,7 +30,7 @@ defineProps<{
     <section class="public-page-hero public-page-hero--gold">
         <div class="public-container relative z-10">
             <p class="public-eyebrow">
-                TENTANG COLLECTIVA · {{ event?.year ?? 2027 }}
+                TENTANG COLLECTIVA <span v-if="event">· {{ event.year }}</span>
             </p>
             <h1
                 class="mt-4 max-w-4xl font-display text-5xl leading-tight text-brand-deep-purple sm:text-7xl"
@@ -56,8 +56,8 @@ defineProps<{
             <p class="mt-6 max-w-3xl text-lg leading-8 text-brand-ink/80">
                 Melalui beragam arena, peserta dapat mengeksplorasi minat,
                 bekerja bersama, dan memperoleh pengalaman berkompetisi. PLAI
-                COLLECTIVA {{ event?.year ?? 2027 }} diselenggarakan oleh
-                Politeknik Artificial Intelligence Budi Mulia Dua.
+                COLLECTIVA {{ event?.year }} diselenggarakan oleh Politeknik
+                Artificial Intelligence Budi Mulia Dua.
             </p>
             <p
                 v-if="event?.description"
@@ -78,16 +78,18 @@ defineProps<{
                 Politeknik Artificial Intelligence Budi Mulia Dua
             </h2>
             <p class="mt-4 leading-7 text-brand-ink/80">
-                Profil institusi lebih lengkap akan ditambahkan setelah materi
-                resmi tersedia.
+                Punya pertanyaan tentang kegiatan atau pendaftaran?
+                <Link href="/contact" class="festival-link"
+                    >Hubungi panitia COLLECTIVA.</Link
+                >
             </p>
         </aside>
     </section>
     <section class="public-section bg-brand-lavender/55">
         <div class="public-container">
             <SectionHeading
-                eyebrow="EMPAT ARENA"
-                title="PILIH TEMPATMU BERKARYA."
+                eyebrow="ARENA PERLOMBAAN"
+                title="Pilih tempatmu berkarya."
                 description="Nama dan kategori berikut telah dikonfirmasi. Ketentuan rinci hanya ditampilkan setelah dipublikasikan."
             />
             <div class="mt-9 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">

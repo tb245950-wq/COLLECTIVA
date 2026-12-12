@@ -174,6 +174,28 @@ class RegistrationSystemTest extends TestCase
         ]);
     }
 
+    public function test_owned_registration_detail_has_a_participant_visible_history_including_when_empty(): void
+    {
+        $user = User::factory()->create();
+        $registration = Registration::factory()->create(['user_id' => $user->id]);
+        $detail = route('participant.registrations.show', $registration);
+
+        $this->actingAs($user)->get($detail)->assertInertia(fn (Assert $page) => $page
+            ->where('registration.statusHistory', []));
+
+        $registration->statusHistory()->create([
+            'from_status' => 'draft',
+            'to_status' => 'submitted',
+            'actor_user_id' => $user->id,
+            'participant_visible_note' => 'Dokumen terkirim.',
+        ]);
+        $this->get($detail)->assertInertia(fn (Assert $page) => $page
+            ->has('registration.statusHistory', 1)
+            ->where('registration.statusHistory.0.status', 'submitted')
+            ->where('registration.statusHistory.0.note', 'Dokumen terkirim.')
+            ->missing('registration.statusHistory.0.actor_user_id'));
+    }
+
     public function test_public_competition_details_expose_only_safe_registration_availability(): void
     {
         $event = Event::factory()->published()->create(['year' => 2026]);

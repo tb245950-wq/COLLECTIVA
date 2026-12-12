@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { announcementCategories } from '@/lib/announcementCategories';
 import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
 import EmptyState from '@/components/public/EmptyState.vue';
 import type {
@@ -8,7 +10,8 @@ import type {
     PublicMeta,
 } from '@/types/public';
 
-defineProps<{
+const props = defineProps<{
+    filters?: { category?: string | null };
     event: PublicEvent | null;
     announcements: PublicAnnouncement[];
     meta: PublicMeta;
@@ -18,6 +21,17 @@ defineProps<{
         links: { url: string | null; label: string; active: boolean }[];
     };
 }>();
+const category = computed(() =>
+    announcementCategories.find(
+        (entry) => entry.value === props.filters?.category,
+    ),
+);
+const pageLabel = (label: string, position: number, total: number) =>
+    position === 0
+        ? 'Sebelumnya'
+        : position === total - 1
+          ? 'Berikutnya'
+          : label;
 </script>
 <template>
     <Head :title="meta.title"
@@ -36,12 +50,15 @@ defineProps<{
         class="announcement-center__hero public-page-hero bg-brand-deep-purple text-white"
     >
         <div class="public-container">
-            <p class="public-eyebrow text-brand-gold">KABAR TERBARU</p>
+            <p class="public-eyebrow text-brand-gold">Pengumuman</p>
             <h1 class="mt-3 max-w-3xl font-display text-5xl sm:text-7xl">
-                Kabar terbaru, langsung dari panitia.
+                {{ category?.label ?? 'Kabar terbaru dari panitia.' }}
             </h1>
             <p class="mt-5 max-w-xl text-lg leading-8 text-white/85">
-                Satu tempat untuk semua kabar PLAI COLLECTIVA.
+                {{
+                    category?.description ??
+                    'Satu tempat untuk semua kabar PLAI COLLECTIVA.'
+                }}
             </p>
         </div>
     </section>
@@ -66,14 +83,19 @@ defineProps<{
             class="mt-10 flex flex-wrap gap-2"
             aria-label="Halaman pengumuman"
         >
-            <Link
-                v-for="link in pagination.links"
+            <component
+                :is="link.url ? Link : 'span'"
+                v-for="(link, position) in pagination.links"
                 :key="link.label"
-                :href="link.url ?? '#'"
+                :href="link.url ?? undefined"
+                :aria-current="link.active ? 'page' : undefined"
+                :aria-disabled="!link.url || undefined"
                 class="border-2 border-brand-ink px-3 py-2 text-sm"
                 :class="link.active ? 'bg-brand-gold' : 'bg-white'"
-                v-html="link.label"
-            />
+                >{{
+                    pageLabel(link.label, position, pagination.links.length)
+                }}</component
+            >
         </nav>
     </section>
 </template>
