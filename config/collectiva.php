@@ -10,13 +10,35 @@ return [
     // Publication of participant contact channels still requires explicit
     // operator approval for the 2027 edition: docs/OFFICIAL_EVENT_INFORMATION.md
     // lists "official participant contact channels" as a pending organizer
-    // decision. Keep this false until that approval exists so the configured
-    // entries remain unpublished on public pages.
+    // decision. No personal contact entries are bundled with the application.
+    // Keep the flag false until an approved channel and copy are supplied.
     'contact_persons_published' => (bool) env('CONTACT_PERSONS_PUBLISHED', false),
 
-    'contact_persons' => [
-        ['name' => 'Ade Galih', 'phone' => '088223778024', 'whatsapp' => '6288223778024'],
-        ['name' => 'Lia', 'phone' => '081522549754', 'whatsapp' => '6281522549754'],
+    'contact_persons' => [],
+
+    'registration_launch' => [
+        'privacy_policy_version' => env('REGISTRATION_PRIVACY_POLICY_VERSION'),
+        'privacy_policy_file' => env('REGISTRATION_PRIVACY_POLICY_FILE'),
+        'privacy_policy_sha256' => env('REGISTRATION_PRIVACY_POLICY_SHA256'),
+        'privacy_policy_approved' => (bool) env('REGISTRATION_PRIVACY_POLICY_APPROVED', false),
+        'participant_consent_approved' => (bool) env('REGISTRATION_PARTICIPANT_CONSENT_APPROVED', false),
+        'guardian_consent_procedure_approved' => (bool) env('REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED', false),
+        'retention_days' => env('REGISTRATION_RETENTION_DAYS'),
+    ],
+
+    // Production synchronization is disabled until NETISH target identity and
+    // an operator-owned, target-specific permit are configured separately.
+    'production_sync' => [
+        'enabled' => (bool) env('PRODUCTION_SYNC_ENABLED', false),
+        'host' => env('PRODUCTION_SYNC_HOST'),
+        'port' => env('PRODUCTION_SYNC_PORT'),
+        'database' => env('PRODUCTION_SYNC_DATABASE'),
+        'role' => env('PRODUCTION_SYNC_ROLE'),
+        'server_address' => env('PRODUCTION_SYNC_SERVER_ADDRESS'),
+        'release_revision' => env('PRODUCTION_SYNC_RELEASE_REVISION'),
+        'restore_database' => env('PRODUCTION_SYNC_RESTORE_DATABASE'),
+        'runtime_uid' => env('PRODUCTION_SYNC_RUNTIME_UID'),
+        'permit_sha256' => env('PRODUCTION_SYNC_PERMIT_SHA256'),
     ],
 
     // Editions whose owner-approved capacity policy is explicitly unlimited

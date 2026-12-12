@@ -1,7 +1,11 @@
 <?php
 
 // Read-only release check; does not bootstrap Laravel or load the environment.
-$public = dirname(__DIR__, 2).'/public';
+$root = $argv[1] ?? dirname(__DIR__, 2);
+if (! is_dir($root) || is_link($root)) {
+    throw new RuntimeException('Release root must be a real directory.');
+}
+$public = realpath($root).'/public';
 $build = $public.'/build';
 if (file_exists($public.'/hot') || is_link($public.'/hot')) {
     throw new RuntimeException('Exclude public/hot from the production release.');

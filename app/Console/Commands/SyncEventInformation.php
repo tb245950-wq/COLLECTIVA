@@ -8,6 +8,7 @@ use App\Models\Registration;
 use App\Models\Timeline;
 use App\Support\LocalSyncApplyGuard;
 use App\Support\OfficialCompetitionContent;
+use App\Support\ProductionSyncApplyGuard;
 use Database\Seeders\OfficialEventInformationSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Schema;
 
 class SyncEventInformation extends Command
 {
+    private ?string $authorizationNonce = null;
+
     protected $signature = 'app:sync-event-information {--edition=2027} {--dry-run} {--apply} {--create-missing} {--plan=} {--authorization-file=}';
 
     protected $description = 'Review and synchronize 2027 event and competition roster information.';
@@ -106,10 +109,11 @@ class SyncEventInformation extends Command
                     'action' => 'event_information.provisioned',
                     'subject_type' => Event::class,
                     'subject_id' => $event->id,
-                    'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_created' => 4],
+                    'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_created' => 4,
+                        ...($this->authorizationNonce === null ? [] : ['authorization_nonce' => $this->authorizationNonce])],
                 ]);
             });
-            $this->info('Draft edition provisioned in the isolated test database.');
+            $this->info('Draft edition provisioned on the authorized target.');
 
             return self::SUCCESS;
         }
@@ -294,10 +298,11 @@ class SyncEventInformation extends Command
                 'action' => 'event_information.synchronized',
                 'subject_type' => Event::class,
                 'subject_id' => $event->id,
-                'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_reviewed' => count($plan), 'event_fields' => array_keys($eventChanges), 'timeline_changes' => $timelineChanges, 'content_changes' => $contentChanges],
+                'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_reviewed' => count($plan), 'event_fields' => array_keys($eventChanges), 'timeline_changes' => $timelineChanges, 'content_changes' => $contentChanges,
+                    ...($this->authorizationNonce === null ? [] : ['authorization_nonce' => $this->authorizationNonce])],
             ]);
         });
-        $this->info('Test database competition information synchronized.');
+        $this->info('Competition information synchronized on the authorized target.');
 
         return self::SUCCESS;
     }
@@ -310,6 +315,13 @@ class SyncEventInformation extends Command
             && (int) $identity->port === 5432
             && $identity->role === 'collectiva') {
             return 'cli-test';
+        }
+
+        if (app()->environment('production')) {
+            $authorization = app(ProductionSyncApplyGuard::class)->authorize($identity, $planId, $this->option('authorization-file'));
+            $this->authorizationNonce = $authorization['nonce'];
+
+            return $authorization['operator'];
         }
 
         return app(LocalSyncApplyGuard::class)->authorize($identity, $planId, $this->option('authorization-file'));
