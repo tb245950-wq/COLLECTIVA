@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AnnouncementCategory;
 use App\Enums\AnnouncementStatus;
 use App\Enums\RequirementScope;
 use App\Enums\RequirementType;
@@ -86,6 +87,7 @@ class ContentController extends Controller
         $this->authorize('create', Timeline::class);
         $data = $this->timelineData($request);
         DB::transaction(function () use ($data, $request): void {
+            Event::query()->whereKey($data['event_id'])->lockForUpdate()->firstOrFail();
             $item = Timeline::create($data);
             $this->audit($request, 'timeline.created', $item);
         });
@@ -98,7 +100,9 @@ class ContentController extends Controller
         $this->authorize('update', $timeline);
         $data = $this->timelineData($request);
         DB::transaction(function () use ($data, $timeline, $request): void {
+            Event::query()->whereKey([$timeline->event_id, $data['event_id']])->orderBy('id')->lockForUpdate()->get();
             $item = Timeline::query()->lockForUpdate()->findOrFail($timeline->id);
+            abort_unless($item->event_id === $timeline->event_id, 409, 'Jadwal telah berubah. Muat ulang halaman dan coba lagi.');
             $item->fill($data)->save();
             $this->audit($request, 'timeline.updated', $item);
         });
@@ -189,7 +193,9 @@ class ContentController extends Controller
     private function announcementData(Request $request, ?Announcement $announcement = null): array
     {
         $request->merge(['slug' => $request->input('slug') ?: Str::slug((string) $request->input('title'))]);
-        $data = $request->validate(['event_id' => ['required', 'integer', 'exists:events,id'], 'competition_id' => ['nullable', 'integer'], 'title' => ['required', 'string', 'max:200'], 'slug' => ['required', 'string', 'max:180', 'alpha_dash', Rule::unique('announcements', 'slug')->where(fn ($query) => $query->where('event_id', $request->input('event_id')))->ignore($announcement?->id)], 'content' => ['required', 'string', 'max:50000'], 'status' => ['required', Rule::enum(AnnouncementStatus::class)], 'published_at' => ['nullable', 'date']]);
+        $data = $request->validate(['event_id' => ['required', 'integer', 'exists:events,id'], 'competition_id' => ['nullable', 'integer'], 'title' => ['required', 'string', 'max:200'], 'slug' => ['required', 'string', 'max:180', 'alpha_dash', Rule::unique('announcements', 'slug')->where(fn ($query) => $query->where('event_id', $request->input('event_id')))->ignore($announcement?->id)], 'content' => ['required', 'string', 'max:50000'], 'summary' => ['nullable', 'string', 'max:300'], 'category' => ['required', Rule::enum(AnnouncementCategory::class)], 'is_important' => ['boolean'], 'is_pinned' => ['boolean'], 'status' => ['required', Rule::enum(AnnouncementStatus::class)], 'published_at' => ['nullable', 'date']]);
+        $data['is_important'] = (bool) ($data['is_important'] ?? false);
+        $data['is_pinned'] = (bool) ($data['is_pinned'] ?? false);
         if ($data['competition_id'] !== null) {
             abort_unless(Competition::query()->whereKey($data['competition_id'])->where('event_id', $data['event_id'])->exists(), 422, 'Perlombaan harus berasal dari edisi event yang sama.');
         }

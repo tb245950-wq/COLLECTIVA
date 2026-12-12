@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Public;
 
+use App\Enums\AnnouncementCategory;
 use App\Models\Announcement;
 use App\Models\Competition;
 use App\Models\Event;
@@ -9,9 +10,13 @@ use App\Models\EventPartner;
 use App\Models\PartnershipCategory;
 use App\Models\Timeline;
 use App\Services\RegistrationAvailability;
+use App\Support\OfficialCompetitionContent;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -188,6 +193,7 @@ class PublicWebsiteController
                 'competitionEndsAt' => null,
                 'requirements' => [],
                 'guidebookUrl' => null,
+                'structuredContent' => null,
                 'timelines' => [],
             ];
 
@@ -200,16 +206,37 @@ class PublicWebsiteController
             ]);
         }
 
-        $competition = $this->publicCompetitions($event)
+        $competitionQuery = $this->publicCompetitions($event)
             ->with(['requirements' => fn ($query) => $query
                 ->select(['id', 'competition_id', 'name', 'description', 'type', 'applies_to', 'is_required', 'allowed_mime_types', 'maximum_file_size_kb', 'sort_order', 'group_key', 'group_option', 'group_part'])
                 ->orderBy('sort_order')
                 ->orderBy('name')])
-            ->where('slug', $slug)
-            ->firstOrFail();
+            ->where('slug', $slug);
+        if (Schema::hasColumn('competitions', 'public_content')) {
+            $competitionQuery->addSelect(['public_content', 'content_sync_fingerprint']);
+        }
+        $competition = $competitionQuery->firstOrFail();
 
         $data = $this->competitionCard($competition);
         $data['description'] = $competition->description;
+        $content = $competition->getAttribute('public_content');
+        $fingerprint = $competition->getAttribute('content_sync_fingerprint');
+        $data['structuredContent'] = null;
+        if (is_array($content) && is_string($fingerprint) && hash_equals($fingerprint, OfficialCompetitionContent::fingerprint($content))) {
+            OfficialCompetitionContent::validate($content);
+            $data['structuredContent'] = [
+                'sections' => collect($content['sections'])->map(fn (array $section): array => [
+                    'id' => $section['id'], 'title' => $section['title'], 'items' => $section['items'],
+                ])->values()->all(),
+                'judging' => collect($content['judging'])->filter(fn (array $stage): bool => $stage['finalized'])
+                    ->map(fn (array $stage): array => [
+                        'id' => $stage['id'], 'title' => $stage['title'], 'finalized' => true,
+                        'criteria' => collect($stage['criteria'])->map(fn (array $criterion): array => [
+                            'id' => $criterion['id'], 'label' => $criterion['label'], 'weight' => $criterion['weight'],
+                        ])->values()->all(),
+                    ])->values()->all(),
+            ];
+        }
         $data['registrationType'] = $competition->registration_type?->value;
         $data['registrationFeeIdr'] = $competition->registration_fee_idr;
         $data['minimumMembers'] = $competition->minimum_members;
@@ -226,7 +253,9 @@ class PublicWebsiteController
             'groupOption' => $requirement->group_option,
             'groupPart' => $requirement->group_part,
         ])->values();
-        $data['guidebookUrl'] = $this->publicGuidebookUrl($competition->guidebook_path);
+        $data['guidebookUrl'] = $event->year === 2027
+            ? null
+            : $this->publicGuidebookUrl($competition->guidebook_path);
 
         $data['timelines'] = Timeline::query()
             ->where('event_id', $event->id)
@@ -273,13 +302,26 @@ class PublicWebsiteController
         ]);
     }
 
-    public function announcements(): Response
+    public function announcements(Request $request): Response
     {
         $event = $this->activeEvent();
+        $category = AnnouncementCategory::tryFrom((string) $request->query('category'));
+        $competition = $request->query('competition');
+        $search = trim((string) $request->query('search'));
+        $announcements = $event ? $this->announcementQuery($event)
+            ->when($category, fn (Builder $query) => $query->where('category', $category->value))
+            ->when($competition, fn (Builder $query) => $query->whereHas('competition', fn (Builder $competitionQuery) => $competitionQuery->where('slug', $competition)))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $searchQuery) => $searchQuery->where('title', 'ilike', "%{$search}%")->orWhere('summary', 'ilike', "%{$search}%")->orWhere('content', 'ilike', "%{$search}%")))
+            ->orderByDesc('is_pinned')->orderByDesc('is_important')->orderByDesc('published_at')->orderByDesc('id')
+            ->paginate(12)->withQueryString() : null;
 
         return $this->publicPage('public/announcements/Index', $event, [
             'event' => $this->eventData($event),
-            'announcements' => $event ? $this->announcementData($event) : [],
+            'announcements' => $announcements ? $this->announcementDataFromPaginator($announcements) : [],
+            'pagination' => $announcements?->toArray(),
+            'filters' => ['category' => $category?->value, 'competition' => $competition, 'search' => $search],
+            'categories' => array_map(fn (AnnouncementCategory $item): array => ['value' => $item->value, ...$item->definition()], AnnouncementCategory::cases()),
+            'announcementCompetitions' => $event ? $this->publicCompetitionList($event)->map->only(['name', 'slug'])->values() : [],
             'meta' => $this->meta(
                 'Pengumuman — PLAI COLLECTIVA '.($event->year ?? 2027),
                 'Informasi dan pengumuman resmi PLAI COLLECTIVA dari penyelenggara.',
@@ -341,6 +383,7 @@ class PublicWebsiteController
 
         return Inertia::render($component, [
             ...$props,
+            'contactPersons' => config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
             'competitionNavigation' => function () use ($event, $competitions): array {
                 $rows = $competitions ?? ($event === null ? collect() : $this->visibleCompetitions($event)->get(['slug', 'name', 'short_description']));
                 if ($rows->isEmpty()) {
@@ -460,7 +503,7 @@ class PublicWebsiteController
             && ($jakartaEnd === null || $jakartaEnd->format('H:i:s') === '00:00:00');
 
         if ($dateOnly) {
-            $today = now()->toDateString();
+            $today = now('Asia/Jakarta')->toDateString();
             $startDate = $jakartaStart->toDateString();
             $endDate = $jakartaEnd?->toDateString();
             $status = $startDate > $today
@@ -494,15 +537,7 @@ class PublicWebsiteController
     /** @return list<array<string, mixed>> */
     private function announcementData(Event $event, ?int $limit = null): array
     {
-        $query = Announcement::query()
-            ->publiclyVisible()
-            ->where('event_id', $event->id)
-            ->where(function (Builder $query) use ($event): void {
-                $query->whereNull('competition_id')
-                    ->orWhereHas('competition', fn (Builder $competitionQuery) => $competitionQuery
-                        ->publiclyVisible()
-                        ->where('event_id', $event->id));
-            })
+        $query = $this->announcementQuery($event)
             ->with('competition:id,name,slug')
             ->orderByDesc('published_at')
             ->orderByDesc('id');
@@ -511,16 +546,53 @@ class PublicWebsiteController
             $query->limit($limit);
         }
 
-        return array_values($query->get(['id', 'event_id', 'competition_id', 'title', 'slug', 'content', 'published_at'])
+        return array_values($query->get(['id', 'event_id', 'competition_id', 'title', 'slug', 'content', 'summary', 'category', 'is_important', 'is_pinned', 'published_at'])
             ->map(fn (Announcement $announcement): array => [
                 'title' => $announcement->title,
                 'slug' => $announcement->slug,
                 'excerpt' => Str::limit(Str::squish($announcement->content), 220),
+                'summary' => $announcement->summary,
+                'category' => $announcement->category->value,
+                'isImportant' => $announcement->is_important,
+                'isPinned' => $announcement->is_pinned,
                 'publishedAt' => $this->isoDate($announcement->published_at),
                 'competition' => $announcement->competition?->only(['name', 'slug']),
             ])
             ->values()
             ->all());
+    }
+
+    /** @return Builder<Announcement> */
+    private function announcementQuery(Event $event): Builder
+    {
+        return Announcement::query()->publiclyVisible()->where('event_id', $event->id)
+            ->where(fn (Builder $query) => $query->whereNull('competition_id')->orWhereHas('competition', fn (Builder $competitionQuery) => $competitionQuery->publiclyVisible()->where('event_id', $event->id)));
+    }
+
+    /**
+     * @param  LengthAwarePaginator<int, Announcement>  $paginator
+     * @return array<int, array<string, mixed>>
+     */
+    private function announcementDataFromPaginator(LengthAwarePaginator $paginator): array
+    {
+        /** @var list<Announcement> $items */
+        $items = $paginator->items();
+        $result = [];
+        foreach ($items as $announcement) {
+            $result[] = [
+                'title' => $announcement->title,
+                'slug' => $announcement->slug,
+                'excerpt' => Str::limit(Str::squish($announcement->content), 220),
+                'summary' => $announcement->summary,
+                'category' => $announcement->category->value,
+                'isImportant' => $announcement->is_important,
+                'isPinned' => $announcement->is_pinned,
+                'publishedAt' => $this->isoDate($announcement->published_at),
+                'competition' => $announcement->competition?->only(['name', 'slug']),
+            ];
+        }
+
+        return $result;
     }
 
     private function publicGuidebookUrl(?string $path): ?string

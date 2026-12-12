@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AnnouncementCategory;
 use App\Enums\AnnouncementStatus;
 use Database\Factories\AnnouncementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,10 +16,14 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $event_id
  * @property int|null $competition_id
+ * @property AnnouncementCategory $category
+ * @property string|null $summary
+ * @property bool $is_important
+ * @property bool $is_pinned
  * @property AnnouncementStatus $status
  * @property Carbon|null $published_at
  */
-#[Fillable(['event_id', 'competition_id', 'title', 'slug', 'content', 'status', 'published_at'])]
+#[Fillable(['event_id', 'competition_id', 'title', 'slug', 'content', 'category', 'summary', 'is_important', 'is_pinned', 'status', 'published_at'])]
 class Announcement extends Model
 {
     /** @use HasFactory<AnnouncementFactory> */
@@ -28,7 +33,10 @@ class Announcement extends Model
     {
         return [
             'status' => AnnouncementStatus::class,
+            'category' => AnnouncementCategory::class,
             'published_at' => 'datetime',
+            'is_important' => 'boolean',
+            'is_pinned' => 'boolean',
         ];
     }
 

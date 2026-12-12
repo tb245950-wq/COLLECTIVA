@@ -16,6 +16,16 @@ export type PublicEvent = {
     endsAt: string | null;
 };
 
+export type PublicCompetitionContent = {
+    sections: { id: string; title: string; items: string[] }[];
+    judging: {
+        id: string;
+        title: string;
+        finalized: boolean;
+        criteria: { id: string; label: string; weight: number }[];
+    }[];
+};
+
 export type PublicCompetition = {
     name: string;
     slug: string;
@@ -60,6 +70,10 @@ export type PublicAnnouncement = {
     content?: string;
     publishedAt: string | null;
     competition: { name: string; slug: string } | null;
+    summary?: string | null;
+    category?: string;
+    isImportant?: boolean;
+    isPinned?: boolean;
 };
 
 export type PartnerTile = {

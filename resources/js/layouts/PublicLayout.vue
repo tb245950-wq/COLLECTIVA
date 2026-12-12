@@ -17,3 +17,44 @@ defineProps<{ title?: string }>();
         <PublicFooter />
     </div>
 </template>
+
+<style scoped>
+main :deep(h1) {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+    main :deep(.public-page-hero > .public-container),
+    main :deep(.competition-detail-hero__grid) {
+        animation: page-arrival var(--motion-enter) var(--ease-enter);
+    }
+    @keyframes page-arrival {
+        from {
+            opacity: 0.88;
+            transform: translateY(5px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+@supports (interpolate-size: allow-keywords) and
+    selector(details::details-content) {
+    @media (prefers-reduced-motion: no-preference) {
+        main :deep(.faq-item) {
+            interpolate-size: allow-keywords;
+        }
+        main :deep(.faq-item::details-content) {
+            block-size: 0;
+            overflow: clip;
+            transition:
+                block-size var(--motion-standard) var(--ease-enter),
+                content-visibility var(--motion-standard) allow-discrete;
+        }
+        main :deep(.faq-item[open]::details-content) {
+            block-size: auto;
+        }
+    }
+}
+</style>

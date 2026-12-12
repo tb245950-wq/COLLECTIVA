@@ -26,17 +26,20 @@ defineOptions({
     >
         <div class="space-y-6">
             <div class="grid gap-2">
-                <Label htmlFor="password">Kata sandi</Label>
+                <Label for="password">Kata sandi</Label>
                 <PasswordInput
                     id="password"
                     name="password"
+                    :aria-invalid="Boolean(errors.password)"
+                    :aria-describedby="
+                        errors.password ? 'password-error' : undefined
+                    "
                     class="mt-1 block w-full"
                     required
                     autocomplete="current-password"
-                    autofocus
                 />
 
-                <InputError :message="errors.password" />
+                <InputError id="password-error" :message="errors.password" />
             </div>
 
             <div class="flex items-center">
@@ -46,7 +49,7 @@ defineOptions({
                     data-test="confirm-password-button"
                 >
                     <Spinner v-if="processing" />
-                    Lanjutkan
+                    {{ processing ? 'Memeriksa…' : 'Lanjutkan' }}
                 </Button>
             </div>
         </div>

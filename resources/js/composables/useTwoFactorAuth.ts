@@ -39,7 +39,9 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             qrCodeSvg.value = svg;
         } catch {
-            errors.value.push('Failed to fetch QR code');
+            errors.value.push(
+                'Kode QR belum bisa dimuat. Tutup lalu buka kembali pengaturan ini.',
+            );
             qrCodeSvg.value = null;
         }
     };
@@ -52,7 +54,9 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             manualSetupKey.value = key;
         } catch {
-            errors.value.push('Failed to fetch a setup key');
+            errors.value.push(
+                'Kunci pengaturan belum bisa dimuat. Tutup lalu buka kembali pengaturan ini.',
+            );
             manualSetupKey.value = null;
         }
     };
@@ -80,7 +84,9 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
                 recoveryCodes(),
             )) as string[];
         } catch {
-            errors.value.push('Failed to fetch recovery codes');
+            errors.value.push(
+                'Kode pemulihan belum bisa dimuat. Tutup lalu buka kembali daftar kode.',
+            );
             recoveryCodesList.value = [];
         }
     };

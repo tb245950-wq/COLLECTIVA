@@ -3,7 +3,11 @@ import { Head, Link } from '@inertiajs/vue3';
 import SectionHeading from '@/components/public/SectionHeading.vue';
 import type { PublicEvent, PublicMeta } from '@/types/public';
 
-defineProps<{ event: PublicEvent | null; meta: PublicMeta }>();
+const props = defineProps<{
+    event: PublicEvent | null;
+    meta: PublicMeta;
+    contactPersons: { name: string; phone: string; whatsapp: string }[];
+}>();
 </script>
 
 <template>
@@ -25,24 +29,51 @@ defineProps<{ event: PublicEvent | null; meta: PublicMeta }>();
                 Ada yang ingin ditanyakan?
             </h1>
             <p class="mt-5 max-w-2xl text-lg leading-8 text-brand-ink/80">
-                Kanal resmi akan ditampilkan setelah dikonfirmasi panitia.
+                {{
+                    contactPersons.length
+                        ? 'Kamu bisa bertanya langsung kepada panitia melalui WhatsApp.'
+                        : 'Temukan informasi dari penyelenggara COLLECTIVA di sini.'
+                }}
             </p>
         </div>
     </section>
     <section
         class="public-section public-container grid gap-8 lg:grid-cols-[1fr_.8fr]"
     >
-        <div
-            class="border-2 border-brand-ink bg-white p-6 shadow-[6px_6px_0_#22353B] sm:p-8"
-        >
-            <SectionHeading eyebrow="PENYELENGGARA" title="PLAI COLLECTIVA" />
+        <div class="min-w-0 py-2">
+            <SectionHeading
+                eyebrow="Penyelenggara"
+                title="Panitia COLLECTIVA"
+            />
             <h2 class="mt-6 font-display text-2xl text-brand-deep-purple">
                 Politeknik Artificial Intelligence Budi Mulia Dua
             </h2>
-            <p class="mt-4 leading-7 text-brand-ink/75">
-                Email, telepon, dan media sosial resmi belum tersedia. Kami
-                tidak ingin mengarahkanmu ke kontak yang belum terverifikasi.
+            <p
+                v-if="contactPersons.length"
+                class="mt-4 leading-7 text-brand-ink/75"
+            >
+                Pilih salah satu kontak untuk bertanya tentang lomba atau
+                kegiatan festival.
             </p>
+            <div class="mt-7 grid gap-3 sm:grid-cols-2">
+                <a
+                    v-for="person in props.contactPersons"
+                    :key="person.whatsapp"
+                    :href="`https://wa.me/${person.whatsapp}`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="contact-person"
+                >
+                    <span
+                        ><span class="block text-xs tracking-wider uppercase"
+                            >Chat WhatsApp</span
+                        >{{ person.name
+                        }}<span class="block text-sm font-normal">{{
+                            person.phone
+                        }}</span></span
+                    ><span aria-hidden="true" class="text-xl">↗</span>
+                </a>
+            </div>
             <p
                 v-if="event?.venue"
                 class="mt-4 border-l-4 border-brand-gold pl-4 leading-7"
@@ -70,3 +101,30 @@ defineProps<{ event: PublicEvent | null; meta: PublicMeta }>();
         </aside>
     </section>
 </template>
+
+<style scoped>
+.contact-person {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.1rem 1.2rem;
+    gap: 1rem;
+    color: var(--color-brand-deep-purple);
+    border-block-start: 3px solid var(--color-brand-purple);
+    background: var(--color-brand-lavender);
+    font-weight: 800;
+    line-height: 1.8;
+}
+.contact-person:nth-child(even) {
+    background: var(--color-brand-blue);
+}
+.contact-person:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.contact-person:focus-visible {
+    outline: 3px solid var(--color-brand-purple);
+    outline-offset: 3px;
+}
+</style>

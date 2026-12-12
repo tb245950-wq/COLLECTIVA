@@ -24,3 +24,8 @@
 - Official contact details, social media, and campus photographs.
 
 Until provided, pages show pending-information states. No dates, prizes, eligibility details, contacts, photographs, guidebook URLs, or registration quotas are invented. Draft database records remain private from public pages.
+
+
+## 2027 synchronization
+
+The 16-slide source presentation and its notes were inspected. Existing published records require review and synchronization. Registration remains subject to existing activation gates.

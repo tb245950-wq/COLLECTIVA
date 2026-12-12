@@ -138,7 +138,8 @@ const submit = () =>
                 </li>
             </ul>
             <p v-else class="mt-2">
-                Belum ada berkas yang perlu diunggah untuk lomba ini.
+                Belum ada dokumen dalam draf ini. Daftar persyaratan tersedia di
+                langkah Dokumen.
             </p>
         </div>
         <div

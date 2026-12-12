@@ -12,8 +12,7 @@ import { email } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Lupa kata sandi?',
-        description:
-            'Masukkan email akunmu. Kami akan mengirim tautan untuk membuat kata sandi baru.',
+        description: 'Masukkan email akunmu untuk meminta tautan pemulihan.',
     },
 });
 
@@ -27,6 +26,7 @@ defineProps<{
 
     <div
         v-if="status"
+        role="status"
         class="mb-4 text-center text-sm font-medium text-green-600"
     >
         {{ status }}
@@ -40,11 +40,13 @@ defineProps<{
                     id="email"
                     type="email"
                     name="email"
-                    autocomplete="off"
-                    v-focus
+                    :aria-invalid="Boolean(errors.email)"
+                    :aria-describedby="errors.email ? 'email-error' : undefined"
+                    autocomplete="email"
+                    required
                     placeholder="email@example.com"
                 />
-                <InputError :message="errors.email" />
+                <InputError id="email-error" :message="errors.email" />
             </div>
 
             <div class="my-6 flex items-center justify-start">
@@ -54,14 +56,14 @@ defineProps<{
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    Kirim tautan pemulihan
+                    {{ processing ? 'Mengirim…' : 'Kirim tautan pemulihan' }}
                 </Button>
             </div>
         </Form>
 
         <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Atau, kembali untuk</span>
-            <TextLink :href="login()">masuk</TextLink>
+            <span>Sudah ingat kata sandimu?</span>
+            <TextLink :href="login()">Kembali masuk</TextLink>
         </div>
     </div>
 </template>

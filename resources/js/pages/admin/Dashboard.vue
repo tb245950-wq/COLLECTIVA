@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
 defineOptions({ layout: AdminLayout });
@@ -31,7 +30,6 @@ defineProps<{
     activity: Activity[];
     readiness: Readiness[];
 }>();
-const user = computed(() => usePage().props.auth.user);
 const cards = [
     { key: 'total', label: 'Total pendaftaran' },
     { key: 'draft', label: 'Draf' },
@@ -66,16 +64,17 @@ function changeEvent(event: Event): void {
                 <p
                     class="text-sm font-bold tracking-wide text-brand-purple uppercase"
                 >
-                    Pusat pengelolaan
+                    Ruang panitia
                 </p>
                 <h1 class="mt-2 font-display text-3xl text-brand-deep-purple">
-                    Halo, {{ user?.name }}
+                    Ringkasan pendaftaran
                 </h1>
                 <p class="mt-2 text-slate-700">
-                    Ringkasan operasional berdasarkan data tersimpan.
+                    Pantau pendaftaran dan kesiapan lomba untuk edisi yang
+                    dipilih.
                 </p>
             </div>
-            <label class="grid gap-1 text-sm font-semibold"
+            <label class="grid min-w-0 gap-1 text-sm font-semibold sm:max-w-xs"
                 >Edisi acara<select
                     class="registration-input min-h-11 bg-white px-3"
                     :value="selectedEventId ?? ''"
@@ -91,18 +90,22 @@ function changeEvent(event: Event): void {
                 </select></label
             >
         </header>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <dl
+            class="grid grid-cols-2 divide-x divide-y divide-brand-purple/15 border-y border-brand-purple/20 bg-white sm:grid-cols-3 xl:grid-cols-6"
+        >
             <div
                 v-for="card in cards"
                 :key="card.key"
-                class="rounded-2xl border border-brand-ink/10 bg-white p-4 shadow-sm"
+                class="grid content-between gap-3 p-4"
             >
-                <p class="text-sm text-slate-700">{{ card.label }}</p>
-                <p class="mt-2 font-display text-3xl">
+                <dt class="text-sm text-slate-700">{{ card.label }}</dt>
+                <dd
+                    class="font-display text-3xl text-brand-deep-purple tabular-nums"
+                >
                     {{ summary[card.key] ?? 0 }}
-                </p>
+                </dd>
             </div>
-        </div>
+        </dl>
         <div class="grid gap-5 xl:grid-cols-3">
             <section
                 class="rounded-2xl border border-brand-ink/10 bg-white p-5 shadow-sm xl:col-span-2"
@@ -126,13 +129,6 @@ function changeEvent(event: Event): void {
                         ><strong class="font-display text-2xl">{{
                             queueCount
                         }}</strong>
-                    </div>
-                    <div class="rounded-xl bg-brand-gold/50 p-4">
-                        <span class="block text-sm">Pendaftaran</span
-                        ><strong class="block"
-                            >Belum dibuka. Kebijakan masih perlu
-                            dikonfirmasi.</strong
-                        >
                     </div>
                 </div>
                 <ul

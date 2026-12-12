@@ -7,6 +7,7 @@ use App\Enums\RegistrationType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Participant\StoreRegistrationMemberRequest;
 use App\Http\Requests\Participant\UpdateRegistrationMemberRequest;
+use App\Models\Competition;
 use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Services\RegistrationAvailability;
@@ -19,6 +20,7 @@ class RegistrationMemberController extends Controller
     public function store(StoreRegistrationMemberRequest $request, Registration $registration, RegistrationAvailability $availability): RedirectResponse
     {
         DB::transaction(function () use ($registration, $request, $availability): void {
+            Competition::query()->lockForUpdate()->findOrFail($registration->competition_id);
             $locked = Registration::query()->with('competition.event')->lockForUpdate()->findOrFail($registration->id);
             $this->authorize('update', $locked);
             $this->assertAvailable($locked, $availability);
@@ -77,6 +79,7 @@ class RegistrationMemberController extends Controller
     {
         $this->assertNestedMember($registration, $member);
         DB::transaction(function () use ($registration, $member, $request, $availability): void {
+            Competition::query()->lockForUpdate()->findOrFail($registration->competition_id);
             $locked = Registration::query()->with('competition.event')->lockForUpdate()->findOrFail($registration->id);
             $this->authorize('update', $locked);
             $this->assertAvailable($locked, $availability);
@@ -101,6 +104,7 @@ class RegistrationMemberController extends Controller
         $this->assertNestedMember($registration, $member);
         $this->authorize('delete', $member);
         DB::transaction(function () use ($registration, $member, $availability): void {
+            Competition::query()->lockForUpdate()->findOrFail($registration->competition_id);
             $locked = Registration::query()->with('competition.event')->lockForUpdate()->findOrFail($registration->id);
             $this->authorize('update', $locked);
             $this->assertAvailable($locked, $availability);

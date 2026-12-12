@@ -71,7 +71,7 @@ const statusCards = computed(() => [
     {
         label: 'Perlu dilengkapi',
         value: props.summary.byStatus.revision_required ?? 0,
-        color: 'bg-brand-airy-blue',
+        color: 'bg-brand-blue',
     },
 ]);
 
@@ -90,24 +90,20 @@ const dateLabel = (value: string | null, includeTime = false) => {
 
     <div class="space-y-8">
         <section
-            class="relative overflow-hidden rounded-3xl bg-brand-deep-purple p-6 text-white shadow-lg shadow-brand-deep-purple/10 sm:p-8 lg:p-10"
+            class="grid items-center gap-4 overflow-hidden border-l-4 border-brand-gold bg-brand-deep-purple p-6 text-white sm:p-8 lg:grid-cols-[minmax(0,1fr)_10rem] lg:p-10"
         >
-            <div
-                class="absolute -top-10 -right-8 size-36 rotate-12 border-[14px] border-brand-gold/80"
-                aria-hidden="true"
-            ></div>
-            <div class="relative max-w-3xl">
+            <div class="max-w-3xl min-w-0">
                 <p
                     class="text-sm font-extrabold tracking-[0.16em] text-brand-gold uppercase"
                 >
                     {{
                         activeEvent
                             ? `${activeEvent.name} · ${activeEvent.year}`
-                            : 'PLAI COLLECTIVA · 2027'
+                            : 'PLAI COLLECTIVA'
                     }}
                 </p>
                 <h1
-                    class="mt-3 font-display text-3xl leading-tight sm:text-4xl"
+                    class="mt-3 font-display text-3xl leading-tight wrap-anywhere sm:text-4xl"
                 >
                     Selamat datang, {{ user?.name }}!
                 </h1>
@@ -121,6 +117,13 @@ const dateLabel = (value: string | null, includeTime = false) => {
                     >Jelajahi lomba</Link
                 >
             </div>
+            <img
+                src="/images/collectiva/hero/suara.svg"
+                alt=""
+                width="620"
+                height="500"
+                class="hidden w-full lg:block"
+            />
         </section>
 
         <section aria-labelledby="summary-heading">
@@ -146,7 +149,7 @@ const dateLabel = (value: string | null, includeTime = false) => {
                 <div
                     v-for="card in statusCards"
                     :key="card.label"
-                    class="rounded-2xl border border-brand-ink/10 p-4 shadow-sm"
+                    class="min-w-0 border-t-2 border-brand-purple/40 px-4 py-3"
                     :class="card.color"
                 >
                     <dt class="text-sm font-semibold">{{ card.label }}</dt>

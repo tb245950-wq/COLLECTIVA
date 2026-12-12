@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { Palette, ShieldCheck, UserRound } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -13,14 +14,17 @@ import type { NavItem } from '@/types';
 const sidebarNavItems: NavItem[] = [
     {
         title: 'Profil',
+        icon: UserRound,
         href: editProfile(),
     },
     {
         title: 'Keamanan',
+        icon: ShieldCheck,
         href: editSecurity(),
     },
     {
         title: 'Tampilan',
+        icon: Palette,
         href: editAppearance(),
     },
 ];
@@ -38,7 +42,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
         <div class="flex flex-col lg:flex-row lg:space-x-12">
             <aside class="w-full max-w-xl lg:w-48">
                 <nav
-                    class="flex flex-col space-y-1 space-x-0"
+                    class="flex flex-wrap gap-1 lg:flex-col"
                     aria-label="Navigasi pengaturan"
                 >
                     <Button
@@ -46,13 +50,27 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                         :key="toUrl(item.href)"
                         variant="ghost"
                         :class="[
-                            'w-full justify-start',
-                            { 'bg-muted': isCurrentOrParentUrl(item.href) },
+                            'min-h-11 justify-start',
+                            {
+                                'bg-muted underline underline-offset-4':
+                                    isCurrentOrParentUrl(item.href),
+                            },
                         ]"
                         as-child
                     >
-                        <Link :href="item.href">
-                            <component :is="item.icon" class="h-4 w-4" />
+                        <Link
+                            :href="item.href"
+                            :aria-current="
+                                isCurrentOrParentUrl(item.href)
+                                    ? 'page'
+                                    : undefined
+                            "
+                        >
+                            <component
+                                :is="item.icon"
+                                class="h-4 w-4"
+                                aria-hidden="true"
+                            />
                             {{ item.title }}
                         </Link>
                     </Button>

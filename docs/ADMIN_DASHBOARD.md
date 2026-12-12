@@ -35,3 +35,8 @@ No browser or assistive-technology audit is claimed until run in a connected bro
 # Navigation completion note
 
 All administrator sidebar links map to existing `/admin` pages or shared profile/security settings. The registration listing can be filtered to submitted entries; review mutations enforce the explicit unlimited-capacity policy and valid state transitions. All administrative business routes retain mandatory confirmed 2FA. See [Navigation Map](NAVIGATION_MAP.md).
+
+
+## Phase 9.8.7
+
+The dashboard presents the selected edition and actual registration counts in a compact responsive summary. Mobile navigation supports scrolling and active page labels.

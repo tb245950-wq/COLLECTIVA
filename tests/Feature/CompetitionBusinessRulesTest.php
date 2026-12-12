@@ -156,9 +156,10 @@ class CompetitionBusinessRulesTest extends TestCase
             'event_id' => $event->id,
             'slug' => 'plaithon',
             'registration_fee_idr' => 0,
-            'quota_policy' => 'unlimited',
+            'quota_policy' => 'unconfigured',
             'quota' => null,
             'maximum_members' => 5,
+            'minimum_members' => 4,
             'finalist_limit' => 10,
             'registration_enabled' => false,
             'finalist_selection_enabled' => false,
@@ -166,6 +167,7 @@ class CompetitionBusinessRulesTest extends TestCase
         $this->assertDatabaseHas('competitions', [
             'event_id' => $event->id,
             'slug' => 'plai-clash',
+            'minimum_members' => 5,
             'maximum_members' => 5,
             'maximum_members_includes_leader' => true,
             'substitute_limit' => 1,
@@ -174,13 +176,13 @@ class CompetitionBusinessRulesTest extends TestCase
         $this->assertDatabaseHas('competitions', [
             'event_id' => $event->id,
             'slug' => 'plai-sonic',
-            'maximum_members' => null,
+            'minimum_members' => 3,
+            'maximum_members' => 8,
             'finalist_limit' => 10,
             'instrument_roles_required' => true,
         ]);
-        $this->assertDatabaseHas('competition_requirements', [
+        $this->assertDatabaseMissing('competition_requirements', [
             'name' => 'Video Penampilan Band',
-            'maximum_file_size_kb' => 512000,
         ]);
     }
 

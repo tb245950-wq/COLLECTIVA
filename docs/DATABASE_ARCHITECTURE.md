@@ -203,3 +203,19 @@ Statuses: `draft`, `published`, `archived`. A published announcement must have `
 # Phase 7 addition
 
 The additive `admin_audits` table stores an actor reference, action key, subject type/id, optional minimal JSONB metadata, and timestamp. It is append-only through application routes and is not tamper-proof against direct database access. See [Admin Audit](ADMIN_AUDIT.md). The migration `2026_12_09_000001_create_admin_audits_table` must be reviewed and applied explicitly to the local development database; do not use destructive resets.
+
+## Task B lock order
+
+Participant roster mutations acquire competition then registration rows, consistent with registration creation and submission. Test-only synchronization takes advisory lock, event, competitions in ID order and registrations in ID order. Timeline synchronization and a complete shared lock protocol across every write path remain unimplemented.
+
+## Task B.2 structured content
+
+Competition records have edition-scoped JSONB public content and a synchronization fingerprint. Ordered sections and finalized judging stages use stable IDs. Official definitions validate unique IDs and require finalized weighted stages to total 100%. A differing manual fingerprint blocks synchronization. Existing guidebook handling remains separate; admin structured editing and the full presentation UI remain future work. Pending migrations are never applied automatically to a non-test database.
+
+## Competition public content
+
+An additive PostgreSQL JSONB column on `competitions` stores reusable, ordered public sections and judging stages. Ownership follows the existing competition-to-event relation. An adjacent canonical fingerprint detects administrator edits. This avoids a scoring engine and duplicate operational dates or roster settings, at the cost of whole-document conflict granularity and a future need for an authorized editing workflow. The application validates stage and criterion identifiers, integer percentages, and a 100% total for each finalized weighted stage.
+
+## Task B.3 migration inventory
+
+The local source has 11 migrations applied and four pending, in order: `2026_12_11_000002_create_event_partnerships` creates partner/category tables, foreign keys and indexes; `2026_12_12_000003_add_announcement_center_fields` adds category, summary, important/pinned flags and indexes to announcements; `2026_12_12_000004_add_timeline_sync_identity` adds nullable key/fingerprint and edition-scoped unique index; `2026_12_12_000005_add_competition_public_content` adds nullable JSONB and fingerprint. Existing timeline identities are not backfilled. DDL and index creation can lock affected tables; down migrations discard new data, and dropping partner tables can lose their records. Rehearse using a separate database before any approved migration. The public competition query checks schema availability; synchronization refuses an incomplete schema.

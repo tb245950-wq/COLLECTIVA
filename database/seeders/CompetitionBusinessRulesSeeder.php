@@ -19,16 +19,18 @@ class CompetitionBusinessRulesSeeder extends Seeder
         }
 
         $definitions = [
-            'plai-flaghunt' => ['maximum_members' => 3],
+            'plai-flaghunt' => ['minimum_members' => 3, 'maximum_members' => 3],
             'plai-clash' => [
+                'minimum_members' => 5,
                 'maximum_members' => 5,
                 'maximum_members_includes_leader' => true,
                 'substitute_limit' => 1,
                 'game_id_required' => true,
             ],
-            'plaithon' => ['maximum_members' => 5, 'finalist_limit' => 10],
+            'plaithon' => ['minimum_members' => 4, 'maximum_members' => 5, 'finalist_limit' => 10],
             'plai-sonic' => [
-                'maximum_members' => null,
+                'minimum_members' => 3,
+                'maximum_members' => 8,
                 'instrument_roles_required' => true,
                 'finalist_limit' => 10,
             ],
@@ -42,10 +44,9 @@ class CompetitionBusinessRulesSeeder extends Seeder
 
             $settings = array_merge([
                 'registration_type' => 'team',
-                'registration_fee_idr' => 0,
-                'quota_policy' => 'unlimited',
-                'quota' => null,
                 'team_size_configured' => true,
+                'minimum_members_configured' => true,
+                'maximum_members_includes_leader' => true,
                 'teacher_advisor_required' => true,
             ], $specific);
 
@@ -66,9 +67,6 @@ class CompetitionBusinessRulesSeeder extends Seeder
                 $this->upsertRequirement($competition, 'Pakta Integritas & AI Usage Log (Gabungan)', 'registration', ['application/pdf'], 10240, 'Opsi gabungan; struktur lampiran resmi masih menunggu konfirmasi penyelenggara.', ['hackathon_integrity', 'combined', 'combined']);
             }
 
-            if ($slug === 'plai-sonic') {
-                $this->upsertRequirement($competition, 'Video Penampilan Band', 'registration', ['video/mp4', 'video/quicktime'], 512000, 'Video MP4 atau MOV. Batas ini adalah batas teknis unggah, bukan aturan penilaian.');
-            }
         }
     }
 

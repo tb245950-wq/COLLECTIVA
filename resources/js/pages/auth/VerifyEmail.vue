@@ -8,8 +8,9 @@ import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
-        title: 'Cek email kamu!',
-        description: 'Buka tautan di email untuk mengonfirmasi alamatmu.',
+        title: 'Satu langkah lagi!',
+        description:
+            'Buka email dari COLLECTIVA dan pilih tautan verifikasi untuk mengonfirmasi alamat emailmu.',
     },
 });
 
@@ -23,6 +24,7 @@ defineProps<{
 
     <div
         v-if="status === 'verification-link-sent'"
+        role="status"
         class="mb-4 text-center text-sm font-medium text-green-600"
     >
         Tautan baru sudah dikirim ke emailmu.
@@ -35,7 +37,7 @@ defineProps<{
     >
         <Button :disabled="processing" variant="secondary">
             <Spinner v-if="processing" />
-            Kirim ulang tautan
+            {{ processing ? 'Mengirim…' : 'Kirim ulang tautan' }}
         </Button>
 
         <TextLink :href="logout()" as="button" class="mx-auto block text-sm">

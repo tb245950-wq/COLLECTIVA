@@ -87,3 +87,69 @@ The developer should report the final passing/failed/skipped test and assertion 
 - Public homepage, Four Arenas, dropdown, four competition details, overflow,
   console errors, and HMR/localhost request checks: passed.
 - Admin/participant browser pages were not opened in this public fixture run.
+## Phase 9.8.5 verification
+
+- Focused public/dashboard Pest: 19 passed, 521 assertions.
+- TypeScript, frontend check, Pint, dan PHPStan: passed.
+- Production build: passed, 87 manifest entries.
+- Chromium announcement navigation: passed pada 320, 375, 390, 768, 1024,
+  1440, dan 1920px; overflow, Escape, mobile accordion, dan console/network
+  checks lulus.
+- Full suite setelah perubahan ini belum dijalankan.
+
+
+## Phase 9.8.7
+
+Phase 9.8.7 baseline before changes was 164 tests and 1,188 assertions. The first post-change run overlapped a production build and failed one test while Vite replaced font assets; the suite was rerun sequentially after the build.
+
+Sequential rerun after the build passed 171 tests and 1,263 assertions on the isolated PostgreSQL test database. TypeScript, frontend formatting and lint, Pint and PHPStan passed. The production Vite check verified 89 entries. Browser screenshots available for the pre-change home and login; post-change browser verification remains pending.
+
+## Phase 9.8.8
+
+The local dry-run found only a 2026 draft event and stopped without writes. The isolated PostgreSQL suite passed 173 tests and 1,279 assertions before the final seed-description edit. The subsequent focused seeder and synchronization tests passed 3 tests and 25 assertions. TypeScript, frontend lint and formatting, Pint, PHPStan, Composer validation and non-development platform requirements passed. The production build verified 89 Vite entries. Browser verification was not performed for this phase. Test-only synchronization is partial and does not establish non-test synchronization readiness.
+
+## Phase 9.8.8 provisioning continuation
+
+The final full isolated PostgreSQL regression completed with 174 tests and 1,291 assertions. TypeScript, frontend checks, Pint, PHPStan, Composer validation and platform checks passed. The production build verified 89 manifest entries. Chromium browser verification and screenshots for this continuation have not been performed. The local dry-run reported one new draft 2027 event, four draft competitions, and 14 timeline records. Non-test apply remains blocked until safety safeguards and a complete reviewed plan exist.
+
+## Phase 9.8.8 closure continuation
+
+Headless Chromium captured desktop and mobile screenshots of the four competition detail pages using a synthetic published event in the isolated PostgreSQL test database. Screenshots alone do not verify all viewport sizes, keyboard behavior, console, network, admin pages or accessibility. A private backup was created and archive listing passed; restore rehearsal was blocked by missing CREATEDB permission. No local non-test database apply was executed.
+
+Final regression after the closure continuation passed 174 tests and 1,293 assertions. TypeScript, lint/formatting, Pint, PHPStan, Composer validation, non-dev platform checks and production build passed. The Vite verifier reported 89 entries. Only desktop 1440 and mobile 390 screenshots were captured, with no interactive, network or console assertions.
+
+## Reviewed-plan continuation
+
+Focused synchronization tests verify missing and existing editions, historic preservation, audit records and stale-plan rejection. Non-test apply remains blocked. Browser screenshots and restore limitations from the previous continuation remain applicable.
+
+Reviewed-plan continuation: final isolated PostgreSQL regression passed 175 tests and 1,296 assertions. TypeScript, frontend formatting/lint, Pint, PHPStan, Composer validation, non-development platform checks and production build passed; 89 Vite entries verified. Restore rehearsal and full browser verification remain pending as described above.
+
+## Task B continuation
+
+The isolated PostgreSQL full regression passed 177 tests and 1,305 assertions. PHPStan and Pint passed. A two-session NOWAIT experiment demonstrated contention on a synthetic competition row but did not exercise concurrent application requests. No non-test apply occurred.
+
+## Task B.1
+
+Focused PostgreSQL tests exercised timeline creation, previously synchronized changes, chronological ordering, competition associations, manual record preservation, edited and stale-plan conflicts, uniqueness and transaction rollback on synthetic audit failure. See final report for full regression count. Local dry-run remained read-only and reported no existing 2027 event. No non-test migrations or apply were run.
+
+Final Task B.1 isolated PostgreSQL full regression passed 181 tests and 1,326 assertions. Pint and PHPStan passed. No non-test migration or apply was performed.
+
+## Task B.2
+
+The final full isolated PostgreSQL regression passed 187 tests and 1,361 assertions. An earlier run overlapped further source edits and one stale-plan output assertion failed; the focused rerun and subsequent full run passed after edits stopped. Pint, PHPStan, TypeScript, frontend checks and production build passed. The build verifier reported 89 manifest entries. Local non-test dry-run stopped because the timeline and structured-content migrations have not been applied.
+
+## Task B.3 final verification
+
+Focused authorization and administrator tests passed 14 tests and 88 assertions. After all source changes, the isolated PostgreSQL full suite passed 188 tests and 1,366 assertions. Pint, PHPStan, TypeScript, frontend lint/formatting, Composer validation, non-dev platform requirements and production build passed. Vite verified 89 entries and public/hot was absent. A single actual CLI synchronization process was observed waiting on an event lock while a separate SQL transaction modified the event; stale-plan rejection preserved the draft and avoided a success audit. This is not the requested complete set of concurrent application scenarios.
+
+A separate migration rehearsal restored the private archive and successfully ran four pending migrations. Two concurrent actual synchronization processes were observed waiting on the event lock, then produced one success and one stale-plan rejection. An actual sync process and the authorized content-draft service were also observed waiting and completed in serialized order, with draft fingerprint cleared and registration disabled. These are partial concurrency experiments, not the full required application matrix.
+
+Final rerun after permitting the explicitly authorized migration rehearsal database passed 189 tests and 1,369 assertions on the isolated PostgreSQL test database. Pint, PHPStan, TypeScript, frontend lint/formatting, Composer validation and non-development platform checks passed. Production build verified 89 Vite manifest entries. The restored 2026 event and its four original competition fields fingerprint identically to the local source. The previously archived local database contained no registrations or documents; synthetic legacy rows present before the migration sequence have not been rehearsed. Complete concurrent application test coverage remains incomplete.
+
+Final regression after the legacy rehearsal allowlist and rollback assertion changes passed 189 tests and 1,372 assertions. Pint, PHPStan, TypeScript, frontend checks, Composer validation, platform requirements and production build passed; the Vite verifier reported 89 entries. Synthetic legacy fixture fingerprints and file checksum matched after migrations and 2027 sync. The concurrent StartRegistration and SubmitRegistration results are documented in the concurrency evidence; remaining application paths were not tested concurrently.
+
+Further B.3 verification exercised authenticated HTTP participant and 2FA administrator mutations against synchronization, simultaneous roster creation and a bounded lock-timeout StartRegistration. Results and limitations are in `docs/CONCURRENCY_TESTING.md` and task-b3 application-races evidence. These isolated HTTP experiments occurred after the final 189-test regression; no application source code changed afterward.
+
+## Task C beta UI
+
+Final isolated PostgreSQL regression passed 190 tests and 1,374 assertions. A focused public competition run passed 21 tests and 465 assertions before the final registration-gate test was added. TypeScript, frontend formatting/lint, Pint and PHPStan passed. Production build verified 90 Vite entries. Chromium results and screenshots are recorded in `docs/evidence/task_c/verification.md`. Local non-test event data, production runtime, full WCAG compliance, and Task B.3 safeguards were not verified by this UI review.

@@ -54,44 +54,66 @@ defineOptions({
                 'current_password',
             ]"
             class="space-y-6"
-            v-slot="{ errors, processing }"
+            v-slot="{ errors, processing, recentlySuccessful }"
         >
             <div class="grid gap-2">
                 <Label for="current_password">Kata sandi saat ini</Label>
                 <PasswordInput
                     id="current_password"
+                    :aria-invalid="Boolean(errors.current_password)"
+                    :aria-describedby="
+                        errors.current_password
+                            ? 'current_password-error'
+                            : undefined
+                    "
                     name="current_password"
                     class="mt-1 block w-full"
                     autocomplete="current-password"
                     placeholder="Kata sandi saat ini"
                 />
-                <InputError :message="errors.current_password" />
+                <InputError
+                    id="current_password-error"
+                    :message="errors.current_password"
+                />
             </div>
 
             <div class="grid gap-2">
                 <Label for="password">Kata sandi baru</Label>
                 <PasswordInput
                     id="password"
+                    :aria-invalid="Boolean(errors.password)"
+                    :aria-describedby="
+                        errors.password ? 'password-error' : undefined
+                    "
                     name="password"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
                     placeholder="Kata sandi baru"
                     :passwordrules="props.passwordRules"
                 />
-                <InputError :message="errors.password" />
+                <InputError id="password-error" :message="errors.password" />
             </div>
 
             <div class="grid gap-2">
                 <Label for="password_confirmation">Konfirmasi kata sandi</Label>
                 <PasswordInput
                     id="password_confirmation"
+                    :aria-invalid="Boolean(errors.password_confirmation)"
+                    :aria-describedby="
+                        errors.password_confirmation
+                            ? 'password_confirmation-error'
+                            : undefined
+                    "
                     name="password_confirmation"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
                     placeholder="Konfirmasi kata sandi"
                     :passwordrules="props.passwordRules"
                 />
-                <InputError :message="errors.password_confirmation" />
+                <InputError
+                    id="password_confirmation-error"
+                    :message="errors.password_confirmation"
+                />
             </div>
 
             <div class="flex items-center gap-4">
@@ -99,8 +121,11 @@ defineOptions({
                     :disabled="processing"
                     data-test="update-password-button"
                 >
-                    Simpan
+                    {{ processing ? 'Menyimpan…' : 'Simpan kata sandi' }}
                 </Button>
+                <p role="status" class="text-sm font-medium">
+                    {{ recentlySuccessful ? 'Kata sandi tersimpan.' : '' }}
+                </p>
             </div>
         </Form>
     </div>

@@ -41,12 +41,14 @@ const user = computed(() => page.props.auth.user!);
         <Form
             v-bind="ProfileController.update.form()"
             class="space-y-6"
-            v-slot="{ errors, processing }"
+            v-slot="{ errors, processing, recentlySuccessful }"
         >
             <div class="grid gap-2">
                 <Label for="name">Nama lengkap</Label>
                 <Input
                     id="name"
+                    :aria-invalid="Boolean(errors.name)"
+                    :aria-describedby="errors.name ? 'name-error' : undefined"
                     class="mt-1 block w-full"
                     name="name"
                     :default-value="user.name"
@@ -54,13 +56,19 @@ const user = computed(() => page.props.auth.user!);
                     autocomplete="name"
                     placeholder="Nama lengkap"
                 />
-                <InputError class="mt-2" :message="errors.name" />
+                <InputError
+                    class="mt-2"
+                    id="name-error"
+                    :message="errors.name"
+                />
             </div>
 
             <div class="grid gap-2">
                 <Label for="email">Alamat email</Label>
                 <Input
                     id="email"
+                    :aria-invalid="Boolean(errors.email)"
+                    :aria-describedby="errors.email ? 'email-error' : undefined"
                     type="email"
                     class="mt-1 block w-full"
                     name="email"
@@ -69,7 +77,11 @@ const user = computed(() => page.props.auth.user!);
                     autocomplete="username"
                     placeholder="Alamat email"
                 />
-                <InputError class="mt-2" :message="errors.email" />
+                <InputError
+                    class="mt-2"
+                    id="email-error"
+                    :message="errors.email"
+                />
             </div>
 
             <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">
@@ -93,9 +105,14 @@ const user = computed(() => page.props.auth.user!);
             </div>
 
             <div class="flex items-center gap-4">
-                <Button :disabled="processing" data-test="update-profile-button"
-                    >Simpan</Button
+                <Button
+                    :disabled="processing"
+                    data-test="update-profile-button"
+                    >{{ processing ? 'Menyimpan…' : 'Simpan profil' }}</Button
                 >
+                <p role="status" class="text-sm font-medium">
+                    {{ recentlySuccessful ? 'Profil tersimpan.' : '' }}
+                </p>
             </div>
         </Form>
     </div>

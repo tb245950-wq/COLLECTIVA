@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
-const page = usePage();
+import type { CompetitionNavigation } from '@/types/public';
+import { show } from '@/routes/competitions';
+
+const page = usePage<{ competitionNavigation: CompetitionNavigation }>();
+const contactPersons = computed(
+    () =>
+        (page.props.contactPersons as
+            | { name: string; phone: string; whatsapp: string }[]
+            | undefined) ?? [],
+);
 </script>
 
 <template>
@@ -67,31 +77,21 @@ const page = usePage();
                     <li><Link href="/faq" class="footer-link">FAQ</Link></li>
                 </ul>
             </div>
-            <div>
+            <div v-if="page.props.competitionNavigation?.items.length">
                 <h2
                     class="font-display text-sm tracking-wide text-brand-gold uppercase"
                 >
-                    Empat Arena
+                    Arena perlombaan
                 </h2>
                 <ul class="mt-4 space-y-3 text-sm text-white/85">
-                    <li>
-                        <Link href="/#arena-flaghunt" class="footer-link"
-                            >PLAI FLAGHUNT (CTF)</Link
-                        >
-                    </li>
-                    <li>
-                        <Link href="/#arena-clash" class="footer-link"
-                            >PLAI CLASH (Esports)</Link
-                        >
-                    </li>
-                    <li>
-                        <Link href="/#arena-plaithon" class="footer-link"
-                            >PLAITHON (Hackathon)</Link
-                        >
-                    </li>
-                    <li>
-                        <Link href="/#arena-sonic" class="footer-link"
-                            >PLAI SONIC (Band)</Link
+                    <li
+                        v-for="item in page.props.competitionNavigation.items"
+                        :key="item.slug"
+                    >
+                        <Link
+                            :href="show.url(encodeURIComponent(item.slug))"
+                            class="footer-link"
+                            >{{ item.name }}</Link
                         >
                     </li>
                 </ul>
@@ -114,11 +114,23 @@ const page = usePage();
                         >
                     </li>
                 </ul>
-                <p class="mt-4 text-xs leading-6 text-white/75">
-                    Kanal kontak dan media sosial resmi hanya dipublikasikan
-                    melalui halaman kontak serta pengumuman panitia setelah
-                    terverifikasi.
+                <p
+                    v-if="contactPersons.length"
+                    class="mt-4 text-xs leading-6 text-white/75"
+                >
+                    Hubungi contact person resmi melalui WhatsApp.
                 </p>
+                <div v-if="contactPersons.length" class="mt-4 grid gap-2">
+                    <a
+                        v-for="person in contactPersons"
+                        :key="person.whatsapp"
+                        :href="`https://wa.me/${person.whatsapp}`"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="footer-link text-brand-gold"
+                        >WhatsApp {{ person.name }} ↗</a
+                    >
+                </div>
             </div>
         </div>
         <div class="border-t border-white/20">
