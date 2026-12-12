@@ -1,5 +1,29 @@
 # Testing Report — Phase 8
 
+## Phase 9.10.2 focused verification before provisioning
+
+- Focused `ProductionSyncApplyGuardTest`: first run failed 1 of 4 tests because the new directory check rejected a safe sticky `/tmp` fixture. The rule was corrected to require sticky protection and non-runtime ownership for writable parent directories; rerun passed **4 tests, 29 assertions**.
+- PHPStan passed with zero errors. Pint on the changed guard and test passed. `npm run check` initially found formatting in two new documents; those were fixed and the rerun passed **129 formatted files, 112 linted files**, zero findings. `git diff --check` passed.
+- The Phase 9.10.1 full-suite result of 203 tests/1,485 assertions is historical for this continuation. A new full run, production-like positive rehearsal, protected permit, restore and independent-process concurrency verification remain pending operator provisioning. No existing database was modified.
+
+## Phase 9.10.1 verification (2026-12-12)
+
+- Read-only local PostgreSQL identity and migration status: `plai_collectiva`, role `collectiva`, `127.0.0.1/32:5432`, eleven applied and four pending migrations. No migration or synchronization apply ran.
+- Focused Pest after production-guard/contact changes: **22 passed, 167 assertions**. Final full Pest on isolated `plai_collectiva_test`: **203 passed, 1,485 assertions**. Unit checks cover disabled default, target/environment/revision mismatch and permit mismatch/expiration. A positive production-like permit, backup/restore and concurrent apply rehearsal was not possible without a separately provisioned isolated target and protected evidence files; this remains a release gate.
+- PHPStan: passed, zero errors. Pint on changed PHP: passed. Frontend `npm run check`: 128 files formatted, 112 linted, zero warnings/errors. Vue TypeScript: passed. The first frontend check flagged formatting in the new NETISH document; it was fixed before the passing run.
+- Production `npm run build`: passed, 90 Vite entries and local fonts validated. Synthetic artifact validation passed with a matching revision file and rejected a mismatched revision and `public/hot`. No actual Debian/NETISH release artifact was built or validated.
+- Dependency audits were not repeated because no dependency manifests or lockfiles changed in Phase 9.10.1; the Phase 9.10 Composer and npm results remain the latest audit evidence. No browser or Chromium surface was available in this session. NETISH runtime and browser checks remain unverified.
+
+## Phase 9.10 verification (2026-12-12)
+
+- Initial `php artisan migrate:status --no-ansi` confirmed 11 applied and four pending migrations on local `plai_collectiva`; this was read-only. The test suite used the isolated PostgreSQL `plai_collectiva_test` target defined by `phpunit.xml`.
+- Focused Pest: 21 passed, 146 assertions for schedule, unlimited capacity, availability, synchronization and public contact. Full Pest after the production build: **200 passed, 1,461 assertions**.
+- `composer types:check`: passed, zero PHPStan errors. `vendor/bin/pint --test` on the two changed PHP scripts: passed. `npm run check`: 125 formatted files and 112 linted files, zero warnings/errors. `npm run types:check`: passed.
+- `composer validate --no-interaction` and `composer check-platform-reqs --no-dev`: passed on Phantom. Production-mode route enumeration with `ACCOUNT_REGISTRATION_ENABLED=false` returned no `/register` route (`[]`); this is a local configuration simulation, not a NETISH runtime check.
+- `npm run build`: passed, 90 Vite entries and local font stylesheet verified. The existing Vite checker was also run directly and passed. A synthetic sanitized runtime tree passed the new artifact checker; adding `public/hot` caused the expected rejection. This does not certify a production artifact.
+- `composer audit --locked --no-interaction`: no advisory found. `npm audit --omit=dev --audit-level=moderate`: zero vulnerabilities. The first sandboxed network attempts failed at DNS; the authorized reruns reached the registries and produced the stated results.
+- `git diff --check`: passed. No new Phase 9.10 browser or NETISH runtime verification was performed. Historical browser evidence covers selected public pages, widths and registration-disabled routes only; see `docs/evidence/task_c/release-readiness-2026-12-12.md`.
+
 ## Phase 9.6.1 — public competition navigation
 
 The focused Pest run on the verified loopback PostgreSQL database `plai_collectiva_test` passed 15 tests and 371 assertions (PublicCompetitionNavigationTest, PublicWebsiteTest and ProductionViteTest). The navigation projection was exercised on all nine public page types with published, closed, cancelled, draft, previous-edition and future-edition fixtures. PHPStan on the public controller, Pint on the changed PHP files, the frontend format/lint check on five files and TypeScript all passed.
@@ -153,3 +177,8 @@ Further B.3 verification exercised authenticated HTTP participant and 2FA admini
 ## Task C beta UI
 
 Final isolated PostgreSQL regression passed 190 tests and 1,374 assertions. A focused public competition run passed 21 tests and 465 assertions before the final registration-gate test was added. TypeScript, frontend formatting/lint, Pint and PHPStan passed. Production build verified 90 Vite entries. Chromium results and screenshots are recorded in `docs/evidence/task_c/verification.md`. Local non-test event data, production runtime, full WCAG compliance, and Task B.3 safeguards were not verified by this UI review.
+## Registration launch candidate — 2026-12-13
+
+Before any test database mutation, the effective Laravel connection was verified as `APP_ENV=testing`, PostgreSQL `plai_collectiva_test` on local `127.0.0.1:5432`, role `collectiva`, with array cache/session/mail and sync queue. `tests/TestCase.php` now repeats this check before each test setup. The operator explicitly authorized this test database; no other existing database was refreshed. The final Pest run passed **217 tests, 1,556 assertions**. Focused OAuth tests passed **12 tests, 62 assertions**; email/password registration and authentication passed **14 tests, 60 assertions**. OAuth success tests use Socialite fake profiles; the state mismatch test exercises the real provider's pre-network state rejection. No real Google or GitHub end-to-end callback was tested.
+
+PHPStan passed with zero errors using the project's 1 GiB analysis limit. Pint, TypeScript, and `npm run check` passed. The final `npm run build` passed with **91 Vite entries** and local fonts after the pre-existing development `public/hot` marker was temporarily moved; the marker was restored afterward. A sanitized actual release artifact tied to an approved commit has not been assembled. `composer audit --no-interaction` and `npm audit --omit=dev --audit-level=high` each reported zero vulnerabilities. No current browser QA was performed.

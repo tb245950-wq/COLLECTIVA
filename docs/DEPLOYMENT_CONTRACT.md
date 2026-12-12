@@ -1,0 +1,73 @@
+# NETISH application deployment contract — Phase 9.10
+
+The application candidate is the local tip of `feat/official-2027-event-information` after two operator-approved local commits. Resolve its exact full SHA with `git rev-parse HEAD`; Git publication and deployment remain separately unapproved. OpenCode NETISH owns infrastructure, release switching and execution. This document supplies application requirements and exact repository commands. `docs/NETISH_INFRASTRUCTURE.md` records the operator's server inventory, which OpenCode must verify on NETISH.
+
+## Handoff for an isolated release
+
+1. Fetch the operator-approved commit into a new release directory and verify its full SHA. Keep the production `.env`, participant documents, partner logos, logs and cache/session state in protected shared paths. Do not use the mutable Git checkout as the permanent document root.
+2. Confirm PHP **>=8.4.1** for the exact locked dependencies, required extensions, PostgreSQL, Node and npm against `docs/RUNTIME_REQUIREMENTS.md`. On Debian or a compatible isolated builder, run `composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader` and `npm ci`, followed by `npm run build`. Do not run `composer setup`, `php artisan key:generate`, or `php artisan migrate` as part of dependency installation.
+3. Assemble a runtime tree with only `app`, `artisan`, `bootstrap`, `composer.json`, `composer.lock`, `config`, `database`, optional `lang`, `package.json`, `package-lock.json`, `public`, `resources`, `routes`, and production `vendor`. Keep tests, documentation, `.env`, `node_modules`, `storage`, backup archives, private uploads, presentations and credentials out of the artifact. After verifying the checked-out full SHA, write that exact SHA plus newline to the read-only release file `bootstrap/release-revision`. Before attaching shared paths, run `php infra/deploy/check-release-artifact.php <release-directory> <approved-full-commit-sha>` from the source checkout. It rejects a mismatched revision file, unknown entries, symlinks, sensitive files and invalid compiled assets, then prints the revision, a whole-tree SHA-256 digest and checksums for lockfiles and manifests. Store its JSON output in the operator's release record.
+4. Attach the protected shared production `.env` and persistent storage. Verify `APP_ENV=production`, `APP_DEBUG=false`, `ACCOUNT_REGISTRATION_ENABLED=false`, approved HTTPS `APP_URL`, stable `APP_KEY`, PostgreSQL target identity and role, private paths, scanner and SMTP without printing secrets. `TRUSTED_PROXIES` requires loopback-origin verification. Only then run `php artisan config:cache` and `php artisan route:cache`; verify cached settings and route availability.
+5. Migration is a separate checkpoint. Run `php artisan migrate:status --no-ansi` read-only after target identity verification. The four previously pending additive migrations are partnerships, announcement fields, timeline sync identity and competition public content. This candidate adds `2026_12_13_000001_create_oauth_identities` and `2026_12_13_000002_create_participant_consents`; verify actual target status rather than assuming all six are pending. NETISH must capture a fresh private backup, SHA-256, isolated restore and compatibility review before a separately approved `php artisan migrate --database=pgsql --force --no-interaction`. Code rollback does not reverse schema/data changes.
+6. Official 2027 synchronization is another checkpoint. Run `php artisan app:sync-event-information --edition=2027 --dry-run --create-missing` only after migrations. A production guard is implemented but **has not passed a positive NETISH-like rehearsal**. Keep `PRODUCTION_SYNC_ENABLED=false` until the target identity, runtime UID, release revision, operator permit, backup and isolated restore are independently verified. See the production authorization procedure below. Event publication and registration activation remain further independent decisions.
+7. After a verified atomic release switch, reload only the dedicated application FPM service and run `php artisan queue:restart` for its supervised worker. NETISH owns service names and commands; none are inferred here. Run `php artisan schedule:list` to confirm the registered cleanup job. The application availability endpoint is `GET /up` (`bootstrap/app.php`); check it through the approved private origin. Then smoke-check public pages, draft isolation, direct `/register` rejection, static assets, HTTPS/cookies, private storage, SMTP and scanner readiness. `/up` is an availability check, not proof of database, queue, storage or scanner readiness; keep detailed diagnostics restricted.
+
+## Rollback and release gates
+
+Retain the previous sanitized release and its source SHA. Roll back application code only after checking schema compatibility with both versions; leave migrations and synced records intact pending a separate recovery decision. The previously rejected `20261210-beta1` artifact has 77 Vite entries and `public/hot`; never reuse it. The current workspace build has 90 manifest entries, but is not itself a sanitized release artifact.
+
+The public information beta is NO-GO until NETISH provides hostname, Cloudflare token rotation and Access tester policy, SMTP, database identity, fresh backup/restore, host capacity, shared storage, deployment and smoke evidence. Full participant registration also needs organizer privacy, consent, retention, operational hours and remaining competition decisions. No production operation is authorized by this contract.
+
+## Production synchronization authorization procedure
+
+The guard is opt-in. OpenCode NETISH must first verify the actual PostgreSQL `current_database()`, `current_user`, `inet_server_addr()` and `inet_server_port()`, the configured DB host/port/database/user, the isolated restore database and its owner, and the approved full 40-character source SHA. Configure `PRODUCTION_SYNC_ENABLED`, `PRODUCTION_SYNC_HOST`, `PRODUCTION_SYNC_PORT`, `PRODUCTION_SYNC_DATABASE`, `PRODUCTION_SYNC_ROLE`, `PRODUCTION_SYNC_SERVER_ADDRESS`, `PRODUCTION_SYNC_RESTORE_DATABASE`, `PRODUCTION_SYNC_RUNTIME_UID`, `PRODUCTION_SYNC_RELEASE_REVISION` and `PRODUCTION_SYNC_PERMIT_SHA256` in the protected production environment. No production value has been supplied or verified yet. The first flag remains `false` until a separate synchronization approval. Apply requires a cached configuration and a release-revision file owned outside the application runtime UID, with protected parent directories and no symlinks. The runtime UID cannot be the applying CLI UID. The operator must protect both the cached config and release file; a checksum written by the runtime account would not authenticate a permit.
+
+After a fresh backup and isolated restore, the operator prepares a protected JSON permit outside the release and document root. Its exact fields are `operation` (`sync-event-information:2027:production`), `database`, `host`, integer `port`, `role`, `server_address`, `release_revision`, `restore_database`, `plan`, random 32-hex-character `nonce`, `approved_by`, `approved_at`, `backup_path`, `backup_sha256`, `restore_backup_sha256`, and `restore_verified_at`. The operator sets the permit's SHA-256 in the protected cached configuration through `PRODUCTION_SYNC_PERMIT_SHA256`. The permit and backup must be owned by an account other than the configured application runtime UID, have no group/world write permissions, and have parent directories that the runtime UID cannot replace. The backup must be younger than one hour; approval must be younger than 30 minutes; restore verification must be younger than one hour. The guard checks the backup archive, checksum, restore identity/owner, public-table inventory and row fingerprints (excluding volatile sessions), then rechecks after taking the advisory transaction lock. A successful audit consumes the nonce. A changed plan, permit or target fails closed.
+
+Only after separate approval, the command syntax is:
+
+```sh
+php artisan app:sync-event-information --edition=2027 --dry-run --create-missing
+php artisan app:sync-event-information --edition=2027 --apply --create-missing --plan=<current-target-plan-id> --authorization-file=<protected-production-permit-path>
+```
+
+The second line is **not authorized for execution** by this document. Never use a local permit or a rehearsal plan on NETISH. The positive guard path, including file ownership and restore equality, still needs an isolated production-like PostgreSQL rehearsal before the production synchronization gate can become GO.
+
+## Registration and OAuth launch checkpoint
+
+The production hostname supplied by the operator is `https://collectiva.plai.ac.id`; DNS and private staging verification remain pending. Set `APP_URL` to this exact origin after HTTPS is verified. Register these exact OAuth callbacks with the providers:
+
+- Google: `https://collectiva.plai.ac.id/auth/google/callback`
+- GitHub: `https://collectiva.plai.ac.id/auth/github/callback`
+
+Privately set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, and `GITHUB_OAUTH_REDIRECT_URI` in the persistent production environment. Never put them in the source release, CLI output or frontend bundle. Google OAuth is currently in Testing mode; the operator must configure authorized tester accounts or obtain the appropriate publishing approval. OAuth registration uses `POST /auth/{provider}/register` with an explicit consent checkbox; existing linked-account login uses `GET /auth/{provider}/redirect`. Explicit account linking starts at `GET /settings/oauth/{provider}/link` after participant authentication, email verification and password confirmation. Socialite uses server-side session state and PKCE. The callback binds identities by provider user ID and never automatically links an existing email address.
+
+Keep `ACCOUNT_REGISTRATION_ENABLED=false` until the organizer approves the privacy policy text, participant consent, guardian procedure, data retention and deletion rules, and exact registration hours. The approved policy must be stored as a private operator-managed UTF-8 text file outside the release; configure its absolute path, SHA-256, and version through `REGISTRATION_PRIVACY_POLICY_FILE`, `REGISTRATION_PRIVACY_POLICY_SHA256`, and `REGISTRATION_PRIVACY_POLICY_VERSION`. Set `REGISTRATION_PRIVACY_POLICY_APPROVED`, `REGISTRATION_PARTICIPANT_CONSENT_APPROVED`, and `REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED` only after those decisions are recorded; configure positive `REGISTRATION_RETENTION_DAYS`. The app fails closed if the file or checksum is absent. The `/privacy` page displays only the checksum-matching policy text, and account creation records the policy version and acceptance timestamp. The guardian approval flag does not itself collect or verify guardian consent; the organizer must define and approve its process before real minor data collection.
+
+For private staging, keep registration disabled and verify `GET /up`, `GET /`, four competition pages, `/timeline`, `/announcements`, `/privacy`, `/login`, and direct `/register` rejection, followed by OAuth redirect/callback with approved tester accounts. Verify FPM outbound TLS, session persistence through the callback, proxy HTTPS detection, 429 responses, SMTP delivery, scanner/PDF tooling, private file access and queue/scheduler health. Do not perform synthetic participant testing on NETISH or the campus VPS. Account and competition activation are separate operator checkpoints after production migrations, official event synchronization, publication, policy approval, email and OAuth end-to-end checks, and a safe participant-data review.
+
+## Exact application commands for the manual release
+
+The operator chooses the paths and substitutes the separately approved full Git SHA. These commands prepare an isolated source checkout and runtime tree on NETISH **after** OpenCode verifies the Debian runtime and a compatible isolated Node build environment. They do not authorize a deployment, migration, synchronization, publication or registration activation. Keep the checkout and release on the same filesystem required by the operator's atomic switch procedure.
+
+```sh
+APPROVED_SHA='REPLACE_WITH_APPROVED_FULL_GIT_SHA'
+SOURCE=/srv/collectiva/build/$APPROVED_SHA
+RELEASE=/srv/collectiva/releases/$APPROVED_SHA
+git clone --no-checkout https://github.com/tb245950-wq/COLLECTIVA "$SOURCE"
+git -C "$SOURCE" checkout --detach "$APPROVED_SHA"
+test "$(git -C "$SOURCE" rev-parse HEAD)" = "$APPROVED_SHA"
+cd "$SOURCE"
+composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+composer check-platform-reqs --no-dev
+npm ci
+npm run build
+install -d -m 0755 "$RELEASE"
+cp -a app artisan bootstrap composer.json composer.lock config database package.json package-lock.json public resources routes vendor "$RELEASE/"
+printf '%s\n' "$APPROVED_SHA" > "$RELEASE/bootstrap/release-revision"
+php infra/deploy/check-release-artifact.php "$RELEASE" "$APPROVED_SHA"
+```
+
+If `lang/` exists in the approved source, include it in the runtime copy. The artifact checker computes SHA-256 for every regular file under the runtime allow-list, sorts path/hash pairs and hashes that JSON tree; `bootstrap/release-revision` is included, while the digest output itself is stored separately in the trusted operator release record. A checksum proves integrity only against that separately approved source and digest. The clean checkout must not contain `public/hot` or a configuration cache. The checker rejects either, as well as `.env`, `storage`, `node_modules` and symlinks. Do not copy Phantom `vendor` or `node_modules` to Debian.
+
+After a separate database approval and private backup/restore verification, the application commands are `php artisan migrate:status --no-ansi` and then `php artisan migrate --database=pgsql --force --no-interaction --no-ansi` from the prepared release with the attached protected production environment. The 2027 synchronization dry-run command is `php artisan app:sync-event-information --edition=2027 --dry-run --create-missing`; apply additionally requires the exact current plan and operator-sealed permit shown earlier. Publication, `ACCOUNT_REGISTRATION_ENABLED=true`, individual competition registration flags and public exposure are distinct later decisions. Use `php artisan queue:restart`, `php artisan schedule:list` and `GET /up` only after the approved release switch; OpenCode supplies the actual FPM, queue, scheduler and Nginx service names.

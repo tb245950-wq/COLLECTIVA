@@ -35,6 +35,7 @@ class RegistrationTest extends TestCase
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'privacy_consent' => '1',
         ]);
 
         $this->assertAuthenticated();
@@ -50,9 +51,22 @@ class RegistrationTest extends TestCase
             'email' => ' PARTICIPANT@EXAMPLE.COM ',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'privacy_consent' => '1',
         ])->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertDatabaseHas('users', ['email' => 'participant@example.com', 'role' => 'participant']);
+    }
+
+    public function test_registration_without_privacy_consent_is_rejected(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Consent Missing',
+            'email' => 'consent-missing@example.invalid',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertSessionHasErrors('privacy_consent');
+
+        $this->assertDatabaseMissing('users', ['email' => 'consent-missing@example.invalid']);
     }
 
     public function test_registration_validates_malformed_name_instead_of_throwing(): void
@@ -76,6 +90,7 @@ class RegistrationTest extends TestCase
             'password' => 'password',
             'password_confirmation' => 'password',
             'role' => 'admin',
+            'privacy_consent' => '1',
         ]);
 
         $response->assertRedirect(route('dashboard', absolute: false));

@@ -75,6 +75,11 @@ const contactPersons = computed(
                         >
                     </li>
                     <li><Link href="/faq" class="footer-link">FAQ</Link></li>
+                    <li>
+                        <Link href="/privacy" class="footer-link"
+                            >Kebijakan Privasi</Link
+                        >
+                    </li>
                 </ul>
             </div>
             <div v-if="page.props.competitionNavigation?.items.length">

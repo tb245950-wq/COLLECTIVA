@@ -12,6 +12,7 @@ import { login } from '@/routes';
 
 defineProps<{
     passwordRules: string;
+    oauthProviders: string[];
 }>();
 
 defineOptions({
@@ -109,6 +110,24 @@ defineOptions({
                 />
             </div>
 
+            <label class="flex items-start gap-3 text-sm">
+                <input
+                    type="checkbox"
+                    name="privacy_consent"
+                    value="1"
+                    required
+                    class="mt-1"
+                />
+                <span
+                    >Saya telah membaca
+                    <a href="/privacy" class="underline"
+                        >kebijakan privasi yang disetujui panitia</a
+                    >
+                    dan menyetujui pemrosesan data pendaftaran.</span
+                >
+            </label>
+            <InputError :message="errors.privacy_consent" />
+
             <Button
                 type="submit"
                 class="mt-2 w-full"
@@ -127,4 +146,41 @@ defineOptions({
             >
         </div>
     </Form>
+    <div
+        v-if="oauthProviders.length"
+        class="mt-6 grid gap-3 border-t border-border pt-6"
+    >
+        <Form
+            v-for="provider in oauthProviders"
+            :key="provider"
+            :action="`/auth/${provider}/register`"
+            method="post"
+            v-slot="{ errors, processing }"
+            class="grid gap-2"
+        >
+            <label class="flex items-start gap-3 text-sm">
+                <input
+                    type="checkbox"
+                    name="privacy_consent"
+                    value="1"
+                    required
+                    class="mt-1"
+                />
+                <span
+                    >Saya menyetujui
+                    <a href="/privacy" class="underline">kebijakan privasi</a>
+                    untuk pembuatan akun ini.</span
+                >
+            </label>
+            <InputError :message="errors.privacy_consent" />
+            <Button
+                type="submit"
+                variant="outline"
+                :disabled="processing"
+                class="min-h-11 w-full"
+                >Daftar dengan
+                {{ provider === 'google' ? 'Google' : 'GitHub' }}</Button
+            >
+        </Form>
+    </div>
 </template>

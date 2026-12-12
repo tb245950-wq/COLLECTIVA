@@ -1,5 +1,51 @@
 # Project Status
 
+Current release candidate: two local commits on `feat/official-2027-event-information`; run `git rev-parse HEAD` for the exact local revision. The branch has not been pushed or merged, and no production operation or registration activation has occurred. The dated sections below preserve their historical observations.
+
+## Rehearsal provisioning correction (2026-12-13)
+
+The operator created the dedicated `collectiva_prod_rehearsal` role, both approved rehearsal databases and protected evidence directories. A pasted interactive `\password` command initially consumed the database SQL; the operator subsequently ran separate `CREATE DATABASE` and `REVOKE` commands and verified connections to both. Codex's read-only catalog query confirms the role has LOGIN, NOINHERIT and all high-privilege flags false, and both databases are owned by it. The six evidence directories are `root:partrick 0750`; inspected ACLs have no extra entries and the tree has no symlinks. Codex did not create or modify databases. Positive rehearsal awaits explicit runtime-access checks and a credential file outside the repository, without transmitting the password in chat. See `docs/PRODUCTION_SYNC_REHEARSAL.md`.
+
+An isolated application copy was created under `/tmp/plai-prod-rehearsal-app-20261213` with private synthetic storage and a mode-0600 `.env` template. No developer environment, organizer presentation or participant document was copied. The database password remains a placeholder and no migration or sync command has been run on the copy. Its release fingerprint is rehearsal-only, not a Git commit SHA.
+
+## Phase 9.10.2 operator-provisioned rehearsal preparation (2026-12-12)
+
+The Phase 9.10/9.10.1 working tree remains uncommitted on `feat/official-2027-event-information` at `fc42c98e3c22abc4806bc62ceb7ae1190ab8b1ea`. Production synchronization now additionally requires a protected cached configuration and release-revision file, checks the applying UID differs from the configured runtime UID, and inspects ownership, permissions, sticky directories and symlink safety along trusted evidence paths. A focused guard test passed 4 tests/29 assertions after this change; PHPStan, Pint and frontend formatting/lint passed. No production-like positive rehearsal or independent-process concurrency run has occurred.
+
+The operator approved provisioning two new synthetic PostgreSQL rehearsal databases and one dedicated role on Phantom, but will execute privileged creation manually. Read-only catalog checks found the names unused on the observed local PostgreSQL 18.7 cluster. Exact commands, the `root:partrick` evidence ownership matrix, UID/GID requirements, recovery boundaries and the post-provision execution plan are in `docs/PRODUCTION_SYNC_REHEARSAL.md`. Codex is waiting for operator confirmation before any rehearsal migration, backup, restore or apply. NETISH version inventory is recorded in `docs/NETISH_INFRASTRUCTURE.md`; Node 20.19.2 is incompatible with the locked Vite+ build engine and requires a compatible isolated builder or independently verified frontend assets. No commit, push, production operation or local-development migration was performed.
+
+## Phase 9.10.1 release candidate continuation (2026-12-12)
+
+The Phase 9.10 working tree was preserved on `feat/official-2027-event-information` at `fc42c98`; no other local writer was observed. A production-only synchronization guard is now opt-in and binds a protected permit to the exact PostgreSQL target, runtime UID, full release revision, fresh backup, isolated restore, current plan and one-use audit nonce. The command retains its testing and local guards, advisory transaction lock, stale-plan check and atomic audit. The positive production authorization path is **not verified**: NETISH identity and an isolated production-like rehearsal database are unavailable. Production apply remains disabled and unapproved.
+
+The unapproved personal contact entries were removed from source configuration. The contact page retains organizer information and FAQ/announcement fallback, and a regression test confirms that even an enabled publication flag exposes no unapproved contacts. The production environment example now uses placeholders for the unknown database and role. Lockfile inspection found that Symfony 8.2 packages require PHP **>=8.4.1**, despite the broader `composer.json` constraint; NETISH compatibility is unverified.
+
+Read-only local identity: PostgreSQL `plai_collectiva` at `127.0.0.1/32:5432`, role `collectiva`; 11 migrations ran and four remain pending. The local migration and synchronization checkpoints are separate and have not been approved or executed. Phase 9.10.1 focused Pest passed 22 tests/167 assertions; the final full run passed **203 tests/1,485 assertions**. Other checks are recorded in `docs/TESTING_REPORT.md`. Interactive browser/Chromium tooling was unavailable. No production artifact, commit, push or NETISH deployment exists for these changes.
+
+## Phase 9.10 application recovery and release candidate (2026-12-12)
+
+Codex resumed application ownership on `feat/official-2027-event-information` at `fc42c98`. The initial working tree was clean and matched its remote tracking ref; no concurrent local writer was observed. The latest agent work was preserved. The approved private 16-slide Grand Design presentation was checked against the 2027 seeder: the four competition dates, registration calendar dates, roster sizes, finalist counts, slogan and SONIC judging stages align. The public calendar closes on 10 January 2027; exact operational closing hour remains unset. Source discrepancy documentation was corrected accordingly.
+
+Application-side release work adds a read-only sanitized artifact checker, a runtime requirements report, a NETISH deployment contract and an explicit pending infrastructure evidence record. No non-test migration, synchronization apply, publication, registration activation, NETISH deployment, service change or Git push was performed. The local database still has four pending additive migrations; production synchronization apply is deliberately unsupported by the current local-only guard.
+
+Current verification: isolated PostgreSQL full Pest suite **200 passed / 1,461 assertions**; PHPStan, Pint on changed PHP, frontend format/lint, Vue TypeScript, production build (90 Vite entries), Composer advisory audit and npm production advisory audit passed. An isolated synthetic release tree passed artifact validation and a `public/hot` variant was rejected. No new end-to-end browser session or NETISH inspection occurred in Phase 9.10; prior browser evidence is in `docs/evidence/task_c/`. See `docs/TESTING_REPORT.md`, `docs/RUNTIME_REQUIREMENTS.md`, and `docs/DEPLOYMENT_CONTRACT.md`.
+
+Release gates: source is a **conditional candidate** pending final review and approved immutable revision; local migration needs a fresh backup/restore and separate approval; local synchronization needs migration plus a positive guard rehearsal and separate approval; production migration and synchronization need independent NETISH evidence and approvals; sanitized production artifact and private staging are unverified; public information beta is **NO-GO**; participant registration is **NO-GO** pending privacy, consent, retention and operational decisions.
+
+### Current application inventory
+
+| Area | Status | Evidence and limit |
+| --- | --- | --- |
+| Public website, homepage, competition pages, timeline, FAQ, announcement center, contact | Implemented and automated tests pass | `PublicWebsiteController`, public Inertia pages and current Pest suite; current Phase 9.10 browser run absent. Contact publication still requires operator review. |
+| Fortify authentication, roles, admin 2FA, participant/admin dashboards | Implemented and automated tests pass | Auth, authorization, dashboard and admin feature tests; production SMTP and runtime unverified. |
+| Registration drafts, members, teacher, submission, manual verification, revision, withdrawal | Implemented with launch gate | Registration actions/controllers and feature tests; real activation awaits organizer privacy, consent, retention and exact operational hours. |
+| Event, competition, timeline, sponsor/partner and announcement administration | Implemented with pending migrations | Admin controllers/policies and tests; four additive migrations remain unapplied to local development and production. |
+| Official 2027 records | Source verified, target data blocked | Private Grand Design and seeder agree; local database has no 2027 edition. Synchronization apply requires separate target approval. |
+| Private documents, chunking, inspection and ClamAV integration | Implemented and automated tests pass | Document tests and historical upload evidence; NETISH scanner/resource readiness and production acceptance policy unverified. |
+| Finalist selection | Requires organizer approval | Manual decision workflow is deliberately not active; no judging engine is in scope. |
+| Deployment tooling and production configuration | Partial | Vite checker, new artifact checker and environment template exist; sanitized NETISH artifact, runtime and infrastructure evidence absent. |
+| Automated testing and static analysis | Verified locally | 200/1,461 Pest, PHPStan, Pint, frontend checks, build and dependency audits pass on Phantom/test DB; production smoke and full browser matrix unverified. |
+
 Phase 9.6 implements the [festival landing page](LANDING_PAGE_DESIGN.md) and [partner administration](SPONSOR_PARTNER_MANAGEMENT.md). The additive migration has been exercised only on the isolated PostgreSQL test database. No sponsors or photos were seeded. The Phase 9.5 release gates still apply. See [current verification](TESTING_REPORT.md).
 
 ## Current phase
@@ -257,3 +303,10 @@ Task B.3 additional isolated concurrency verification now covers participant mem
 ## Task C beta UI
 
 Competition detail sections and judging visualization consume the edition-scoped structured public content. Account registration is disabled by default through `ACCOUNT_REGISTRATION_ENABLED`; isolated tests explicitly enable it where required. Production configuration and cached configuration must be verified before any beta release. Local non-test migrations, event sync, publication and deployment remain separately gated. Task B.3 remains incomplete.
+## Registration launch release candidate (2026-12-13)
+
+The operator changed the target from information-only beta to real participant registration. The feature branch `feat/official-2027-event-information` now has two operator-approved local commits; Git publication still requires separate approval. Google and GitHub OAuth were added with Socialite 5.33, session state, PKCE, stable provider identities, unique database constraints, explicit participant linking, and verified-email checks for new accounts. Account creation records a versioned participant consent. A public privacy page reads only a checksum-matching operator policy file. Centralized sensitive-form and OAuth/submission limiters are in place. The landing page now has the requested six-step participation guide, using database availability for its CTA.
+
+The operator confirmed the date-only 10 December 2026–10 January 2027 registration period in Asia/Jakarta, but exact hours, approved privacy text, participant and guardian consent procedure, retention and deletion decisions remain pending. The registration launch gate therefore stays closed. The provided production hostname is `https://collectiva.plai.ac.id`; DNS, private OAuth secrets and real-provider end-to-end verification remain operational checkpoints. NETISH and the future campus VPS are production-only; no source changes or synthetic participant tests may run there.
+
+The final isolated `plai_collectiva_test` regression passed **217 tests and 1,556 assertions** after explicit operator approval and effective connection verification. PHPStan, TypeScript, frontend checks and Pint passed. Vite compiled; the release asset checker verified **91 entries** when the existing development `public/hot` marker was temporarily moved and restored. Both Composer and npm production dependency audits found zero advisories. No push, merge, production migration, production synchronization, publication or registration activation was performed. The positive production-guard rehearsal remains pending operator sealing of its backup and permit; see `docs/PRODUCTION_SYNC_REHEARSAL.md`.

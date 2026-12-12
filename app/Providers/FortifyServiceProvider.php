@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Support\RegistrationLaunchGate;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -49,9 +50,10 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
-            'canRegister' => Features::enabled(Features::registration()),
+            'canRegister' => app(RegistrationLaunchGate::class)->accountCreationAllowed(),
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            'oauthProviders' => $this->availableOauthProviders(),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
@@ -70,6 +72,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::registerView(fn () => Inertia::render('auth/Register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'oauthProviders' => $this->availableOauthProviders(),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));
@@ -87,10 +90,25 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower(trim((string) $request->input(Fortify::username()))).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });
 
+        RateLimiter::for('oauth', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
+        RateLimiter::for('registration-submit', fn (Request $request) => Limit::perMinute(5)->by('user:'.(auth()->id() ?? 'anonymous')));
+
+    }
+
+    /** @return list<string> */
+    private function availableOauthProviders(): array
+    {
+        return array_values(array_filter(['google', 'github'], static function (string $provider): bool {
+            $settings = config('services.'.$provider);
+
+            return is_array($settings) && filled($settings['client_id'] ?? null)
+                && filled($settings['client_secret'] ?? null)
+                && ($settings['redirect'] ?? null) === route('oauth.callback', ['provider' => $provider]);
+        }));
     }
 }
