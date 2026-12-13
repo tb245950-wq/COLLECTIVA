@@ -5,7 +5,6 @@ import { ArrowUpRight } from '@lucide/vue';
 import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
 import ArenaBadge from '@/components/public/home/ArenaBadge.vue';
 import BrutalButton from '@/components/public/BrutalButton.vue';
-import CompetitionCard from '@/components/public/CompetitionCard.vue';
 import EventGallery from '@/components/public/EventGallery.vue';
 import PartnerShowcase from '@/components/public/PartnerShowcase.vue';
 import SectionHeading from '@/components/public/SectionHeading.vue';
@@ -266,33 +265,29 @@ const faq = computed(() => [
                 </dl>
             </div>
         </section>
-        <section id="perlombaan" class="public-section bg-brand-lavender/55">
+        <section id="partner" class="public-section bg-brand-lavender/55">
             <div class="public-container">
-                <div class="section-row">
-                    <SectionHeading
-                        eyebrow="Perlombaan"
-                        title="Pilih tantanganmu."
-                        :description="
-                            competitions.length
-                                ? 'Kenali format, persyaratan, dan jadwal setiap lomba.'
-                                : 'Kenali bidang lomba COLLECTIVA. Rincian tiap lomba menyusul setelah diumumkan panitia.'
-                        "
-                    /><Link href="/competitions" class="festival-link"
-                        >Semua perlombaan ↗</Link
-                    >
-                </div>
-                <div class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                    <CompetitionCard
-                        v-for="competition in competitions"
-                        :key="competition.slug"
-                        :competition="competition"
-                    />
-                    <CompetitionCard
-                        v-for="preview in categoryPreviews"
-                        :key="preview.slug"
-                        :competition="preview"
-                        preview
-                    />
+                <SectionHeading
+                    eyebrow="Sponsor, pendukung &amp; mitra"
+                    title="Bersama, perjalanan ini lebih besar."
+                    description="Kenali pihak yang mendukung PLAI COLLECTIVA."
+                />
+                <PartnerShowcase
+                    v-if="partnerGroups.length"
+                    class="mt-8"
+                    :groups="partnerGroups"
+                />
+                <div
+                    v-else
+                    class="mt-8 border-2 border-brand-purple/30 bg-white px-6 py-8 sm:px-9 sm:py-11"
+                >
+                    <p class="font-display text-xl text-brand-deep-purple">
+                        Informasi pendukung sedang disiapkan.
+                    </p>
+                    <p class="mt-3 max-w-xl leading-7 text-brand-ink/80">
+                        Logo sponsor dan mitra akan tampil di sini setelah
+                        diumumkan panitia.
+                    </p>
                 </div>
             </div>
         </section>
@@ -425,18 +420,6 @@ const faq = computed(() => [
                         :announcement="item"
                     />
                 </div>
-            </div>
-        </section>
-        <section
-            v-if="partnerGroups.length"
-            id="partner"
-            class="public-section bg-brand-lavender/55"
-        >
-            <div class="public-container">
-                <SectionHeading
-                    eyebrow="Sponsor &amp; Partner"
-                    title="Bersama kami, wujudkan COLLECTIVA."
-                /><PartnerShowcase class="mt-8" :groups="partnerGroups" />
             </div>
         </section>
         <section

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { dashboard, login } from '@/routes';
+import { dashboard } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { useMediaQuery } from '@vueuse/core';
 import CompetitionNav from '@/components/public/CompetitionNav.vue';
@@ -13,12 +13,6 @@ const page = usePage();
 const isOpen = ref(false);
 const menuButton = useTemplateRef<HTMLButtonElement>('menuButton');
 const user = computed(() => page.props.auth.user);
-const registration = computed(
-    () =>
-        page.props.registration as
-            | { status: string; available: boolean }
-            | undefined,
-);
 const currentPath = computed(
     () => page.url.split(/[?#]/)[0]?.replace(/\/+$/, '') || '/',
 );
@@ -94,40 +88,18 @@ const links = [
                         >{{ link.label }}</Link
                     >
                 </template>
-                <a
-                    v-if="
-                        Array.isArray(page.props.partnerGroups) &&
-                        page.props.partnerGroups.length
-                    "
-                    href="#partner"
-                    class="public-nav-link"
+                <a href="/#partner" class="public-nav-link"
                     >Sponsor &amp; Partner</a
                 >
             </nav>
-            <div class="hidden items-center gap-3 xl:flex">
-                <span
-                    v-if="registration"
-                    class="text-xs font-bold text-brand-deep-purple"
-                    role="status"
-                    >{{ registration.status }}</span
-                >
+            <div v-if="user" class="hidden items-center gap-3 xl:flex">
                 <Link
-                    v-if="user"
                     :href="dashboardHref"
                     class="public-button public-button--gold"
                     >{{
                         user.role === 'admin' ? 'Area panitia' : 'Area peserta'
                     }}</Link
                 >
-                <template v-else>
-                    <Link :href="login()" class="public-nav-link">Masuk</Link>
-                    <Link
-                        v-if="page.props.auth.canRegister"
-                        href="/register"
-                        class="public-button public-button--gold"
-                        >Buat akun</Link
-                    >
-                </template>
             </div>
             <button
                 type="button"
@@ -153,13 +125,6 @@ const links = [
                 @keydown.esc="closeMenu"
             >
                 <div class="public-container flex flex-col items-stretch gap-1">
-                    <p
-                        v-if="registration"
-                        class="px-3 py-2 text-sm font-bold text-brand-deep-purple"
-                        role="status"
-                    >
-                        {{ registration.status }}
-                    </p>
                     <template v-for="link in links" :key="link.href">
                         <CompetitionNav
                             v-if="link.href === competitionIndex.url()"
@@ -188,11 +153,7 @@ const links = [
                         >
                     </template>
                     <a
-                        v-if="
-                            Array.isArray(page.props.partnerGroups) &&
-                            page.props.partnerGroups.length
-                        "
-                        href="#partner"
+                        href="/#partner"
                         class="public-mobile-link"
                         @click="isOpen = false"
                         >Sponsor &amp; Partner</a
@@ -207,17 +168,6 @@ const links = [
                                 : 'Area peserta'
                         }}</Link
                     >
-                    <template v-else>
-                        <Link :href="login()" class="public-mobile-link mt-2"
-                            >Masuk</Link
-                        >
-                        <Link
-                            v-if="page.props.auth.canRegister"
-                            href="/register"
-                            class="public-button public-button--gold mt-2 justify-center"
-                            >Buat akun</Link
-                        >
-                    </template>
                 </div>
             </nav>
         </Transition>

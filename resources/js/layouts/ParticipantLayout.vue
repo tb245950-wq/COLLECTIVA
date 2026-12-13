@@ -16,7 +16,6 @@ import {
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
 import HomeReturnLink from '@/components/HomeReturnLink.vue';
-import LocalTestingNotice from '@/components/LocalTestingNotice.vue';
 import { logout } from '@/routes';
 
 defineProps<{ title?: string }>();
@@ -276,7 +275,6 @@ watch(
                 id="main-content"
                 class="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8"
             >
-                <LocalTestingNotice />
                 <div class="mb-5"><HomeReturnLink /></div>
                 <div
                     v-if="flashStatus"
