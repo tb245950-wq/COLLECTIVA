@@ -1,6 +1,10 @@
 # Current release closure — 2026-12-13
 
-## Local synthetic registration verification and production activation path
+For the latest source, test and production-gate evidence, see `docs/PRODUCTION_READINESS_AUDIT.md`. The dated sections below are historical snapshots.
+
+The campus VPS is now the sole production target; NETISH inventory and commands are historical. The operator reports real PHANTOM Google Workspace SMTP authentication and inbox delivery, and real Google OAuth login through loopback. These do not verify VPS SMTP, the production OAuth callback, OAuth onboarding or transactional mail workflows. The supplied Privacy Policy and Terms remain Draft v1.0. Real registration remains closed pending legal, child-data, target-service and separate activation checks. Source release review is authorized; production deployment and database operations are not.
+
+## Historical local synthetic registration verification and production activation path
 
 The operator approved synthetic registration testing on PHANTOM's local `plai_collectiva` database. The 2027 event and four competitions are published locally, while historical 2026 remains draft. The local site at `127.0.0.1:8000` now exposes account registration and all four competition start links under `LOCAL_SYNTHETIC_REGISTRATION_ENABLED=true`. The mode requires `APP_ENV=local`, hostname `phantom`, exact PostgreSQL database/role/server identity and a loopback HTTP host and peer. It uses private synthetic policy and terms files outside Git. Production approval flags, event privacy approval, competition registration flags and requirements confirmation remain false. Requests addressed to the production hostname receive HTTP 404 for `/register`, and the public timeline reports registration unavailable. No real participant data has been used.
 

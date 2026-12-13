@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Public;
 
 use App\Enums\AnnouncementCategory;
+use App\Enums\CompetitionStatus;
+use App\Enums\EventStatus;
 use App\Models\Announcement;
 use App\Models\Competition;
 use App\Models\Event;
@@ -475,6 +477,19 @@ class PublicWebsiteController
                 'available' => $openRegistration !== null,
                 'status' => $openRegistration['registrationStatus'] ?? $cards->first()['registrationStatus'] ?? 'Informasi pendaftaran menyusul',
                 'startUrl' => $openRegistration['registrationStartUrl'] ?? null,
+            ],
+            'welcomeAnnouncement' => [
+                'show' => in_array(config('collectiva.welcome_announcement_state'), ['upcoming', 'prelaunch'], true)
+                    && $event?->year === 2027
+                    && $event->status === EventStatus::Published
+                    && ($event->end_at === null || $event->end_at->isFuture())
+                    && $openRegistration === null
+                    && $rows->isNotEmpty()
+                    && $rows->every(fn (Competition $competition): bool => $competition->status === CompetitionStatus::Published
+                        && $competition->registration_closes_at?->isFuture() === true
+                        && (config('collectiva.welcome_announcement_state') === 'upcoming'
+                            ? $competition->registration_opens_at?->isFuture() === true
+                            : $competition->registration_opens_at !== null && ! $competition->registration_enabled)),
             ],
             'contactPersons' => config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
             'competitionNavigation' => function () use ($rows): array {

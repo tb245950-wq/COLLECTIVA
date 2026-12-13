@@ -19,10 +19,15 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_LOCALE" value="id"/>
+        <env name="APP_FALLBACK_LOCALE" value="id"/>
+        <env name="WELCOME_ANNOUNCEMENT_STATE" value="off" force="true"/>
         <env name="ACCOUNT_REGISTRATION_ENABLED" value="true"/>
         <env name="REGISTRATION_PRIVACY_POLICY_VERSION" value="synthetic-test-v1"/>
+        <env name="REGISTRATION_PRIVACY_POLICY_EFFECTIVE_DATE" value="2026-12-13"/>
         <env name="REGISTRATION_PRIVACY_POLICY_APPROVED" value="true"/>
         <env name="REGISTRATION_TERMS_VERSION" value="synthetic-terms-v1"/>
+        <env name="REGISTRATION_TERMS_EFFECTIVE_DATE" value="2026-12-13"/>
         <env name="REGISTRATION_TERMS_APPROVED" value="true"/>
         <env name="REGISTRATION_PARTICIPANT_CONSENT_APPROVED" value="true"/>
         <env name="REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED" value="true"/>

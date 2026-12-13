@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -91,6 +92,39 @@ class PasswordResetTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('email');
+    }
+
+    public function test_reset_link_response_does_not_reveal_whether_an_account_exists(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        $known = $this->post(route('password.email'), ['email' => $user->email]);
+        $unknown = $this->post(route('password.email'), ['email' => 'absent@example.test']);
+
+        $known->assertSessionHas('status', trans('passwords.requested'));
+        $unknown->assertSessionHas('status', trans('passwords.requested'));
+        Notification::assertSentTo($user, ResetPassword::class);
+    }
+
+    public function test_reset_token_expires_and_cannot_be_reused(): void
+    {
+        $user = User::factory()->create();
+        $token = Password::broker()->createToken($user);
+        $payload = [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'newpassword123',
+            'password_confirmation' => 'newpassword123',
+        ];
+
+        $this->post(route('password.update'), $payload)->assertSessionHasNoErrors();
+        $this->post(route('password.update'), $payload)->assertSessionHasErrors('email');
+
+        $expired = Password::broker()->createToken($user);
+        $this->travel(61)->minutes();
+        $this->post(route('password.update'), [...$payload, 'token' => $expired])
+            ->assertSessionHasErrors('email');
     }
 
     public function test_password_reset_link_requests_are_rate_limited(): void

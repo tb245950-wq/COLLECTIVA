@@ -2,6 +2,7 @@
 import PublicFooter from '@/components/public/PublicFooter.vue';
 import PublicNavbar from '@/components/public/PublicNavbar.vue';
 import HomeReturnLink from '@/components/HomeReturnLink.vue';
+import WelcomeAnnouncement from '@/components/public/WelcomeAnnouncement.vue';
 
 defineProps<{ title?: string }>();
 </script>
@@ -17,6 +18,7 @@ defineProps<{ title?: string }>();
             <slot />
         </main>
         <PublicFooter />
+        <WelcomeAnnouncement />
     </div>
 </template>
 

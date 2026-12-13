@@ -19,12 +19,20 @@ return [
 
     'contact_persons' => [],
 
+    // "prelaunch" is an explicit operator declaration that registration is
+    // planned but not yet activated, even after the scheduled opening time.
+    // The public event, closing boundary and competition flags still gate it.
+    'welcome_announcement_state' => env('WELCOME_ANNOUNCEMENT_STATE', 'off'),
+
     'registration_launch' => [
+        'reacceptance_enforced' => true,
         'privacy_policy_version' => env('REGISTRATION_PRIVACY_POLICY_VERSION'),
+        'privacy_policy_effective_date' => env('REGISTRATION_PRIVACY_POLICY_EFFECTIVE_DATE'),
         'privacy_policy_file' => env('REGISTRATION_PRIVACY_POLICY_FILE'),
         'privacy_policy_sha256' => env('REGISTRATION_PRIVACY_POLICY_SHA256'),
         'privacy_policy_approved' => (bool) env('REGISTRATION_PRIVACY_POLICY_APPROVED', false),
         'terms_version' => env('REGISTRATION_TERMS_VERSION'),
+        'terms_effective_date' => env('REGISTRATION_TERMS_EFFECTIVE_DATE'),
         'terms_file' => env('REGISTRATION_TERMS_FILE'),
         'terms_sha256' => env('REGISTRATION_TERMS_SHA256'),
         'terms_approved' => (bool) env('REGISTRATION_TERMS_APPROVED', false),

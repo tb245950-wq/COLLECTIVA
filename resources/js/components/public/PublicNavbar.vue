@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { dashboard } from '@/routes';
+import { dashboard, login } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { useMediaQuery } from '@vueuse/core';
 import CompetitionNav from '@/components/public/CompetitionNav.vue';
@@ -92,14 +92,24 @@ const links = [
                     >Sponsor &amp; Partner</a
                 >
             </nav>
-            <div v-if="user" class="hidden items-center gap-3 xl:flex">
+            <div class="hidden items-center gap-3 xl:flex">
                 <Link
+                    v-if="user"
                     :href="dashboardHref"
                     class="public-button public-button--gold"
                     >{{
                         user.role === 'admin' ? 'Area panitia' : 'Area peserta'
                     }}</Link
                 >
+                <template v-else>
+                    <Link :href="login()" class="public-nav-link">Masuk</Link>
+                    <Link
+                        v-if="page.props.auth.canRegister"
+                        href="/register"
+                        class="public-button public-button--gold"
+                        >Buat akun</Link
+                    >
+                </template>
             </div>
             <button
                 type="button"
@@ -168,6 +178,17 @@ const links = [
                                 : 'Area peserta'
                         }}</Link
                     >
+                    <template v-else>
+                        <Link :href="login()" class="public-mobile-link mt-2"
+                            >Masuk</Link
+                        >
+                        <Link
+                            v-if="page.props.auth.canRegister"
+                            href="/register"
+                            class="public-button public-button--gold mt-2 justify-center"
+                            >Buat akun</Link
+                        >
+                    </template>
                 </div>
             </nav>
         </Transition>

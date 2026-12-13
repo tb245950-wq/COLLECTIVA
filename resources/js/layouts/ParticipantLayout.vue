@@ -285,6 +285,21 @@ watch(
                     {{ flashStatus }}
                 </div>
                 <slot />
+                <nav
+                    aria-label="Dokumen layanan"
+                    class="mt-10 flex flex-wrap gap-4 border-t border-brand-ink/15 pt-5 text-sm"
+                >
+                    <Link
+                        href="/privacy-policy"
+                        class="font-semibold text-brand-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
+                        >Kebijakan Privasi</Link
+                    >
+                    <Link
+                        href="/terms-of-service"
+                        class="font-semibold text-brand-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
+                        >Syarat dan Ketentuan</Link
+                    >
+                </nav>
             </main>
         </div>
     </div>

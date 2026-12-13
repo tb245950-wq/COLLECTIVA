@@ -39,8 +39,8 @@ it('creates only a participant and consent from a verified Google account', func
     $this->assertAuthenticated();
     $this->assertDatabaseHas('users', ['email' => 'google@example.invalid', 'role' => 'participant']);
     $this->assertDatabaseHas('oauth_identities', ['provider' => 'google', 'provider_user_id' => 'google-123']);
-    $this->assertDatabaseHas('participant_consents', ['privacy_policy_version' => 'synthetic-test-v1']);
-    $this->assertDatabaseHas('terms_acceptances', ['terms_version' => 'synthetic-terms-v1']);
+    $this->assertDatabaseHas('participant_consents', ['privacy_policy_version' => 'synthetic-test-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt'))]);
+    $this->assertDatabaseHas('terms_acceptances', ['terms_version' => 'synthetic-terms-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt'))]);
 });
 
 it('disables GitHub initiation and callback', function (): void {

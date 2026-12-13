@@ -13,6 +13,8 @@ class RegistrationStatusChangedNotification extends Notification implements Shou
 {
     use Queueable;
 
+    public int $tries = 3;
+
     public function __construct(private readonly int $registrationId, private readonly RegistrationStatus $status)
     {
         $this->afterCommit();
@@ -22,6 +24,12 @@ class RegistrationStatusChangedNotification extends Notification implements Shou
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    /** @return list<int> */
+    public function backoff(): array
+    {
+        return [60, 300, 900];
     }
 
     public function toMail(object $notifiable): MailMessage

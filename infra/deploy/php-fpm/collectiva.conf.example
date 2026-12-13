@@ -1,10 +1,10 @@
 [collectiva]
 user = collectiva
-group = nginx
+group = collectiva
 
-listen = /run/php-fpm/collectiva.sock
-listen.owner = nginx
-listen.group = nginx
+listen = /run/php/collectiva.sock
+listen.owner = www-data
+listen.group = www-data
 listen.mode = 0660
 
 pm = ondemand
