@@ -72,8 +72,8 @@ services:
     read_only: true
     init: true
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${COLLECTIVA_ORIGIN_PORT:?Set a private origin port}:8080"
+    expose:
+      - "8080"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     cap_drop:
