@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { dashboard, login } from '@/routes';
+import { dashboard, login, logout } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { useMediaQuery } from '@vueuse/core';
 import CompetitionNav from '@/components/public/CompetitionNav.vue';
@@ -93,14 +93,24 @@ const links = [
                 >
             </nav>
             <div class="hidden items-center gap-3 xl:flex">
-                <Link
-                    v-if="user"
-                    :href="dashboardHref"
-                    class="public-button public-button--gold"
-                    >{{
-                        user.role === 'admin' ? 'Area panitia' : 'Area peserta'
-                    }}</Link
-                >
+                <template v-if="user">
+                    <Link
+                        :href="dashboardHref"
+                        class="public-button public-button--gold"
+                        >{{
+                            user.role === 'admin'
+                                ? 'Area panitia'
+                                : 'Area peserta'
+                        }}</Link
+                    >
+                    <Link
+                        :href="logout()"
+                        method="post"
+                        as="button"
+                        class="public-nav-link min-h-11"
+                        >Keluar</Link
+                    >
+                </template>
                 <template v-else>
                     <Link :href="login()" class="public-nav-link">Masuk</Link>
                     <Link
@@ -168,16 +178,24 @@ const links = [
                         @click="isOpen = false"
                         >Sponsor &amp; Partner</a
                     >
-                    <Link
-                        v-if="user"
-                        :href="dashboardHref"
-                        class="public-button public-button--gold mt-3 justify-center"
-                        >{{
-                            user.role === 'admin'
-                                ? 'Area panitia'
-                                : 'Area peserta'
-                        }}</Link
-                    >
+                    <template v-if="user">
+                        <Link
+                            :href="dashboardHref"
+                            class="public-button public-button--gold mt-3 justify-center"
+                            >{{
+                                user.role === 'admin'
+                                    ? 'Area panitia'
+                                    : 'Area peserta'
+                            }}</Link
+                        >
+                        <Link
+                            :href="logout()"
+                            method="post"
+                            as="button"
+                            class="public-mobile-link min-h-11 text-left"
+                            >Keluar</Link
+                        >
+                    </template>
                     <template v-else>
                         <Link :href="login()" class="public-mobile-link mt-2"
                             >Masuk</Link

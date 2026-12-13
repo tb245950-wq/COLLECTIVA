@@ -43,6 +43,7 @@ const form = useForm<{
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 const uploadError = ref('');
+const retryNotice = ref('');
 const resumable = ref<{
     id: string;
     fileName: string;
@@ -254,6 +255,7 @@ async function resumableUpload(): Promise<void> {
     cancellationRequested = false;
     chunkBusy.value = true;
     uploadError.value = '';
+    retryNotice.value = '';
     try {
         let session = resumable.value;
         if (
@@ -360,9 +362,14 @@ async function resumableUpload(): Promise<void> {
                             : 0;
                     const backoffMs = Math.max(400 * attempts, retryAfterMs);
                     const jitterMs = retryAfterMs > 0 ? Math.random() * 250 : 0;
+                    retryNotice.value =
+                        status === 429
+                            ? `Batas unggah sementara tercapai. Mencoba lagi sekitar ${Math.ceil((backoffMs + jitterMs) / 1000)} detik.`
+                            : 'Koneksi unggah terputus. Mencoba lagi…';
                     await new Promise((resolve) =>
                         window.setTimeout(resolve, backoffMs + jitterMs),
                     );
+                    retryNotice.value = '';
                     if (cancellationRequested) return;
                 }
             }
@@ -396,6 +403,7 @@ async function resumableUpload(): Promise<void> {
             uploadError.value =
                 error instanceof Error ? error.message : 'Unggahan gagal.';
     } finally {
+        retryNotice.value = '';
         chunkBusy.value = false;
         activeRequest = null;
     }
@@ -543,6 +551,14 @@ async function cancelUpload(): Promise<void> {
             role="alert"
         >
             {{ uploadError }}
+        </p>
+        <p
+            v-if="retryNotice"
+            class="text-sm font-semibold text-brand-deep-purple"
+            role="status"
+            aria-live="polite"
+        >
+            {{ retryNotice }}
         </p>
         <p
             v-if="

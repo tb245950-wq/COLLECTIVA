@@ -2,17 +2,25 @@
 
 use App\Enums\CompetitionStatus;
 use App\Enums\RegistrationType;
+use App\Enums\RequirementScope;
+use App\Enums\RequirementType;
 use App\Models\AdminAudit;
 use App\Models\Competition;
+use App\Models\CompetitionRequirement;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\Documents\DocumentScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
 function activationCompetition(Event $event): Competition
 {
-    return Competition::factory()->create([
+    $scanner = Mockery::mock(DocumentScanner::class);
+    $scanner->shouldReceive('isAvailable')->andReturn(true);
+    app()->instance(DocumentScanner::class, $scanner);
+
+    $competition = Competition::factory()->create([
         'event_id' => $event->id,
         'status' => CompetitionStatus::Published,
         'registration_type' => RegistrationType::Team,
@@ -32,6 +40,19 @@ function activationCompetition(Event $event): Competition
         'registration_closes_at' => now()->addDay(),
         'registration_enabled' => false,
     ]);
+
+    CompetitionRequirement::factory()->create([
+        'competition_id' => $competition->id,
+        'name' => 'Surat Delegasi Sekolah',
+        'description' => 'Satu PDF memuat surat dari setiap sekolah asal anggota tim.',
+        'type' => RequirementType::Document,
+        'applies_to' => RequirementScope::Registration,
+        'is_required' => true,
+        'allowed_mime_types' => ['application/pdf'],
+        'maximum_file_size_kb' => 10240,
+    ]);
+
+    return $competition;
 }
 
 it('keeps production activation separate from publication and audits each approval', function (): void {
@@ -74,5 +95,21 @@ it('denies competition activation while its registration configuration is incomp
     $competition->save();
 
     $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
+    $this->assertFalse($competition->fresh()->registration_enabled);
+});
+
+it('requires a PDF school delegation letter for real 2027 registration activation', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => true]);
+    $competition = activationCompetition($event);
+    $letter = $competition->requirements()->where('name', 'Surat Delegasi Sekolah')->sole();
+
+    $letter->update(['allowed_mime_types' => ['image/jpeg']]);
+    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
+    $this->assertFalse($competition->fresh()->registration_enabled);
+
+    $letter->update(['allowed_mime_types' => ['application/pdf']]);
+    $letter->delete();
+    $this->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
     $this->assertFalse($competition->fresh()->registration_enabled);
 });

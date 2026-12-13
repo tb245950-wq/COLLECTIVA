@@ -55,6 +55,22 @@ const props = defineProps<{
                 Pilih salah satu kontak untuk bertanya tentang lomba atau
                 kegiatan festival.
             </p>
+            <div
+                class="mt-7 border-2 border-brand-deep-purple bg-brand-lavender/40 p-5"
+            >
+                <h3 class="font-display text-lg text-brand-deep-purple">
+                    Kontak resmi panitia
+                </h3>
+                <p class="mt-2 text-sm leading-6 text-brand-ink/75">
+                    Untuk pertanyaan kegiatan, bantuan akun, atau permintaan
+                    terkait data pribadi.
+                </p>
+                <a
+                    href="mailto:collectiva@plai.ac.id"
+                    class="mt-3 inline-block font-bold break-all text-brand-deep-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                    >collectiva@plai.ac.id</a
+                >
+            </div>
             <div class="mt-7 grid gap-3 sm:grid-cols-2">
                 <a
                     v-for="person in props.contactPersons"

@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\AdminAudit;
 use App\Models\Competition;
+use App\Models\CompetitionRequirement;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
@@ -106,6 +107,46 @@ class AdminManagementTest extends TestCase
             'user_id' => $admin->id,
         ]);
         Notification::assertSentTo($registration->user, RegistrationStatusChangedNotification::class);
+    }
+
+    public function test_2027_school_delegation_requires_manual_document_acceptance_before_approval(): void
+    {
+        Notification::fake();
+        Storage::fake('participant-private');
+        $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+        $event = Event::factory()->create(['year' => 2027]);
+        $competition = Competition::factory()->create(['event_id' => $event->id, 'quota_policy' => 'unlimited', 'quota' => null]);
+        $requirement = CompetitionRequirement::factory()->create([
+            'competition_id' => $competition->id,
+            'name' => 'Surat Delegasi Sekolah',
+            'type' => 'document',
+            'applies_to' => 'registration',
+            'is_required' => true,
+            'allowed_mime_types' => ['application/pdf'],
+            'maximum_file_size_kb' => 10240,
+        ]);
+        $registration = Registration::factory()->create([
+            'competition_id' => $competition->id,
+            'status' => RegistrationStatus::Submitted,
+            'submitted_at' => now(),
+        ]);
+        $letter = RegistrationDocument::factory()->create([
+            'registration_id' => $registration->id,
+            'competition_id' => $competition->id,
+            'competition_requirement_id' => $requirement->id,
+            'file_path' => 'registrations/'.$registration->id.'/delegation.pdf',
+        ]);
+        Storage::disk('participant-private')->put($letter->file_path, "%PDF-1.7\nSynthetic delegation test file\n%%EOF");
+
+        $this->actingAs($admin)->post(route('admin.registrations.approve', $registration))
+            ->assertSessionHasErrors('registration');
+        $this->assertSame(RegistrationStatus::Submitted, $registration->fresh()->status);
+
+        $this->patch(route('admin.registrations.documents.review', [$registration, $letter]), ['status' => 'accepted'])
+            ->assertRedirect();
+        $this->post(route('admin.registrations.approve', $registration))->assertRedirect();
+        $this->assertSame(RegistrationStatus::Approved, $registration->fresh()->status);
+        $this->assertDatabaseHas('admin_audits', ['action' => 'registration.document_review_accepted', 'subject_id' => $letter->id]);
     }
 
     public function test_admin_registration_list_serializes_only_fields_needed_for_the_queue(): void

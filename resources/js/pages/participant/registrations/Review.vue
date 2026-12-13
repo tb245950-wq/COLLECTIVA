@@ -126,6 +126,12 @@ const submit = () =>
         </div>
         <div class="registration-panel">
             <h2 class="font-display text-xl">Dokumen</h2>
+            <p class="mt-2 text-sm" role="status">
+                {{ registration.documents.length }} berkas tercatat dalam draf.
+                Sistem akan memeriksa kelengkapan dan keamanan berkas saat
+                pendaftaran dikirim; berkas yang tercatat belum otomatis
+                dinyatakan aman atau diterima panitia.
+            </p>
             <ul
                 v-if="registration.documents.length"
                 class="mt-3 list-inside list-disc"

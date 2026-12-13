@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
+import FormValidationSummary from '@/components/FormValidationSummary.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import RegistrationStatusBadge from '@/components/participant/RegistrationStatusBadge.vue';
 defineOptions({ layout: AdminLayout });
@@ -46,8 +49,17 @@ const props = defineProps<{
     revisionActionAvailable: boolean;
     reviewBlockReason: string;
 }>();
+const approval = useForm({});
 const revision = useForm({ instructions: '' });
 const rejection = useForm({ reason: '' });
+const documentReview = useForm({
+    status: 'accepted' as 'accepted' | 'rejected',
+    notes: '',
+});
+const approvalOpen = ref(false);
+const revisionOpen = ref(false);
+const rejectionOpen = ref(false);
+const documentReviewId = ref<number | null>(null);
 function date(value: string | null): string {
     return value
         ? new Intl.DateTimeFormat('id-ID', {
@@ -58,37 +70,49 @@ function date(value: string | null): string {
         : '—';
 }
 function approve(): void {
-    if (
-        window.confirm(
-            'Setujui pendaftaran ini? Pastikan verifikasi telah selesai.',
-        )
-    ) {
-        useForm({}).post(
-            `/admin/registrations/${props.registration.id}/approve`,
-        );
-    }
+    approval.post(`/admin/registrations/${props.registration.id}/approve`, {
+        onSuccess: () => {
+            approvalOpen.value = false;
+        },
+    });
+}
+function requestRevision(): void {
+    revision.post(`/admin/registrations/${props.registration.id}/revision`, {
+        onSuccess: () => {
+            revisionOpen.value = false;
+            revision.reset();
+        },
+    });
 }
 function reject(): void {
-    if (
-        window.confirm(
-            'Tolak pendaftaran ini? Alasan akan disimpan sebagai catatan internal.',
-        )
-    ) {
-        rejection.post(`/admin/registrations/${props.registration.id}/reject`);
-    }
+    rejection.post(`/admin/registrations/${props.registration.id}/reject`, {
+        onSuccess: () => {
+            rejectionOpen.value = false;
+            rejection.reset();
+        },
+    });
 }
-function reviewDocument(id: number, status: 'accepted' | 'rejected'): void {
-    const notes = window.prompt(
-        status === 'accepted'
-            ? 'Catatan tinjauan (opsional)'
-            : 'Alasan dokumen ditolak (opsional)',
-        '',
+function openDocumentReview(id: number, status: 'accepted' | 'rejected'): void {
+    documentReviewId.value = id;
+    documentReview.status = status;
+    documentReview.notes = '';
+    documentReview.clearErrors();
+}
+function reviewDocument(): void {
+    if (documentReviewId.value === null) return;
+    documentReview.patch(
+        `/admin/registrations/${props.registration.id}/documents/${documentReviewId.value}/review`,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                documentReviewId.value = null;
+                documentReview.reset();
+            },
+        },
     );
-    if (notes === null) return;
-    useForm({ status, notes }).patch(
-        `/admin/registrations/${props.registration.id}/documents/${id}/review`,
-        { preserveScroll: true },
-    );
+}
+function setDocumentReviewOpen(open: boolean): void {
+    if (!open) documentReviewId.value = null;
 }
 function securityLabel(status: string): string {
     return (
@@ -210,6 +234,22 @@ function securityLabel(status: string): string {
                 Metadata dipisahkan dari hasil tinjauan manual. Berkas tanpa
                 hasil pemindaian aman tetap terkunci.
             </p>
+            <p
+                v-if="
+                    registration.event.year === 2027 &&
+                    registration.documents.some(
+                        (document) =>
+                            document.requirement === 'Surat Delegasi Sekolah',
+                    )
+                "
+                class="mt-3 border-l-4 border-brand-gold bg-brand-lavender/40 p-3 text-sm leading-6"
+            >
+                Sebelum menerima Surat Delegasi Sekolah, cocokkan seluruh nama
+                anggota dengan surat resmi dari sekolah masing-masing. Periksa
+                identitas sekolah, lomba, guru pendamping, dan pengesahan
+                pejabat sekolah. Tinjauan dokumen pendaftaran hanya mencakup
+                Surat Delegasi Sekolah.
+            </p>
             <p v-if="!registration.documents.length" class="mt-3">
                 Tidak ada dokumen.
             </p>
@@ -292,7 +332,7 @@ function securityLabel(status: string): string {
                             "
                             type="button"
                             class="min-h-11 border-2 border-brand-ink px-3 py-2 font-bold"
-                            @click="reviewDocument(doc.id, 'accepted')"
+                            @click="openDocumentReview(doc.id, 'accepted')"
                         >
                             Tandai sesuai
                         </button>
@@ -303,7 +343,7 @@ function securityLabel(status: string): string {
                             "
                             type="button"
                             class="min-h-11 border-2 border-brand-ink px-3 py-2 font-bold"
-                            @click="reviewDocument(doc.id, 'rejected')"
+                            @click="openDocumentReview(doc.id, 'rejected')"
                         >
                             Minta perbaikan
                         </button>
@@ -313,77 +353,147 @@ function securityLabel(status: string): string {
         </section>
         <section
             v-if="reviewActionsAvailable"
-            class="grid gap-4 xl:grid-cols-3"
+            class="border-2 border-brand-ink bg-white p-5"
+            aria-labelledby="decision-heading"
         >
-            <form
-                class="border-2 border-brand-ink bg-[#e8f4e9] p-5"
-                @submit.prevent="approve"
+            <h2 id="decision-heading" class="font-display text-xl">
+                Keputusan administrasi
+            </h2>
+            <p class="mt-2 text-sm">
+                Periksa data tim, guru pendamping, dan hasil tinjauan dokumen
+                sebelum mengambil keputusan. Nomor pendaftaran bukan bukti
+                persetujuan.
+            </p>
+            <p
+                v-if="$page.props.errors.registration"
+                class="mt-3 text-sm font-semibold text-red-800"
+                role="alert"
             >
-                <h2 class="font-display text-lg">Setujui</h2>
-                <p class="my-3 text-sm">
-                    Pastikan kelengkapan data dan dokumen sesuai ketentuan yang
-                    disetujui.
-                </p>
+                {{ $page.props.errors.registration }}
+            </p>
+            <div class="mt-4 flex flex-wrap gap-3">
                 <button
-                    class="min-h-11 border-2 border-brand-ink bg-white px-3 font-bold"
+                    type="button"
+                    class="min-h-11 border-2 border-brand-ink bg-[#e8f4e9] px-4 font-bold"
+                    @click="approvalOpen = true"
                 >
                     Setujui pendaftaran
                 </button>
-            </form>
-            <form
-                v-if="revisionActionAvailable"
-                class="border-2 border-brand-ink bg-brand-lavender p-5"
-                @submit.prevent="
-                    revision.post(
-                        `/admin/registrations/${registration.id}/revision`,
-                    )
-                "
-            >
-                <h2 class="font-display text-lg">Minta revisi</h2>
-                <label class="mt-3 grid gap-1 text-sm font-semibold"
-                    >Instruksi untuk peserta<textarea
-                        v-model="revision.instructions"
-                        class="min-h-28 border-2 border-brand-ink bg-white p-2"
-                        minlength="10"
-                        maxlength="3000"
-                        required
-                    />
-                </label>
-                <p class="text-sm text-red-800">
-                    {{ revision.errors.instructions }}
-                </p>
                 <button
-                    class="mt-3 min-h-11 border-2 border-brand-ink bg-white px-3 font-bold"
+                    v-if="revisionActionAvailable"
+                    type="button"
+                    class="min-h-11 border-2 border-brand-ink bg-brand-lavender px-4 font-bold"
+                    @click="revisionOpen = true"
                 >
-                    Kirim instruksi revisi
+                    Minta revisi
                 </button>
-            </form>
-            <form
-                class="border-2 border-brand-ink bg-[#fff0ed] p-5"
-                @submit.prevent="reject"
-            >
-                <h2 class="font-display text-lg">Tolak pendaftaran</h2>
-                <label class="mt-3 grid gap-1 text-sm font-semibold"
-                    >Alasan (catatan internal)<textarea
-                        v-model="rejection.reason"
-                        class="min-h-28 border-2 border-brand-ink bg-white p-2"
-                        minlength="10"
-                        maxlength="3000"
-                        required
-                    />
-                </label>
-                <p class="text-sm text-red-800">
-                    {{ rejection.errors.reason }}
-                </p>
                 <button
-                    class="mt-3 min-h-11 border-2 border-brand-ink bg-white px-3 font-bold"
+                    type="button"
+                    class="min-h-11 border-2 border-brand-ink bg-[#fff0ed] px-4 font-bold"
+                    @click="rejectionOpen = true"
                 >
                     Tolak pendaftaran
                 </button>
-            </form>
+            </div>
         </section>
         <p v-else class="border-2 border-brand-ink bg-brand-lavender p-4">
             Tindakan tinjauan saat ini ditahan: {{ reviewBlockReason }}
         </p>
+        <ConfirmActionDialog
+            v-model:open="approvalOpen"
+            title="Setujui pendaftaran?"
+            description="Pastikan data dan dokumen telah diperiksa. Persetujuan akan mengubah status pendaftaran dan memberi tahu peserta."
+            confirm-label="Ya, setujui"
+            :processing="approval.processing"
+            @confirm="approve"
+        >
+            <FormValidationSummary :errors="approval.errors" />
+        </ConfirmActionDialog>
+        <ConfirmActionDialog
+            v-model:open="revisionOpen"
+            title="Minta revisi pendaftaran?"
+            description="Instruksi akan ditampilkan kepada peserta. Revisi hanya tersedia sesuai batas waktu yang disetujui."
+            confirm-label="Kirim instruksi"
+            :processing="revision.processing"
+            :confirm-disabled="revision.instructions.trim().length < 10"
+            @confirm="requestRevision"
+        >
+            <FormValidationSummary :errors="revision.errors" />
+            <label class="grid gap-1 text-sm font-semibold"
+                >Instruksi untuk peserta<textarea
+                    v-model="revision.instructions"
+                    class="min-h-28 border-2 border-brand-ink bg-white p-2"
+                    minlength="10"
+                    maxlength="3000"
+                />
+            </label>
+            <p
+                v-if="revision.errors.instructions"
+                class="text-sm text-red-800"
+                role="alert"
+            >
+                {{ revision.errors.instructions }}
+            </p>
+        </ConfirmActionDialog>
+        <ConfirmActionDialog
+            v-model:open="rejectionOpen"
+            title="Tolak pendaftaran?"
+            description="Alasan penolakan dicatat untuk penanganan administrasi. Keputusan akan mengubah status pendaftaran."
+            confirm-label="Ya, tolak"
+            :processing="rejection.processing"
+            :confirm-disabled="rejection.reason.trim().length < 10"
+            destructive
+            @confirm="reject"
+        >
+            <FormValidationSummary :errors="rejection.errors" />
+            <label class="grid gap-1 text-sm font-semibold"
+                >Alasan (catatan internal)<textarea
+                    v-model="rejection.reason"
+                    class="min-h-28 border-2 border-brand-ink bg-white p-2"
+                    minlength="10"
+                    maxlength="3000"
+                />
+            </label>
+            <p
+                v-if="rejection.errors.reason"
+                class="text-sm text-red-800"
+                role="alert"
+            >
+                {{ rejection.errors.reason }}
+            </p>
+        </ConfirmActionDialog>
+        <ConfirmActionDialog
+            :open="documentReviewId !== null"
+            :title="
+                documentReview.status === 'accepted'
+                    ? 'Tandai dokumen sesuai?'
+                    : 'Minta perbaikan dokumen?'
+            "
+            description="Keputusan ini dicatat dalam riwayat tinjauan. Pemeriksaan keamanan berkas harus sudah selesai."
+            confirm-label="Simpan tinjauan"
+            :processing="documentReview.processing"
+            @update:open="setDocumentReviewOpen"
+            @confirm="reviewDocument"
+        >
+            <FormValidationSummary :errors="documentReview.errors" />
+            <label class="grid gap-1 text-sm font-semibold"
+                >Catatan tinjauan (opsional)<textarea
+                    v-model="documentReview.notes"
+                    class="min-h-24 border-2 border-brand-ink bg-white p-2"
+                    maxlength="2000"
+                />
+            </label>
+            <p
+                v-if="
+                    documentReview.errors.notes || documentReview.errors.status
+                "
+                class="text-sm text-red-800"
+                role="alert"
+            >
+                {{
+                    documentReview.errors.notes || documentReview.errors.status
+                }}
+            </p>
+        </ConfirmActionDialog>
     </section>
 </template>

@@ -13,35 +13,36 @@ const flash = computed(
     () => (page.props.flash as { status?: string } | undefined)?.status,
 );
 const navigation = [
-    { label: 'Ringkasan', href: '/admin', group: 'Ikhtisar' },
-    { label: 'Edisi acara', href: '/admin/events', group: 'Pengelolaan acara' },
+    { label: 'Ringkasan', href: '/admin', group: 'Workspace' },
+    { label: 'Pendaftaran', href: '/admin/registrations', group: 'Workspace' },
+    { label: 'Edisi acara', href: '/admin/events', group: 'Manajemen Acara' },
     {
-        label: 'Perlombaan',
+        label: 'Kompetisi',
         href: '/admin/competitions',
-        group: 'Pengelolaan acara',
+        group: 'Manajemen Acara',
     },
     {
         label: 'Persyaratan',
         href: '/admin/requirements',
-        group: 'Pengelolaan acara',
+        group: 'Manajemen Acara',
     },
     {
-        label: 'Jadwal kegiatan',
+        label: 'Timeline',
         href: '/admin/timelines',
-        group: 'Pengelolaan acara',
+        group: 'Konten',
     },
     {
         label: 'Pengumuman',
         href: '/admin/announcements',
-        group: 'Pengelolaan acara',
+        group: 'Konten',
     },
     {
-        label: 'Sponsor & Partner',
+        label: 'Partner',
         href: '/admin/partners',
-        group: 'Pengelolaan acara',
+        group: 'Konten',
     },
-    { label: 'Pendaftaran', href: '/admin/registrations', group: 'Peserta' },
     { label: 'Riwayat aktivitas', href: '/admin/activity', group: 'Sistem' },
+    { label: 'Pengaturan', href: '/settings/profile', group: 'Sistem' },
 ];
 const active = (href: string) =>
     href === '/admin' ? page.url === href : page.url.startsWith(href);

@@ -218,7 +218,7 @@ class RegistrationController extends Controller
     {
         $this->authorize($status === RegistrationStatus::Approved ? 'approve' : 'reject', $registration);
         DB::transaction(function () use ($registration, $request, $status, $note, $privateStorage): void {
-            $competition = Competition::query()->lockForUpdate()->findOrFail($registration->competition_id);
+            $competition = Competition::query()->with('event')->lockForUpdate()->findOrFail($registration->competition_id);
             $locked = Registration::query()->lockForUpdate()->findOrFail($registration->id);
             if ($locked->status !== RegistrationStatus::Submitted) {
                 throw ValidationException::withMessages(['registration' => 'Pendaftaran ini sudah ditinjau atau tidak berada dalam antrean verifikasi.']);
@@ -231,6 +231,16 @@ class RegistrationController extends Controller
                 $privateDisk = $privateStorage?->disk();
                 if ($documents->isEmpty() || $privateDisk === null || $documents->contains(fn (RegistrationDocument $document): bool => $document->disk !== $privateStorage->name() || $document->upload_status !== 'uploaded' || $document->security_status !== 'clean' || ! $privateDisk->exists($document->file_path))) {
                     throw ValidationException::withMessages(['registration' => 'Persetujuan ditahan sampai dokumen yang dikirim memiliki status pemeriksaan keamanan aman.']);
+                }
+                if ($competition->event?->year === 2027) {
+                    $delegation = $competition->requirements()->where('name', 'Surat Delegasi Sekolah')->first();
+                    $letter = $delegation === null ? null : $locked->documents()
+                        ->where('competition_requirement_id', $delegation->id)
+                        ->whereNull('registration_member_id')
+                        ->first();
+                    if ($letter?->review_status !== DocumentReviewStatus::Accepted->value) {
+                        throw ValidationException::withMessages(['registration' => 'Surat Delegasi Sekolah harus diverifikasi dan diterima panitia sebelum pendaftaran disetujui.']);
+                    }
                 }
             }
             if ($status === RegistrationStatus::RevisionRequired && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->isPast())) {

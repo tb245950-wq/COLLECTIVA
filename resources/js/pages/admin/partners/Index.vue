@@ -4,6 +4,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import PartnerShowcase from '@/components/public/PartnerShowcase.vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
 type Category = {
     id: number;
     name: string;
@@ -163,15 +164,37 @@ function savePartner() {
         },
     );
 }
-function remove(kind: 'partners' | 'categories', row: Partner | Category) {
-    if (window.confirm(`Hapus ${row.name} dari edisi ini?`))
-        router.delete(`${base.value}/${kind}/${row.id}`, {
+const pendingRemoval = ref<{
+    kind: 'partners' | 'categories';
+    row: Partner | Category;
+} | null>(null);
+const removing = ref(false);
+function remove(
+    kind: 'partners' | 'categories',
+    row: Partner | Category,
+): void {
+    pendingRemoval.value = { kind, row };
+}
+function confirmRemoval(): void {
+    if (!pendingRemoval.value) return;
+    removing.value = true;
+    router.delete(
+        `${base.value}/${pendingRemoval.value.kind}/${pendingRemoval.value.row.id}`,
+        {
             preserveScroll: true,
             onSuccess: () => {
+                pendingRemoval.value = null;
                 editCategory();
                 editPartner();
             },
-        });
+            onFinish: () => {
+                removing.value = false;
+            },
+        },
+    );
+}
+function setRemovalOpen(open: boolean): void {
+    if (!open) pendingRemoval.value = null;
 }
 </script>
 <template>
@@ -496,6 +519,16 @@ function remove(kind: 'partners' | 'categories', row: Partner | Category) {
                 Tambahkan kategori untuk mengunggah logo partner pertama.
             </p>
         </template>
+        <ConfirmActionDialog
+            :open="pendingRemoval !== null"
+            title="Hapus data partner?"
+            :description="`Hapus ${pendingRemoval?.row.name ?? 'data ini'} dari edisi terpilih? Periksa dampaknya pada tampilan publik sebelum melanjutkan.`"
+            confirm-label="Ya, hapus"
+            :processing="removing"
+            destructive
+            @update:open="setRemovalOpen"
+            @confirm="confirmRemoval"
+        />
     </section>
 </template>
 <style scoped>

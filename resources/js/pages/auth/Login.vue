@@ -95,9 +95,6 @@ defineProps<{
                 {{ processing ? 'Sedang masuk…' : 'Masuk sekarang' }}
                 <ArrowRight v-if="!processing" :size="17" aria-hidden="true" />
             </Button>
-            <p class="text-center text-xs text-muted-foreground">
-                Sesi berakhir setelah 10 menit tanpa aktivitas.
-            </p>
         </div>
 
         <div

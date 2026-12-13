@@ -90,6 +90,47 @@ const dateLabel = (value: string | null, includeTime = false) => {
 
     <div class="space-y-8">
         <section
+            v-if="actionRequired.length"
+            aria-labelledby="next-action-heading"
+            class="border-2 border-brand-deep-purple bg-white p-5 shadow-brutal sm:p-6"
+        >
+            <p class="text-sm font-bold text-brand-purple uppercase">
+                Langkah berikutnya
+            </p>
+            <h2
+                id="next-action-heading"
+                class="mt-1 font-display text-xl text-brand-deep-purple"
+            >
+                {{
+                    actionRequired[0].status === 'revision_required'
+                        ? 'Perbaiki pendaftaranmu'
+                        : 'Lanjutkan pendaftaranmu'
+                }}
+            </h2>
+            <p class="mt-2 text-sm">
+                {{ actionRequired[0].competition.name }} · Edisi
+                {{ actionRequired[0].eventYear }}
+            </p>
+            <p
+                v-if="actionRequired[0].actionBlockedReason"
+                class="mt-3 text-sm"
+                role="status"
+            >
+                {{ actionRequired[0].actionBlockedReason }}
+            </p>
+            <Link
+                v-else-if="actionRequired[0].canContinue"
+                :href="`/registrations/${actionRequired[0].id}/edit`"
+                class="public-button public-button--gold mt-4 inline-flex"
+            >
+                {{
+                    actionRequired[0].status === 'revision_required'
+                        ? 'Perbaiki sekarang'
+                        : 'Lanjutkan draf'
+                }}
+            </Link>
+        </section>
+        <section
             class="grid items-center gap-4 overflow-hidden border-l-4 border-brand-gold bg-brand-deep-purple p-6 text-white sm:p-8 lg:grid-cols-[minmax(0,1fr)_10rem] lg:p-10"
         >
             <div class="max-w-3xl min-w-0">

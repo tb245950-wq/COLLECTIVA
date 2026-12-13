@@ -32,6 +32,19 @@ const props = defineProps<{
         q?: string;
     };
 }>();
+const activeFilters = () =>
+    [
+        props.filters.event
+            ? `Edisi: ${props.events.find((item) => item.id === Number(props.filters.event))?.year ?? props.filters.event}`
+            : null,
+        props.filters.competition
+            ? `Lomba: ${props.competitions.find((item) => item.id === Number(props.filters.competition))?.name ?? props.filters.competition}`
+            : null,
+        props.filters.status
+            ? `Status: ${registrationStatusLabel(props.filters.status)}`
+            : null,
+        props.filters.q ? `Cari: ${props.filters.q}` : null,
+    ].filter((value): value is string => Boolean(value));
 function updateFilters(event: Event): void {
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const params = Object.fromEntries(form.entries());
@@ -64,7 +77,7 @@ function date(value: string | null): string {
         </header>
         <form
             class="grid gap-3 border-2 border-brand-ink bg-white p-4 sm:grid-cols-2 xl:grid-cols-5"
-            @change="updateFilters"
+            @submit.prevent="updateFilters"
         >
             <label class="grid gap-1 text-sm font-semibold"
                 >Edisi<select
@@ -131,6 +144,24 @@ function date(value: string | null): string {
                 Terapkan filter
             </button>
         </form>
+        <div
+            v-if="activeFilters().length"
+            class="flex flex-wrap items-center gap-2 text-sm"
+            aria-label="Filter aktif"
+        >
+            <span class="font-bold">Filter aktif:</span>
+            <span
+                v-for="label in activeFilters()"
+                :key="label"
+                class="rounded-full bg-brand-lavender px-3 py-1"
+                >{{ label }}</span
+            >
+            <Link
+                href="/admin/registrations"
+                class="min-h-11 px-2 py-2 font-bold underline underline-offset-4"
+                >Hapus semua filter</Link
+            >
+        </div>
         <p
             v-if="!registrations.data.length"
             class="border-2 border-brand-ink bg-white p-6"

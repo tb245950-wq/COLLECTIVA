@@ -174,6 +174,16 @@ const statusLabel = (status: string) =>
             v-if="registration.status === 'revision_required'"
             :notes="registration.reviewNotes"
         />
+        <Link
+            v-if="editable"
+            :href="`/registrations/${registration.id}/edit`"
+            class="public-button public-button--gold inline-flex"
+            >{{
+                registration.status === 'revision_required'
+                    ? 'Perbaiki pendaftaran'
+                    : 'Lanjutkan draf'
+            }}</Link
+        >
 
         <div
             v-if="registration.actionBlockedReason"
@@ -461,16 +471,6 @@ const statusLabel = (status: string) =>
         </section>
 
         <div class="flex flex-wrap gap-3">
-            <Link
-                v-if="editable"
-                :href="`/registrations/${registration.id}/edit`"
-                class="public-button public-button--gold"
-                >{{
-                    registration.status === 'revision_required'
-                        ? 'Perbaiki pendaftaran'
-                        : 'Lanjutkan draf'
-                }}</Link
-            >
             <Link
                 href="/registrations"
                 class="public-button public-button--secondary"
