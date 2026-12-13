@@ -90,7 +90,7 @@ class Competition extends Model
     /**
      * Check whether registration settings are complete; this does not authorize or open registration.
      */
-    public function hasCompleteRegistrationConfiguration(): bool
+    public function hasCompleteRegistrationConfiguration(bool $allowUnconfirmedRequirements = false): bool
     {
         if (
             $this->registration_type === null
@@ -108,7 +108,7 @@ class Competition extends Model
             return false;
         }
 
-        if (! $this->eligibility_configured || empty($this->eligible_school_levels) || $this->duplicate_registration_policy === 'unconfigured' || ! $this->registration_requirements_confirmed) {
+        if (! $this->eligibility_configured || empty($this->eligible_school_levels) || $this->duplicate_registration_policy === 'unconfigured' || (! $this->registration_requirements_confirmed && ! $allowUnconfirmedRequirements)) {
             return false;
         }
 

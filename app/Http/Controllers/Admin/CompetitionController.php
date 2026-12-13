@@ -9,6 +9,9 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminAudit;
 use App\Models\Competition;
 use App\Models\Event;
+use App\Services\RegistrationAvailability;
+use App\Support\LocalSyntheticRegistration;
+use App\Support\RegistrationLaunchGate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -103,6 +106,38 @@ class CompetitionController extends Controller
         });
 
         return back()->with('status', 'Perlombaan dikembalikan menjadi draf.');
+    }
+
+    public function activateRegistration(Request $request, Competition $competition, RegistrationAvailability $availability, RegistrationLaunchGate $gate, LocalSyntheticRegistration $synthetic): RedirectResponse
+    {
+        $this->authorize('update', $competition);
+        abort_if($synthetic->enabled() || ! $gate->accountCreationAllowed(), 422, 'Gerbang kebijakan pendaftaran belum lengkap.');
+        DB::transaction(function () use ($request, $competition, $availability): void {
+            $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
+            abort_unless($locked->event?->year === 2027 && $locked->event->registration_privacy_approved
+                && $locked->status === CompetitionStatus::Published && ! $locked->registration_enabled, 422);
+            $locked->registration_enabled = true;
+            $state = $availability->forCompetition($locked);
+            abort_if(! $state['available'] && $state['status'] !== 'Belum dibuka', 422, $state['reason'] ?? 'Pendaftaran belum siap.');
+            $locked->save();
+            $this->audit($request, 'competition.registration_activated', $locked);
+        });
+
+        return back()->with('status', 'Pendaftaran lomba diaktifkan sesuai periode yang disetujui.');
+    }
+
+    public function deactivateRegistration(Request $request, Competition $competition): RedirectResponse
+    {
+        $this->authorize('update', $competition);
+        DB::transaction(function () use ($request, $competition): void {
+            $locked = Competition::query()->lockForUpdate()->findOrFail($competition->id);
+            abort_unless($locked->registration_enabled, 422);
+            $locked->registration_enabled = false;
+            $locked->save();
+            $this->audit($request, 'competition.registration_deactivated', $locked);
+        });
+
+        return back()->with('status', 'Pendaftaran lomba ditutup. Riwayat peserta tetap tersimpan.');
     }
 
     /** @return array<string, mixed> */

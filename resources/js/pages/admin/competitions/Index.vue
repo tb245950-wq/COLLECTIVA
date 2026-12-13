@@ -38,6 +38,7 @@ type CompetitionRow = {
     status: string;
     sort_order: number;
     registrations_count: number;
+    registration_enabled: boolean;
     event: EventOption;
 };
 const props = defineProps<{
@@ -128,6 +129,19 @@ function transition(item: CompetitionRow, action: 'publish' | 'unpublish') {
     )
         return;
     useForm({}).post(`/admin/competitions/${item.id}/${action}`);
+}
+function registrationActivation(item: CompetitionRow, activate: boolean) {
+    if (
+        !window.confirm(
+            activate
+                ? `Aktifkan pendaftaran ${item.name} setelah semua gerbang disetujui?`
+                : `Tutup pendaftaran ${item.name}? Riwayat peserta tetap tersimpan.`,
+        )
+    )
+        return;
+    useForm({}).post(
+        `/admin/competitions/${item.id}/${activate ? 'activate-registration' : 'deactivate-registration'}`,
+    );
 }
 function filter(event: Event): void {
     router.get(
@@ -429,6 +443,25 @@ function filter(event: Event): void {
                         @click="transition(item, 'unpublish')"
                     >
                         Tarik publikasi
+                    </button>
+                    <button
+                        v-if="
+                            item.event.year === 2027 &&
+                            item.status === 'published'
+                        "
+                        class="min-h-11 border-2 border-brand-ink bg-brand-gold px-3 font-bold"
+                        @click="
+                            registrationActivation(
+                                item,
+                                !item.registration_enabled,
+                            )
+                        "
+                    >
+                        {{
+                            item.registration_enabled
+                                ? 'Tutup pendaftaran'
+                                : 'Aktifkan pendaftaran'
+                        }}
                     </button>
                 </div>
             </div>

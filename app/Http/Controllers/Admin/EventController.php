@@ -6,6 +6,8 @@ use App\Enums\EventStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAudit;
 use App\Models\Event;
+use App\Support\LocalSyntheticRegistration;
+use App\Support\RegistrationLaunchGate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -87,6 +89,27 @@ class EventController extends Controller
         });
 
         return back()->with('status', 'Event dikembalikan menjadi draf.');
+    }
+
+    public function approveRegistrationPrivacy(Request $request, Event $event, RegistrationLaunchGate $gate, LocalSyntheticRegistration $synthetic): RedirectResponse
+    {
+        $this->authorize('update', $event);
+        abort_if($synthetic->enabled() || ! $gate->accountCreationAllowed(), 422, 'Persetujuan kebijakan dan pemrosesan data peserta belum lengkap.');
+        DB::transaction(function () use ($request, $event, $gate): void {
+            $locked = Event::query()->lockForUpdate()->findOrFail($event->id);
+            abort_unless($locked->year === 2027 && $locked->status === EventStatus::Published && ! $locked->registration_privacy_approved, 422);
+            $locked->registration_privacy_approved = true;
+            $locked->save();
+            AdminAudit::create([
+                'user_id' => $request->user()->id,
+                'action' => 'event.registration_privacy_approved',
+                'subject_type' => Event::class,
+                'subject_id' => $locked->id,
+                'metadata' => ['privacy_policy_version' => $gate->policyVersion(), 'terms_version' => $gate->termsVersion()],
+            ]);
+        });
+
+        return back()->with('status', 'Kesiapan kebijakan edisi dicatat. Pendaftaran lomba tetap perlu diaktifkan terpisah.');
     }
 
     private function audit(Request $request, string $action, Event $event): void

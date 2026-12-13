@@ -5,6 +5,7 @@ import FestivalPrint from '@/components/FestivalPrint.vue';
 import { ArrowLeft } from '@lucide/vue';
 import '../../../css/auth.css';
 import { home } from '@/routes';
+import LocalTestingNotice from '@/components/LocalTestingNotice.vue';
 
 defineProps<{
     title?: string;
@@ -17,6 +18,7 @@ defineProps<{
         ><meta head-key="robots" name="robots" content="noindex,nofollow"
     /></Head>
     <div class="festival-auth">
+        <LocalTestingNotice />
         <header class="auth-masthead">
             <Link :href="home()" aria-label="PLAI COLLECTIVA, beranda"
                 ><BrandWordmark
