@@ -1,3 +1,5 @@
+FROM postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 AS postgres-tools
+
 FROM php:8.4-fpm-bookworm AS php-base
 
 RUN set -eux; \
@@ -42,6 +44,7 @@ FROM php-base AS app
 ARG RELEASE_REVISION
 LABEL org.opencontainers.image.revision=$RELEASE_REVISION
 WORKDIR /var/www/html
+COPY --from=postgres-tools /usr/lib/postgresql/17/bin/pg_restore /usr/local/bin/pg_restore
 COPY --from=builder /var/www/html/app ./app
 COPY --from=builder /var/www/html/artisan ./artisan
 COPY --from=builder /var/www/html/bootstrap ./bootstrap
@@ -64,7 +67,9 @@ RUN set -eu; \
     chmod 0555 /usr/local/bin/collectiva-entrypoint /usr/local/bin/collectiva-prepare; \
     mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs; \
     chown -R www-data:www-data storage; \
-    php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") ? 0 : 1);'
+    php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") ? 0 : 1);'; \
+    pg_restore --version | grep -Eq '^pg_restore \(PostgreSQL\) 17\.'; \
+    ! ldd /usr/local/bin/pg_restore | grep -q 'not found'
 USER www-data
 ENTRYPOINT ["/usr/local/bin/collectiva-entrypoint"]
 CMD ["php-fpm", "-F"]
