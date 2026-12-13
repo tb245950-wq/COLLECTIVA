@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CompetitionStatus;
 use App\Enums\EventStatus;
+use App\Enums\RequirementScope;
 use App\Enums\RequirementType;
 use App\Models\Competition;
 use App\Services\Documents\DocumentScanner;
@@ -63,17 +64,20 @@ class RegistrationAvailability
             return $this->unavailable('Aturan penggunaan kapasitas terbatas belum dikonfigurasi.');
         }
 
-        if ($competition->registration_opens_at->isFuture()) {
-            return $this->unavailable('Pendaftaran belum dibuka.', 'Belum dibuka');
-        }
-
-        if ($competition->registration_closes_at->lessThanOrEqualTo(now())) {
-            return $this->unavailable('Periode pendaftaran telah berakhir.', 'Pendaftaran ditutup');
-        }
-
         $requirements = $competition->relationLoaded('requirements')
             ? $competition->requirements
             : $competition->requirements()->get();
+
+        if ($event->year === 2027 && ! $synthetic) {
+            $delegation = $requirements->where('name', 'Surat Delegasi Sekolah');
+            $letter = $delegation->first();
+            if ($delegation->count() !== 1 || $letter?->type !== RequirementType::Document
+                || $letter->applies_to !== RequirementScope::Registration || ! $letter->is_required
+                || $letter->allowed_mime_types !== ['application/pdf']
+                || $letter->maximum_file_size_kb === null || $letter->group_key !== null) {
+                return $this->unavailable('Persyaratan Surat Delegasi Sekolah belum dikonfigurasi sebagai PDF wajib.');
+            }
+        }
 
         foreach ($requirements as $requirement) {
             if ($requirement->is_required && $requirement->type === RequirementType::Declaration) {
@@ -97,6 +101,14 @@ class RegistrationAvailability
 
         if (! $this->documentScanner->isAvailable() && $requirements->contains(fn ($requirement): bool => $requirement->type === RequirementType::Document && $requirement->is_required)) {
             return $this->unavailable('Pemeriksaan keamanan dokumen belum tersedia. Pendaftaran menunggu kesiapan pemindai malware.');
+        }
+
+        if ($competition->registration_opens_at->isFuture()) {
+            return $this->unavailable('Pendaftaran belum dibuka.', 'Belum dibuka');
+        }
+
+        if ($competition->registration_closes_at->lessThanOrEqualTo(now())) {
+            return $this->unavailable('Periode pendaftaran telah berakhir.', 'Pendaftaran ditutup');
         }
 
         return ['available' => true, 'status' => 'Pendaftaran dibuka', 'reason' => null];

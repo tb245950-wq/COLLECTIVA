@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
+import FormValidationSummary from '@/components/FormValidationSummary.vue';
 defineOptions({ layout: AdminLayout });
 type Option = {
     id: number;
@@ -87,7 +90,35 @@ function endpoint(kind: string): string {
           ? '/admin/timelines'
           : '/admin/announcements';
 }
+const statusLabel = (value: string): string =>
+    value === 'published'
+        ? 'Dipublikasikan'
+        : value === 'draft'
+          ? 'Draf'
+          : 'Status tidak diketahui';
+const requirementTypeLabel = (value: string): string =>
+    value === 'document'
+        ? 'Dokumen'
+        : value === 'information'
+          ? 'Informasi'
+          : 'Persyaratan';
+const scopeLabel = (value: string): string =>
+    ({
+        registration: 'Pendaftaran',
+        participant: 'Peserta',
+        member: 'Anggota',
+        advisor: 'Guru pendamping',
+        substitute: 'Cadangan',
+    })[value] ?? 'Cakupan lain';
+const pendingAnnouncement = ref<Item | 'create' | null>(null);
 function submit(): void {
+    if (props.kind === 'announcements' && form.status === 'published') {
+        pendingAnnouncement.value = 'create';
+        return;
+    }
+    submitNow();
+}
+function submitNow(): void {
     form.transform((data) => ({
         ...data,
         competition_id:
@@ -99,6 +130,13 @@ function submit(): void {
     })).post(endpoint(props.kind));
 }
 function update(item: Item): void {
+    if (props.kind === 'announcements' && item.status === 'published') {
+        pendingAnnouncement.value = item;
+        return;
+    }
+    updateNow(item);
+}
+function updateNow(item: Item): void {
     const data = { ...item };
     if (props.kind === 'requirements')
         useForm({
@@ -142,6 +180,15 @@ function update(item: Item): void {
             published_at: item.published_at?.slice(0, 16) ?? '',
         }).patch(`/admin/announcements/${item.id}`);
 }
+function confirmAnnouncement(): void {
+    const pending = pendingAnnouncement.value;
+    pendingAnnouncement.value = null;
+    if (pending === 'create') submitNow();
+    else if (pending) updateNow(pending);
+}
+function setAnnouncementOpen(open: boolean): void {
+    if (!open) pendingAnnouncement.value = null;
+}
 function filter(event: Event): void {
     const formData = new FormData(event.currentTarget as HTMLFormElement);
     router.get(endpoint(props.kind), Object.fromEntries(formData.entries()), {
@@ -162,6 +209,17 @@ function filter(event: Event): void {
                 publikasi yang berlaku.
             </p>
         </header>
+        <p
+            v-if="filters.event"
+            class="border-l-4 border-brand-purple bg-brand-lavender/40 px-4 py-2 text-sm font-semibold"
+        >
+            Edisi yang dilihat:
+            {{
+                events.find((item) => item.id === Number(filters.event))
+                    ?.name ?? filters.event
+            }}
+        </p>
+        <FormValidationSummary :errors="$page.props.errors" />
         <form
             v-if="kind !== 'requirements'"
             class="grid gap-3 border-2 border-brand-ink bg-white p-5 shadow-brutal md:grid-cols-2"
@@ -491,10 +549,13 @@ function filter(event: Event): void {
                             (item.competition_id
                                 ? 'Perlombaan terkait'
                                 : 'Event umum')
-                        }}<span v-if="item.status"> · {{ item.status }}</span>
+                        }}<span v-if="item.status">
+                            · {{ statusLabel(item.status) }}</span
+                        >
                     </p>
                     <p v-if="item.type" class="text-sm">
-                        {{ item.type }} · {{ item.applies_to }} ·
+                        {{ requirementTypeLabel(item.type) }} ·
+                        {{ scopeLabel(item.applies_to ?? '') }} ·
                         {{ item.is_required ? 'Wajib' : 'Opsional' }}
                     </p>
                     <p v-if="item.starts_at" class="text-sm">
@@ -672,5 +733,13 @@ function filter(event: Event): void {
                 }}</Link
             >
         </nav>
+        <ConfirmActionDialog
+            :open="pendingAnnouncement !== null"
+            title="Publikasikan pengumuman?"
+            description="Konten berstatus dipublikasikan dapat segera tampil di website sesuai waktu publikasi. Periksa kembali judul, isi, dan edisi terkait."
+            confirm-label="Simpan dan publikasikan"
+            @update:open="setAnnouncementOpen"
+            @confirm="confirmAnnouncement"
+        />
     </section>
 </template>

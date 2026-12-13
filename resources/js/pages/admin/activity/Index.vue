@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import {
+    adminAuditActionLabel,
+    adminAuditSubjectLabel,
+} from '@/lib/adminAuditLabels';
 defineOptions({ layout: AdminLayout });
 defineProps<{
     activity: {
@@ -47,9 +51,14 @@ function date(value: string): string {
             class="flex flex-wrap justify-between gap-3 border-2 border-brand-ink bg-white p-4"
         >
             <div>
-                <p class="font-bold">{{ item.action }}</p>
+                <p class="font-bold">
+                    {{ adminAuditActionLabel(item.action) }}
+                </p>
                 <p>
-                    {{ item.actor }} · {{ item.subject }} #{{ item.subjectId }}
+                    {{ item.actor }} ·
+                    {{ adminAuditSubjectLabel(item.subject) }} #{{
+                        item.subjectId
+                    }}
                 </p>
             </div>
             <time>{{ date(item.createdAt) }}</time>

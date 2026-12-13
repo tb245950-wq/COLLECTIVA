@@ -13,14 +13,17 @@ use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Models\RegistrationDocument;
 use App\Models\RegistrationMember;
 use App\Models\User;
 use App\Notifications\RegistrationSubmittedNotification;
+use App\Services\Documents\DocumentScanner;
 use App\Services\RegistrationAvailability;
 use Database\Seeders\CompetitionBusinessRulesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -119,6 +122,15 @@ class CompetitionBusinessRulesTest extends TestCase
             'member_role' => MemberRole::Advisor,
             'sort_order' => 5,
         ]);
+
+        $delegation = $competition->requirements()->where('name', 'Surat Delegasi Sekolah')->sole();
+        Storage::fake('participant-private');
+        $document = RegistrationDocument::factory()->create([
+            'registration_id' => $registration->id,
+            'competition_id' => $competition->id,
+            'competition_requirement_id' => $delegation->id,
+        ]);
+        Storage::disk('participant-private')->put($document->file_path, "%PDF-1.7\nSynthetic school delegation test file\n%%EOF");
 
         $submitted = app(SubmitRegistration::class)->handle($registration);
 
@@ -229,7 +241,11 @@ class CompetitionBusinessRulesTest extends TestCase
 
     private function readyCompetition(Event $event, array $overrides = []): Competition
     {
-        return Competition::factory()->create(array_merge([
+        $scanner = \Mockery::mock(DocumentScanner::class);
+        $scanner->shouldReceive('isAvailable')->andReturn(true);
+        $this->app->instance(DocumentScanner::class, $scanner);
+
+        $competition = Competition::factory()->create(array_merge([
             'event_id' => $event->id,
             'status' => CompetitionStatus::Published,
             'registration_type' => RegistrationType::Team,
@@ -252,5 +268,16 @@ class CompetitionBusinessRulesTest extends TestCase
             'registration_opens_at' => now()->subHour(),
             'registration_closes_at' => now()->addDay(),
         ], $overrides));
+        CompetitionRequirement::factory()->create([
+            'competition_id' => $competition->id,
+            'name' => 'Surat Delegasi Sekolah',
+            'type' => 'document',
+            'applies_to' => 'registration',
+            'is_required' => true,
+            'allowed_mime_types' => ['application/pdf'],
+            'maximum_file_size_kb' => 10240,
+        ]);
+
+        return $competition;
     }
 }

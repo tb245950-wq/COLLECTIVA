@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import {
+    adminAuditActionLabel,
+    adminAuditSubjectLabel,
+} from '@/lib/adminAuditLabels';
 
 defineOptions({ layout: AdminLayout });
 type EventOption = { id: number; name: string; year: number; status: string };
@@ -51,6 +55,11 @@ function changeEvent(event: Event): void {
         { event: (event.target as HTMLSelectElement).value },
         { preserveState: true, replace: true },
     );
+}
+function queueHref(eventId: number | null): string {
+    const params = new URLSearchParams({ status: 'submitted' });
+    if (eventId) params.set('event', String(eventId));
+    return `/admin/registrations?${params.toString()}`;
 }
 </script>
 
@@ -124,12 +133,16 @@ function changeEvent(event: Event): void {
                     Menampilkan informasi tidak berarti pendaftaran dibuka.
                 </p>
                 <div class="mt-4 flex flex-wrap gap-3">
-                    <div class="rounded-xl bg-brand-lavender p-4">
+                    <Link
+                        :href="queueHref(selectedEventId)"
+                        class="rounded-xl bg-brand-lavender p-4 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
+                    >
                         <span class="block text-sm">Menunggu pemeriksaan</span
                         ><strong class="font-display text-2xl">{{
                             queueCount
                         }}</strong>
-                    </div>
+                        <span class="block text-sm">Buka antrean →</span>
+                    </Link>
                 </div>
                 <ul
                     v-if="readiness.length"
@@ -211,7 +224,8 @@ function changeEvent(event: Event): void {
                             ><strong>{{
                                 entry.user?.name ?? 'Administrator'
                             }}</strong>
-                            · {{ entry.action }} · {{ entry.subject_type }} #{{
+                            · {{ adminAuditActionLabel(entry.action) }} ·
+                            {{ adminAuditSubjectLabel(entry.subject_type) }} #{{
                                 entry.subject_id
                             }}</span
                         ><time class="text-sm text-slate-600">{{

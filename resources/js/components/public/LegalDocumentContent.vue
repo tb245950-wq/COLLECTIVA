@@ -18,76 +18,115 @@ defineProps<{
 </script>
 
 <template>
-    <article class="public-container public-section min-h-[60vh]">
-        <div class="max-w-5xl">
-            <p
-                class="mb-5 inline-flex rounded-full border-2 border-brand-deep-purple bg-brand-gold px-4 py-2 text-xs font-bold text-brand-deep-purple uppercase"
-            >
-                {{
-                    document.approved
-                        ? 'Berlaku'
-                        : 'Draf untuk peninjauan — belum disahkan'
-                }}
-            </p>
+    <article id="atas-dokumen" class="min-h-[60vh] bg-white">
+        <header
+            class="border-b-2 border-brand-deep-purple bg-brand-lavender/60"
+        >
+            <div class="public-container py-10 sm:py-14">
+                <div class="mb-7 h-2 w-16 bg-brand-gold" aria-hidden="true" />
+                <p
+                    class="mb-5 inline-flex rounded-full border-2 border-brand-deep-purple bg-white px-4 py-2 text-xs font-bold tracking-wide text-brand-deep-purple uppercase"
+                >
+                    {{
+                        document.approved
+                            ? 'Dokumen berlaku'
+                            : 'Draf untuk peninjauan — belum disahkan'
+                    }}
+                </p>
+                <!-- Markdown is rendered server-side with raw HTML stripped and unsafe links disabled. -->
+                <div
+                    class="legal-copy legal-intro max-w-3xl"
+                    v-html="document.introHtml"
+                />
+                <dl
+                    class="mt-7 flex flex-wrap gap-x-8 gap-y-3 border-t border-brand-deep-purple/20 pt-5 text-sm"
+                >
+                    <div>
+                        <dt class="font-semibold text-brand-ink/70">Versi</dt>
+                        <dd class="font-bold text-brand-deep-purple">
+                            {{ document.version }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="font-semibold text-brand-ink/70">
+                            Tanggal berlaku
+                        </dt>
+                        <dd class="font-bold text-brand-deep-purple">
+                            {{ document.effectiveDate }}
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+        </header>
 
-            <!-- Markdown is rendered server-side with raw HTML stripped and unsafe links disabled. -->
-            <div class="legal-copy legal-intro" v-html="document.introHtml" />
-
-            <p class="mt-5 text-sm font-semibold text-brand-deep-purple">
-                Versi {{ document.version }} · Tanggal berlaku:
-                {{ document.effectiveDate }}
-            </p>
-
+        <div
+            class="public-container grid min-w-0 gap-8 py-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-12 lg:py-14"
+        >
             <nav
                 v-if="document.sections.length"
                 aria-label="Daftar isi dokumen"
-                class="my-10 rounded-2xl border-2 border-brand-deep-purple bg-brand-lavender/60 p-5 sm:p-7"
+                class="min-w-0 self-start rounded-2xl border-2 border-brand-deep-purple bg-brand-lavender/40 p-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
             >
-                <h2 class="font-display text-xl text-brand-deep-purple">
+                <h2 class="font-display text-lg text-brand-deep-purple">
                     Daftar isi
                 </h2>
-                <ol class="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                <ol
+                    class="mt-4 grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-1"
+                >
                     <li v-for="section in document.sections" :key="section.id">
                         <a
                             :href="`#${section.id}`"
-                            class="inline-flex rounded text-brand-deep-purple underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                            class="block rounded-md px-2 py-2 leading-5 text-brand-deep-purple hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
                         >
-                            {{ section.number }}. {{ section.title }}
+                            <span class="font-bold text-brand-purple"
+                                >{{ section.number }}.</span
+                            >
+                            {{ section.title }}
                         </a>
                     </li>
                 </ol>
             </nav>
 
-            <div class="space-y-10">
-                <section
-                    v-for="section in document.sections"
-                    :id="section.id"
-                    :key="section.id"
-                    class="scroll-mt-24 border-b border-brand-lavender pb-9 last:border-b-0"
-                    :aria-labelledby="`${section.id}-title`"
-                >
-                    <h2
-                        :id="`${section.id}-title`"
-                        class="mb-5 font-display text-2xl leading-tight text-brand-deep-purple sm:text-3xl"
+            <div class="max-w-3xl min-w-0">
+                <div class="space-y-10">
+                    <section
+                        v-for="section in document.sections"
+                        :id="section.id"
+                        :key="section.id"
+                        class="scroll-mt-24 border-b border-brand-lavender pb-9 last:border-b-0"
+                        :aria-labelledby="`${section.id}-title`"
                     >
-                        {{ section.number }}. {{ section.title }}
-                    </h2>
-                    <div
-                        class="legal-copy overflow-x-auto"
-                        v-html="section.html"
-                    />
-                </section>
-            </div>
+                        <h2
+                            :id="`${section.id}-title`"
+                            class="mb-5 border-l-4 border-brand-gold pl-4 font-display text-2xl leading-tight text-brand-deep-purple sm:text-3xl"
+                        >
+                            {{ section.number }}. {{ section.title }}
+                        </h2>
+                        <div
+                            class="legal-copy overflow-x-auto"
+                            v-html="section.html"
+                        />
+                    </section>
+                </div>
 
-            <p class="mt-10 border-t-2 border-brand-deep-purple pt-6 text-sm">
-                Baca juga
-                <Link
-                    :href="otherHref"
-                    class="rounded font-bold text-brand-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                <footer
+                    class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t-2 border-brand-deep-purple pt-6 text-sm"
                 >
-                    {{ otherLabel }} </Link
-                >.
-            </p>
+                    <p>
+                        Baca juga
+                        <Link
+                            :href="otherHref"
+                            class="rounded font-bold text-brand-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                            >{{ otherLabel }}</Link
+                        >.
+                    </p>
+                    <a
+                        href="#atas-dokumen"
+                        class="rounded font-bold text-brand-deep-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                        >Kembali ke atas ↑</a
+                    >
+                </footer>
+            </div>
         </div>
     </article>
 </template>

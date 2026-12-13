@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import FormValidationSummary from '@/components/FormValidationSummary.vue';
 defineOptions({ layout: AdminLayout });
 type EventRow = {
     id: number;
@@ -46,25 +49,30 @@ function edit(row: EventRow) {
     });
     form.patch(`/admin/events/${row.id}`);
 }
-function publish(row: EventRow, action: 'publish' | 'unpublish') {
-    if (
-        !window.confirm(
-            action === 'publish'
-                ? `Publikasikan ${row.name}?`
-                : `Tarik ${row.name} dari publikasi?`,
-        )
-    )
-        return;
-    useForm({}).post(`/admin/events/${row.id}/${action}`);
+const pendingAction = ref<{
+    row: EventRow;
+    action: 'publish' | 'unpublish' | 'approve-registration-privacy';
+} | null>(null);
+const actionForm = useForm({});
+function publish(row: EventRow, action: 'publish' | 'unpublish'): void {
+    pendingAction.value = { row, action };
 }
-function approveRegistrationPrivacy(row: EventRow) {
-    if (
-        !window.confirm(
-            `Catat bahwa seluruh kebijakan privasi dan persetujuan untuk ${row.name} sudah disahkan? Pendaftaran lomba tetap tertutup.`,
-        )
-    )
-        return;
-    useForm({}).post(`/admin/events/${row.id}/approve-registration-privacy`);
+function approveRegistrationPrivacy(row: EventRow): void {
+    pendingAction.value = { row, action: 'approve-registration-privacy' };
+}
+function confirmAction(): void {
+    if (!pendingAction.value) return;
+    actionForm.post(
+        `/admin/events/${pendingAction.value.row.id}/${pendingAction.value.action}`,
+        {
+            onSuccess: () => {
+                pendingAction.value = null;
+            },
+        },
+    );
+}
+function setActionOpen(open: boolean): void {
+    if (!open) pendingAction.value = null;
 }
 const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
 </script>
@@ -80,6 +88,7 @@ const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
                 pendaftaran.
             </p>
         </header>
+        <FormValidationSummary :errors="$page.props.errors" />
         <form
             class="grid gap-3 border-2 border-brand-ink bg-white p-5 shadow-brutal md:grid-cols-2"
             @submit.prevent="create.post('/admin/events')"
@@ -158,8 +167,12 @@ const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
                         {{ event.name }} · {{ event.year }}
                     </h2>
                     <p class="mt-1 text-sm">
-                        {{ event.status }} ·
-                        {{ event.competitions_count }} perlombaan
+                        {{
+                            event.status === 'published'
+                                ? 'Dipublikasikan'
+                                : 'Draf'
+                        }}
+                        · {{ event.competitions_count }} perlombaan
                     </p>
                     <p class="mt-1 text-sm">
                         Kebijakan pendaftaran:
@@ -264,5 +277,28 @@ const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
                 }}</Link
             >
         </nav>
+        <ConfirmActionDialog
+            :open="pendingAction !== null"
+            :title="
+                pendingAction?.action === 'publish'
+                    ? 'Publikasikan edisi?'
+                    : pendingAction?.action === 'unpublish'
+                      ? 'Tarik publikasi edisi?'
+                      : 'Catat kesiapan kebijakan?'
+            "
+            :description="
+                pendingAction?.action === 'publish'
+                    ? 'Informasi edisi akan tampil publik; pendaftaran tetap tertutup.'
+                    : pendingAction?.action === 'unpublish'
+                      ? 'Informasi edisi tidak lagi tampil publik. Riwayat tetap tersimpan.'
+                      : 'Catat hanya setelah persetujuan resmi telah diverifikasi. Tindakan ini tidak membuka pendaftaran.'
+            "
+            confirm-label="Konfirmasi tindakan"
+            :processing="actionForm.processing"
+            @update:open="setActionOpen"
+            @confirm="confirmAction"
+        >
+            <FormValidationSummary :errors="actionForm.errors" />
+        </ConfirmActionDialog>
     </section>
 </template>

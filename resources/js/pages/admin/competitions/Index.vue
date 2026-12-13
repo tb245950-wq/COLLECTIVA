@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import FormValidationSummary from '@/components/FormValidationSummary.vue';
 defineOptions({ layout: AdminLayout });
 type EventOption = { id: number; name: string; year: number };
 type CompetitionRow = {
@@ -119,29 +122,40 @@ function save(item: CompetitionRow) {
         sort_order: item.sort_order,
     }).patch(`/admin/competitions/${item.id}`);
 }
-function transition(item: CompetitionRow, action: 'publish' | 'unpublish') {
-    if (
-        !window.confirm(
-            action === 'publish'
-                ? `Publikasikan informasi ${item.name}? Pendaftaran tetap tertutup.`
-                : `Tarik ${item.name} dari publikasi?`,
-        )
-    )
-        return;
-    useForm({}).post(`/admin/competitions/${item.id}/${action}`);
+const pendingAction = ref<{
+    item: CompetitionRow;
+    action:
+        | 'publish'
+        | 'unpublish'
+        | 'activate-registration'
+        | 'deactivate-registration';
+} | null>(null);
+const actionForm = useForm({});
+function transition(
+    item: CompetitionRow,
+    action: 'publish' | 'unpublish',
+): void {
+    pendingAction.value = { item, action };
 }
-function registrationActivation(item: CompetitionRow, activate: boolean) {
-    if (
-        !window.confirm(
-            activate
-                ? `Aktifkan pendaftaran ${item.name} setelah semua gerbang disetujui?`
-                : `Tutup pendaftaran ${item.name}? Riwayat peserta tetap tersimpan.`,
-        )
-    )
-        return;
-    useForm({}).post(
-        `/admin/competitions/${item.id}/${activate ? 'activate-registration' : 'deactivate-registration'}`,
+function registrationActivation(item: CompetitionRow, activate: boolean): void {
+    pendingAction.value = {
+        item,
+        action: activate ? 'activate-registration' : 'deactivate-registration',
+    };
+}
+function confirmAction(): void {
+    if (!pendingAction.value) return;
+    actionForm.post(
+        `/admin/competitions/${pendingAction.value.item.id}/${pendingAction.value.action}`,
+        {
+            onSuccess: () => {
+                pendingAction.value = null;
+            },
+        },
     );
+}
+function setActionOpen(open: boolean): void {
+    if (!open) pendingAction.value = null;
 }
 function filter(event: Event): void {
     router.get(
@@ -163,6 +177,17 @@ function filter(event: Event): void {
                 disetujui.
             </p>
         </header>
+        <p
+            v-if="filters.event"
+            class="border-l-4 border-brand-purple bg-brand-lavender/40 px-4 py-2 text-sm font-semibold"
+        >
+            Edisi yang dilihat:
+            {{
+                events.find((item) => item.id === Number(filters.event))
+                    ?.name ?? filters.event
+            }}
+        </p>
+        <FormValidationSummary :errors="$page.props.errors" />
         <form
             class="grid gap-3 border-2 border-brand-ink bg-white p-5 shadow-brutal md:grid-cols-2"
             @submit.prevent="form.post('/admin/competitions')"
@@ -712,5 +737,32 @@ function filter(event: Event): void {
                 }}</Link
             >
         </nav>
+        <ConfirmActionDialog
+            :open="pendingAction !== null"
+            :title="
+                pendingAction?.action === 'publish'
+                    ? 'Publikasikan kompetisi?'
+                    : pendingAction?.action === 'unpublish'
+                      ? 'Tarik publikasi kompetisi?'
+                      : pendingAction?.action === 'activate-registration'
+                        ? 'Aktifkan pendaftaran kompetisi?'
+                        : 'Tutup pendaftaran kompetisi?'
+            "
+            :description="
+                pendingAction?.action === 'activate-registration'
+                    ? 'Lakukan hanya setelah seluruh gerbang resmi disetujui. Server tetap memeriksa kesiapan sebelum aktivasi.'
+                    : pendingAction?.action === 'deactivate-registration'
+                      ? 'Pendaftaran baru akan ditutup; riwayat peserta tetap tersimpan.'
+                      : pendingAction?.action === 'publish'
+                        ? 'Informasi kompetisi tampil publik, tetapi pendaftaran tetap tertutup.'
+                        : 'Informasi kompetisi akan ditarik dari tampilan publik.'
+            "
+            confirm-label="Konfirmasi tindakan"
+            :processing="actionForm.processing"
+            @update:open="setActionOpen"
+            @confirm="confirmAction"
+        >
+            <FormValidationSummary :errors="actionForm.errors" />
+        </ConfirmActionDialog>
     </section>
 </template>

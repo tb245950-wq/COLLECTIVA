@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
+import { onUnmounted, ref, watch } from 'vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
 
 const props = defineProps<{
     registrationId: number;
@@ -22,6 +24,9 @@ const props = defineProps<{
         role: string;
     };
 }>();
+const emit = defineEmits<{ dirtyChange: [id: number, dirty: boolean] }>();
+const removeOpen = ref(false);
+const removing = ref(false);
 
 const form = useForm({
     fullName: props.member.fullName,
@@ -37,12 +42,29 @@ const form = useForm({
 const save = () =>
     form.patch(
         `/registrations/${props.registrationId}/members/${props.member.id}`,
+        { preserveScroll: true, onSuccess: () => form.defaults() },
     );
-const remove = () =>
+const remove = () => {
+    removing.value = true;
     router.delete(
         `/registrations/${props.registrationId}/members/${props.member.id}`,
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                removeOpen.value = false;
+            },
+            onFinish: () => {
+                removing.value = false;
+            },
+        },
     );
+};
+watch(
+    () => form.isDirty,
+    (dirty) => emit('dirtyChange', props.member.id, dirty),
+    { immediate: true },
+);
+onUnmounted(() => emit('dirtyChange', props.member.id, false));
 </script>
 
 <template>
@@ -155,7 +177,7 @@ const remove = () =>
                 class="font-bold text-red-800 underline"
                 type="button"
                 :disabled="disabled || form.processing"
-                @click="remove"
+                @click="removeOpen = true"
             >
                 Hapus anggota
             </button>
@@ -177,4 +199,13 @@ const remove = () =>
             }}
         </p>
     </form>
+    <ConfirmActionDialog
+        v-model:open="removeOpen"
+        title="Hapus anggota tim?"
+        :description="`Data ${member.fullName} akan dihapus dari draf pendaftaran. Tindakan ini tidak dapat dibatalkan.`"
+        confirm-label="Hapus anggota"
+        :processing="removing"
+        destructive
+        @confirm="remove"
+    />
 </template>

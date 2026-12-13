@@ -2,7 +2,7 @@
 ## PLAI COLLECTIVA 2027
 
 **Versi:** 1.0  
-**Tanggal berlaku:** Setelah disahkan oleh penyelenggara  
+**Tanggal berlaku:** 14 Desember 2026 (WIB)\
 **Penyelenggara:** Politeknik Artificial Intelligence Budi Mulia Dua
 
 ### 1. Pendahuluan

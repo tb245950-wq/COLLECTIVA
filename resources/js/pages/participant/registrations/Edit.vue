@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { useBrowserLocation } from '@vueuse/core';
+import { computed, ref } from 'vue';
 import ParticipantLayout from '@/layouts/ParticipantLayout.vue';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue';
 import RegistrationDocumentUpload from '@/components/participant/RegistrationDocumentUpload.vue';
 import RegistrationMemberRow from '@/components/participant/RegistrationMemberRow.vue';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 
 defineOptions({ layout: ParticipantLayout });
 
@@ -119,10 +122,36 @@ const newMember = useForm({
     gameServerId: '',
     instrumentRoles: [] as string[],
 });
+const dirtyMemberIds = ref<number[]>([]);
+const hasUnsavedChanges = computed(
+    () => form.isDirty || newMember.isDirty || dirtyMemberIds.value.length > 0,
+);
+const savedMemberCount = computed(
+    () =>
+        props.registration.members.filter((member) => member.role !== 'advisor')
+            .length,
+);
+const cleanDocumentCount = computed(
+    () =>
+        props.registration.documents.filter(
+            (document) =>
+                document.securityStatus === 'clean' &&
+                document.uploadStatus === 'uploaded',
+        ).length,
+);
+const pendingDocument = ref<Document | null>(null);
+const removingDocument = ref(false);
+useUnsavedChangesGuard(hasUnsavedChanges);
+function onMemberDirtyChange(id: number, dirty: boolean): void {
+    dirtyMemberIds.value = dirty
+        ? [...new Set([...dirtyMemberIds.value, id])]
+        : dirtyMemberIds.value.filter((memberId) => memberId !== id);
+}
 
 const saveIdentity = () =>
     form.patch(`/registrations/${props.registration.id}`, {
         preserveScroll: true,
+        onSuccess: () => form.defaults(),
     });
 const location = useBrowserLocation();
 const steps = [
@@ -142,11 +171,25 @@ const documentFor = (requirement: Requirement, memberId: number | null) =>
             item.memberId === memberId &&
             item.uploadStatus === 'uploaded',
     ) ?? null;
-const removeDocument = (document: Document) =>
+const removeDocument = () => {
+    if (!pendingDocument.value) return;
+    removingDocument.value = true;
     router.delete(
-        `/registrations/${props.registration.id}/documents/${document.id}`,
-        { preserveScroll: true },
+        `/registrations/${props.registration.id}/documents/${pendingDocument.value.id}`,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                pendingDocument.value = null;
+            },
+            onFinish: () => {
+                removingDocument.value = false;
+            },
+        },
     );
+};
+function setDocumentDialogOpen(open: boolean): void {
+    if (!open) pendingDocument.value = null;
+}
 </script>
 
 <template>
@@ -191,6 +234,16 @@ const removeDocument = (document: Document) =>
                 >4. Periksa kembali</Link
             >
         </nav>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm" role="status">
+            <span>{{ savedMemberCount }} peserta tercatat</span>
+            <span
+                >{{ cleanDocumentCount }} berkas lolos pemeriksaan
+                keamanan</span
+            >
+            <span v-if="hasUnsavedChanges" class="font-bold text-amber-900"
+                >Ada perubahan yang belum disimpan.</span
+            >
+        </div>
 
         <div
             v-if="!availability.available"
@@ -390,6 +443,7 @@ const removeDocument = (document: Document) =>
                     :member="member"
                     :competition="registration.competition"
                     :disabled="!availability.available"
+                    @dirty-change="onMemberDirtyChange"
                 />
             </div>
             <form
@@ -539,6 +593,22 @@ const removeDocument = (document: Document) =>
                 Berkas disimpan secara privat dan hanya dapat diakses oleh
                 pemilik pendaftaran.
             </p>
+            <p
+                v-if="
+                    requirements.some(
+                        (item) => item.name === 'Surat Delegasi Sekolah',
+                    )
+                "
+                class="mt-4 border-l-4 border-brand-gold bg-brand-lavender/40 p-4 text-sm leading-6"
+            >
+                Siapkan satu PDF berisi surat delegasi dari setiap sekolah asal
+                anggota tim. Pastikan nama peserta, lomba, guru pendamping,
+                identitas sekolah, dan pengesahan pejabat sekolah terbaca.
+                Gunakan format surat dari masing-masing sekolah; COLLECTIVA
+                tidak menyediakan template. Perizinan orang tua atau wali
+                dikoordinasikan oleh sekolah dan surat izinnya tidak perlu
+                diunggah di sini.
+            </p>
             <div v-if="requirements.length" class="mt-4 grid gap-4">
                 <p
                     v-if="requirements.some((item) => item.groupKey)"
@@ -620,7 +690,7 @@ const removeDocument = (document: Document) =>
                         type="button"
                         class="font-bold text-red-800 underline"
                         :disabled="!availability.available"
-                        @click="removeDocument(document)"
+                        @click="pendingDocument = document"
                     >
                         Hapus
                     </button>
@@ -641,5 +711,15 @@ const removeDocument = (document: Document) =>
                 >Tinjau pendaftaran</Link
             >
         </div>
+        <ConfirmActionDialog
+            :open="pendingDocument !== null"
+            title="Hapus dokumen?"
+            :description="`Berkas ${pendingDocument?.filename ?? ''} akan dihapus dari draf pendaftaran.`"
+            confirm-label="Hapus dokumen"
+            :processing="removingDocument"
+            destructive
+            @update:open="setDocumentDialogOpen"
+            @confirm="removeDocument"
+        />
     </section>
 </template>
