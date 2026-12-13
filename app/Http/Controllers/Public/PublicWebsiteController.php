@@ -462,15 +462,22 @@ class PublicWebsiteController
      */
     private function publicPage(string $component, ?Event $event, array $props, ?Collection $competitions = null): Response
     {
+        $rows = $competitions ?? ($event === null ? collect() : $this->publicCompetitionList($event));
+        $cards = $rows->map(fn (Competition $competition): array => $this->competitionCard($competition))->values();
+        $openRegistration = $cards->firstWhere('registrationAvailable', true);
         if ($competitions !== null) {
-            $props['competitions'] = $competitions->map(fn (Competition $competition): array => $this->competitionCard($competition))->values();
+            $props['competitions'] = $cards;
         }
 
         return Inertia::render($component, [
             ...$props,
+            'registration' => [
+                'available' => $openRegistration !== null,
+                'status' => $openRegistration['registrationStatus'] ?? $cards->first()['registrationStatus'] ?? 'Informasi pendaftaran menyusul',
+                'startUrl' => $openRegistration['registrationStartUrl'] ?? null,
+            ],
             'contactPersons' => config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
-            'competitionNavigation' => function () use ($event, $competitions): array {
-                $rows = $competitions ?? ($event === null ? collect() : $this->visibleCompetitions($event)->get(['slug', 'name', 'short_description']));
+            'competitionNavigation' => function () use ($rows): array {
                 if ($rows->isEmpty()) {
                     return ['preview' => true, 'items' => array_map(static fn (array $category): array => [
                         'slug' => $category['slug'], 'name' => $category['name'], 'shortDescription' => $category['description'],

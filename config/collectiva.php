@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // Synthetic participant verification on the loopback-only Phantom development site.
+    // The runtime identity check in LocalSyntheticRegistration rejects other targets.
+    'local_synthetic_registration' => (bool) env('LOCAL_SYNTHETIC_REGISTRATION_ENABLED', false),
     'logo_max_kb' => (int) env('PARTNER_LOGO_MAX_KB', 2048),
     'logo_max_dimension' => (int) env('PARTNER_LOGO_MAX_DIMENSION', 3000),
 

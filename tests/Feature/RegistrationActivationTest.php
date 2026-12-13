@@ -1,0 +1,78 @@
+<?php
+
+use App\Enums\CompetitionStatus;
+use App\Enums\RegistrationType;
+use App\Models\AdminAudit;
+use App\Models\Competition;
+use App\Models\Event;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+function activationCompetition(Event $event): Competition
+{
+    return Competition::factory()->create([
+        'event_id' => $event->id,
+        'status' => CompetitionStatus::Published,
+        'registration_type' => RegistrationType::Team,
+        'minimum_members' => 3,
+        'maximum_members' => 3,
+        'maximum_members_includes_leader' => true,
+        'team_size_configured' => true,
+        'minimum_members_configured' => true,
+        'eligibility_configured' => true,
+        'eligible_school_levels' => ['sma', 'smk', 'ma', 'sederajat'],
+        'duplicate_registration_policy' => 'one_per_account_per_competition',
+        'registration_requirements_confirmed' => true,
+        'quota_policy' => 'unlimited',
+        'quota' => null,
+        'registration_fee_idr' => 0,
+        'registration_opens_at' => now()->subDay(),
+        'registration_closes_at' => now()->addDay(),
+        'registration_enabled' => false,
+    ]);
+}
+
+it('keeps production activation separate from publication and audits each approval', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => false]);
+    $competition = activationCompetition($event);
+
+    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
+    $this->assertFalse($competition->fresh()->registration_enabled);
+
+    $this->post(route('admin.events.approve-registration-privacy', $event))->assertRedirect();
+    $this->assertTrue($event->fresh()->registration_privacy_approved);
+    $this->assertDatabaseHas('admin_audits', ['action' => 'event.registration_privacy_approved', 'subject_id' => $event->id]);
+
+    $this->post(route('admin.competitions.activate-registration', $competition))->assertRedirect();
+    $this->assertTrue($competition->fresh()->registration_enabled);
+    $this->assertDatabaseHas('admin_audits', ['action' => 'competition.registration_activated', 'subject_id' => $competition->id]);
+
+    $this->post(route('admin.competitions.deactivate-registration', $competition))->assertRedirect();
+    $this->assertFalse($competition->fresh()->registration_enabled);
+    expect(AdminAudit::query()->where('action', 'competition.registration_deactivated')->count())->toBe(1);
+});
+
+it('denies approval when launch policy or administrator two-factor is missing', function (): void {
+    $event = Event::factory()->published()->create(['year' => 2027]);
+    $admin = User::factory()->admin()->create(['email_verified_at' => now()]);
+    $this->actingAs($admin)->post(route('admin.events.approve-registration-privacy', $event))->assertRedirect(route('security.edit'));
+
+    $approvedAdmin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+    config(['collectiva.registration_launch.privacy_policy_approved' => false]);
+    $this->actingAs($approvedAdmin)->post(route('admin.events.approve-registration-privacy', $event))->assertStatus(422);
+    $this->assertFalse($event->fresh()->registration_privacy_approved);
+});
+
+it('denies competition activation while its registration configuration is incomplete', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => true]);
+    $competition = activationCompetition($event);
+    $competition->registration_requirements_confirmed = false;
+    $competition->save();
+
+    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
+    $this->assertFalse($competition->fresh()->registration_enabled);
+});

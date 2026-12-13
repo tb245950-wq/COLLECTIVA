@@ -13,6 +13,12 @@ const page = usePage();
 const isOpen = ref(false);
 const menuButton = useTemplateRef<HTMLButtonElement>('menuButton');
 const user = computed(() => page.props.auth.user);
+const registration = computed(
+    () =>
+        page.props.registration as
+            | { status: string; available: boolean }
+            | undefined,
+);
 const currentPath = computed(
     () => page.url.split(/[?#]/)[0]?.replace(/\/+$/, '') || '/',
 );
@@ -99,6 +105,12 @@ const links = [
                 >
             </nav>
             <div class="hidden items-center gap-3 xl:flex">
+                <span
+                    v-if="registration"
+                    class="text-xs font-bold text-brand-deep-purple"
+                    role="status"
+                    >{{ registration.status }}</span
+                >
                 <Link
                     v-if="user"
                     :href="dashboardHref"
@@ -141,6 +153,13 @@ const links = [
                 @keydown.esc="closeMenu"
             >
                 <div class="public-container flex flex-col items-stretch gap-1">
+                    <p
+                        v-if="registration"
+                        class="px-3 py-2 text-sm font-bold text-brand-deep-purple"
+                        role="status"
+                    >
+                        {{ registration.status }}
+                    </p>
                     <template v-for="link in links" :key="link.href">
                         <CompetitionNav
                             v-if="link.href === competitionIndex.url()"

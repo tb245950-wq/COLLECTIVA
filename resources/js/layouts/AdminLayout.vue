@@ -3,6 +3,8 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { logout } from '@/routes';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
+import HomeReturnLink from '@/components/HomeReturnLink.vue';
+import LocalTestingNotice from '@/components/LocalTestingNotice.vue';
 
 defineProps<{ title?: string }>();
 const page = usePage();
@@ -201,6 +203,8 @@ const closeMobileMenu = async (): Promise<void> => {
                 >
             </div>
             <div class="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6 lg:p-8">
+                <LocalTestingNotice />
+                <HomeReturnLink />
                 <div
                     v-if="flash"
                     role="status"

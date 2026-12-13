@@ -65,8 +65,8 @@ class SyncEventInformation extends Command
             $this->line('Plan: create one draft 2027 event, four draft competitions and 14 timeline records covering ten major activities.');
             $this->line('Dates: 10 Dec 2026 through 17 Jan 2027. Rosters: FLAGHUNT 3, PLAITHON 4–5, CLASH 5, SONIC 3–8.');
             $this->line('Proposed fee: free; capacity: explicitly unlimited; finalists: PLAITHON 10 and SONIC 10; target: 15–20 teams, not a quota.');
-            $this->line('Pending: exact registration hours, guidebooks, meeting links and final FLAGHUNT judging weights.');
-            $this->line('Registration remains disabled; operational opening and closing hours remain unset. Existing editions remain unchanged.');
+            $this->line('Registration window: 10 Dec 2026 00:00 WIB inclusive through 10 Jan 2027 00:00 WIB exclusive.');
+            $this->line('Pending: guidebooks, meeting links and final FLAGHUNT judging weights. Registration remains disabled; edition 2027 stays draft. Existing editions remain unchanged.');
             if ($this->option('dry-run')) {
                 return self::SUCCESS;
             }

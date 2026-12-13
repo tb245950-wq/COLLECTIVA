@@ -7,11 +7,34 @@ use App\Enums\EventStatus;
 use App\Models\Event;
 use Database\Seeders\OfficialEventInformationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PublicCalendarTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_schedule_page_receives_official_calendar_data_only_after_publication(): void
+    {
+        $this->seed(OfficialEventInformationSeeder::class);
+        $event = Event::query()->where('year', 2027)->sole();
+
+        $this->get('/timeline')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('public/timeline/Index')
+            ->where('event', null)
+            ->where('registration.available', false)
+            ->has('timelines', 0));
+
+        $event->forceFill(['status' => EventStatus::Published, 'published_at' => now()->subMinute()])->save();
+        $event->competitions()->update(['status' => CompetitionStatus::Published->value]);
+        $this->get('/timeline')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('public/timeline/Index')
+            ->where('event.year', 2027)
+            ->where('registration.available', false)
+            ->has('timelines', 14)
+            ->where('timelines.0.syncKey', 'registration_open')
+            ->where('timelines.0.dateOnly', false));
+    }
 
     public function test_calendar_exposes_only_published_edition_and_uses_all_day_for_unconfirmed_hours(): void
     {

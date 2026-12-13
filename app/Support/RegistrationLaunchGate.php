@@ -10,6 +10,14 @@ class RegistrationLaunchGate
     {
         $policy = config('collectiva.registration_launch');
 
+        if (app(LocalSyntheticRegistration::class)->enabled()) {
+            return Features::enabled(Features::registration())
+                && $this->policyText() !== null
+                && $this->termsText() !== null
+                && trim($this->policyVersion()) !== ''
+                && trim($this->termsVersion()) !== '';
+        }
+
         return Features::enabled(Features::registration())
             && $this->policyText() !== null
             && $this->termsText() !== null

@@ -7,15 +7,17 @@ use App\Enums\EventStatus;
 use App\Enums\RequirementType;
 use App\Models\Competition;
 use App\Services\Documents\DocumentScanner;
+use App\Support\LocalSyntheticRegistration;
 use App\Support\RegistrationLaunchGate;
 
 class RegistrationAvailability
 {
-    public function __construct(private DocumentScanner $documentScanner, private RegistrationLaunchGate $launchGate) {}
+    public function __construct(private DocumentScanner $documentScanner, private RegistrationLaunchGate $launchGate, private LocalSyntheticRegistration $syntheticRegistration) {}
 
     /** @return array{available: bool, status: string, reason: ?string} */
     public function forCompetition(Competition $competition): array
     {
+        $synthetic = $this->syntheticRegistration->enabled();
         if (! $this->launchGate->accountCreationAllowed()) {
             return $this->unavailable('Kebijakan privasi, persetujuan peserta/wali, atau retensi data belum disahkan.');
         }
@@ -33,11 +35,11 @@ class RegistrationAvailability
             return $this->unavailable('Pendaftaran untuk perlombaan ini belum tersedia.');
         }
 
-        if (! $competition->registration_enabled) {
+        if (! $competition->registration_enabled && ! $synthetic) {
             return $this->unavailable('Pendaftaran website belum diaktifkan oleh penyelenggara.');
         }
 
-        if (! $event->registration_privacy_approved) {
+        if (! $event->registration_privacy_approved && ! $synthetic) {
             return $this->unavailable('Persetujuan privasi dan pemrosesan data peserta belum dikonfirmasi.');
         }
 
@@ -53,7 +55,7 @@ class RegistrationAvailability
             return $this->unavailable('Periode pendaftaran belum dikonfigurasi dengan benar.');
         }
 
-        if (! $competition->hasCompleteRegistrationConfiguration()) {
+        if (! $competition->hasCompleteRegistrationConfiguration($synthetic)) {
             return $this->unavailable('Format, ukuran tim, kapasitas, atau periode pendaftaran belum lengkap.');
         }
 

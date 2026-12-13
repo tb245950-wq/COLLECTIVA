@@ -155,6 +155,23 @@ class CompetitionBusinessRulesTest extends TestCase
         app(StartRegistration::class)->handle($user, $competition);
     }
 
+    public function test_one_per_account_policy_rejects_a_second_competition_in_the_same_edition(): void
+    {
+        $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => true]);
+        $first = $this->readyCompetition($event, ['duplicate_registration_policy' => 'one_per_account_per_competition']);
+        $second = $this->readyCompetition($event, ['duplicate_registration_policy' => 'one_per_account_per_competition']);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        Registration::factory()->create([
+            'competition_id' => $first->id,
+            'user_id' => $user->id,
+            'status' => RegistrationStatus::Submitted,
+            'submitted_at' => now(),
+        ]);
+
+        $this->expectException(ValidationException::class);
+        app(StartRegistration::class)->handle($user, $second);
+    }
+
     public function test_business_rules_seeder_is_idempotent_and_keeps_activation_and_finalist_selection_off(): void
     {
         $event = Event::factory()->create(['year' => 2027]);

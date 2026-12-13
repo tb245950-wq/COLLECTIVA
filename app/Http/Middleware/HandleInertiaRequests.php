@@ -2,9 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\LocalSyntheticRegistration;
+use App\Support\RegistrationLaunchGate;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use Laravel\Fortify\Features;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -42,7 +43,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'canRegister' => Features::enabled(Features::registration()),
+                'canRegister' => app(RegistrationLaunchGate::class)->accountCreationAllowed(),
                 'user' => $user === null ? null : [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -52,6 +53,7 @@ class HandleInertiaRequests extends Middleware
                 ],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'syntheticRegistration' => app(LocalSyntheticRegistration::class)->enabled(),
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
             ],

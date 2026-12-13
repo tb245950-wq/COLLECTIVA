@@ -19,6 +19,7 @@ class StartRegistration
     public function handle(User $user, Competition $competition): Registration
     {
         return DB::transaction(function () use ($user, $competition): Registration {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
             $this->ensureAvailable($locked);
 
@@ -34,8 +35,11 @@ class StartRegistration
             }
 
             if ($locked->duplicate_registration_policy === 'one_per_account_per_competition'
-                && $locked->registrations()->where('user_id', $user->id)->where('status', '!=', RegistrationStatus::Withdrawn->value)->exists()) {
-                throw ValidationException::withMessages(['registration' => 'Akun ini sudah memiliki pendaftaran pada perlombaan tersebut.']);
+                && Registration::query()->where('user_id', $user->id)
+                    ->where('status', '!=', RegistrationStatus::Withdrawn->value)
+                    ->whereHas('competition', fn ($query) => $query->where('event_id', $locked->event_id))
+                    ->exists()) {
+                throw ValidationException::withMessages(['registration' => 'Akun ini sudah memiliki pendaftaran pada edisi event ini.']);
             }
 
             $registration = new Registration;

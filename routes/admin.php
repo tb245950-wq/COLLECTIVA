@@ -27,12 +27,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     Route::patch('/events/{event}', [EventController::class, 'update'])->name('events.update');
     Route::post('/events/{event}/publish', [EventController::class, 'publish'])->name('events.publish');
     Route::post('/events/{event}/unpublish', [EventController::class, 'unpublish'])->name('events.unpublish');
+    Route::post('/events/{event}/approve-registration-privacy', [EventController::class, 'approveRegistrationPrivacy'])->name('events.approve-registration-privacy');
 
     Route::get('/competitions', [CompetitionController::class, 'index'])->name('competitions.index');
     Route::post('/competitions', [CompetitionController::class, 'store'])->name('competitions.store');
     Route::patch('/competitions/{competition}', [CompetitionController::class, 'update'])->name('competitions.update');
     Route::post('/competitions/{competition}/publish', [CompetitionController::class, 'publish'])->name('competitions.publish');
     Route::post('/competitions/{competition}/unpublish', [CompetitionController::class, 'unpublish'])->name('competitions.unpublish');
+    Route::post('/competitions/{competition}/activate-registration', [CompetitionController::class, 'activateRegistration'])->name('competitions.activate-registration');
+    Route::post('/competitions/{competition}/deactivate-registration', [CompetitionController::class, 'deactivateRegistration'])->name('competitions.deactivate-registration');
 
     Route::get('/registrations', [RegistrationController::class, 'index'])->name('registrations.index');
     Route::get('/registrations/{registration}', [RegistrationController::class, 'show'])->name('registrations.show');
