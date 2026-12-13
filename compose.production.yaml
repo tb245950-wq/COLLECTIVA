@@ -29,13 +29,15 @@ x-app-volumes: &app-volumes
 x-app-common: &app-common
   image: collectiva-app:${COLLECTIVA_RELEASE_REVISION:?Set the approved full Git SHA}
   build: *app-build
-  user: "33:33"
+  user: "${COLLECTIVA_RUNTIME_UID:?Set the verified runtime UID}:${COLLECTIVA_RUNTIME_GID:?Set the verified runtime GID}"
   read_only: true
   init: true
   restart: unless-stopped
   environment:
     COLLECTIVA_RELEASE_REVISION: ${COLLECTIVA_RELEASE_REVISION:?Set the approved full Git SHA}
     COLLECTIVA_NGINX_IP: ${COLLECTIVA_NGINX_IP:?Set the exact Nginx private IP}
+    COLLECTIVA_RUNTIME_UID: ${COLLECTIVA_RUNTIME_UID:?Set the verified runtime UID}
+    COLLECTIVA_RUNTIME_GID: ${COLLECTIVA_RUNTIME_GID:?Set the verified runtime GID}
     TZ: Asia/Jakarta
   volumes: *app-volumes
   tmpfs:
@@ -70,8 +72,8 @@ services:
     read_only: true
     init: true
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${COLLECTIVA_ORIGIN_PORT:?Set a private origin port}:8080"
+    expose:
+      - "8080"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     cap_drop:
@@ -102,16 +104,13 @@ services:
     environment:
       COLLECTIVA_RELEASE_REVISION: ${COLLECTIVA_RELEASE_REVISION:?Set the approved full Git SHA}
       COLLECTIVA_NGINX_IP: ${COLLECTIVA_NGINX_IP:?Set the exact Nginx private IP}
+      COLLECTIVA_RUNTIME_UID: ${COLLECTIVA_RUNTIME_UID:?Set the verified runtime UID}
+      COLLECTIVA_RUNTIME_GID: ${COLLECTIVA_RUNTIME_GID:?Set the verified runtime GID}
     volumes:
       - type: bind
         source: ${COLLECTIVA_ENV_FILE:?Set the private environment file}
         target: /var/www/html/.env
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${COLLECTIVA_STORAGE_DIR:?Set the private persistent storage directory}
-        target: /var/www/html/storage
         bind:
           create_host_path: false
       - type: bind
@@ -123,21 +122,14 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m
     cap_drop:
       - ALL
+    cap_add:
+      - CHOWN
     security_opt:
       - no-new-privileges:true
     networks:
       - web-edge
       - backend-private
-    entrypoint: ["/bin/sh", "-ec"]
-    command: >-
-      php /usr/local/bin/collectiva-preflight.php &&
-      php artisan package:discover --ansi &&
-      php artisan config:cache &&
-      php artisan route:cache &&
-      chown 0:33 bootstrap/cache/*.php &&
-      chmod 0640 bootstrap/cache/*.php &&
-      chown 0:33 bootstrap/cache &&
-      chmod 0750 bootstrap/cache
+    command: ["/usr/local/bin/collectiva-prepare"]
 
   redis:
     image: redis:8.2.13-bookworm
