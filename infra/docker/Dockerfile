@@ -55,12 +55,13 @@ COPY --from=builder /var/www/html/resources ./resources
 COPY --from=builder /var/www/html/routes ./routes
 COPY --from=builder /var/www/html/vendor ./vendor
 COPY infra/docker/entrypoint.sh /usr/local/bin/collectiva-entrypoint
+COPY infra/docker/prepare.sh /usr/local/bin/collectiva-prepare
 COPY infra/docker/preflight.php /usr/local/bin/collectiva-preflight.php
 RUN set -eu; \
     printf '%s' "$RELEASE_REVISION" | grep -Eq '^[0-9a-f]{40}$'; \
     printf '%s\n' "$RELEASE_REVISION" > bootstrap/release-revision; \
     chmod 0444 bootstrap/release-revision /usr/local/bin/collectiva-preflight.php; \
-    chmod 0555 /usr/local/bin/collectiva-entrypoint; \
+    chmod 0555 /usr/local/bin/collectiva-entrypoint /usr/local/bin/collectiva-prepare; \
     mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs; \
     chown -R www-data:www-data storage; \
     php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") ? 0 : 1);'
