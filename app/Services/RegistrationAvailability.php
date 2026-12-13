@@ -7,14 +7,18 @@ use App\Enums\EventStatus;
 use App\Enums\RequirementType;
 use App\Models\Competition;
 use App\Services\Documents\DocumentScanner;
+use App\Support\RegistrationLaunchGate;
 
 class RegistrationAvailability
 {
-    public function __construct(private DocumentScanner $documentScanner) {}
+    public function __construct(private DocumentScanner $documentScanner, private RegistrationLaunchGate $launchGate) {}
 
     /** @return array{available: bool, status: string, reason: ?string} */
     public function forCompetition(Competition $competition): array
     {
+        if (! $this->launchGate->accountCreationAllowed()) {
+            return $this->unavailable('Kebijakan privasi, persetujuan peserta/wali, atau retensi data belum disahkan.');
+        }
         $event = $competition->event;
 
         if ($event === null || $event->status !== EventStatus::Published || $event->published_at === null || $event->published_at->isFuture()) {
@@ -61,7 +65,7 @@ class RegistrationAvailability
             return $this->unavailable('Pendaftaran belum dibuka.', 'Belum dibuka');
         }
 
-        if ($competition->registration_closes_at->isPast()) {
+        if ($competition->registration_closes_at->lessThanOrEqualTo(now())) {
             return $this->unavailable('Periode pendaftaran telah berakhir.', 'Pendaftaran ditutup');
         }
 

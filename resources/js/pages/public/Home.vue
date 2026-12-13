@@ -59,20 +59,28 @@ const date = (value: string) =>
     }).format(new Date(value));
 const steps = [
     [
-        'Pilih lomba',
+        'Pilih perlombaan',
         'Baca ketentuan peserta, format lomba, dan daftar berkas di halaman lomba pilihanmu.',
     ],
     [
-        'Siapkan akun',
+        'Buat akun',
         'Buat akun peserta dan verifikasi alamat email agar kamu bisa masuk ke area peserta.',
     ],
     [
-        'Lengkapi pendaftaran',
-        'Saat pendaftaran lomba dibuka, isi data peserta atau tim dan unggah berkas yang diminta.',
+        'Bentuk tim',
+        'Lengkapi anggota tim dan informasi guru pembimbing sesuai ketentuan lomba.',
     ],
     [
-        'Periksa lalu kirim',
-        'Tinjau kembali isianmu. Setelah kamu mengirim pendaftaran, pantau status pemeriksaan di dasbor peserta.',
+        'Lengkapi persyaratan',
+        'Isi persyaratan lomba dan unggah dokumen yang diminta melalui area peserta.',
+    ],
+    [
+        'Kirim pendaftaran',
+        'Tinjau data dan kirim pendaftaran untuk diperiksa panitia.',
+    ],
+    [
+        'Pantau status pendaftaran',
+        'Lihat nomor pendaftaran dan hasil pemeriksaan di dasbor peserta.',
     ],
 ];
 const faq = computed(() => [
@@ -348,7 +356,8 @@ const faq = computed(() => [
             <div>
                 <SectionHeading
                     eyebrow="Jadwal acara"
-                    title="Catat tanggalnya!"
+                    title="THE JOURNEY STARTS HERE."
+                    description="Catat tanggalnya, persiapkan timmu, dan jadilah bagian dari perjalanan PLAI COLLECTIVA 2027."
                 /><Link href="/timeline" class="festival-link mt-5 inline-block"
                     >Jadwal lengkap ↗</Link
                 >
@@ -358,14 +367,32 @@ const faq = computed(() => [
                     v-for="(item, i) in timelines"
                     :key="i"
                     :item="item"
+                    :event-starts-at="event?.startsAt"
+                    :event-ends-at="event?.endsAt"
                 />
             </div>
         </section>
         <section class="public-container public-section festival-columns">
             <SectionHeading
                 eyebrow="Panduan peserta"
-                title="Dari pilih lomba sampai kirim data."
+                title="Cara Ikutan COLLECTIVA"
             />
+            <div class="space-y-4">
+                <p v-if="allFree">Pendaftaran gratis.</p>
+                <p v-if="eligibility.length">
+                    Untuk pelajar SMA/SMK/MA sesuai ketentuan setiap perlombaan.
+                </p>
+                <Link
+                    v-if="openCompetition"
+                    :href="openCompetition.registrationStartUrl!"
+                    class="festival-link inline-block"
+                    >Daftar Sekarang ↗</Link
+                >
+                <p v-else>
+                    Pendaftaran belum tersedia. Lihat informasi perlombaan dan
+                    jadwal resmi terlebih dahulu.
+                </p>
+            </div>
             <ol class="festival-steps">
                 <li v-for="([title, body], i) in steps" :key="title">
                     <span aria-hidden="true">{{

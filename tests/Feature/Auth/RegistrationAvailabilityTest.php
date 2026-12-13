@@ -10,7 +10,8 @@ it('registers account creation routes only when explicitly enabled', function ()
         ]);
         $process->mustRun();
         $routes = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
-        $methods = array_column($routes, 'method');
+        $accountRoutes = array_filter($routes, static fn (array $route): bool => $route['uri'] === 'register');
+        $methods = array_column($accountRoutes, 'method');
         expect(in_array('POST', $methods, true))->toBe($enabled);
     }
 });

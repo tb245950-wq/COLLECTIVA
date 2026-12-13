@@ -72,6 +72,15 @@ const dateLabel = (value: string | null): string =>
           }).format(new Date(value))
         : 'Belum diumumkan';
 
+const registrationDateLabel = (value: string | null): string =>
+    value
+        ? new Intl.DateTimeFormat('id-ID', {
+              dateStyle: 'long',
+              timeStyle: 'short',
+              timeZone: 'Asia/Jakarta',
+          }).format(new Date(value)) + ' WIB'
+        : 'Belum diumumkan';
+
 const identity = computed(() => competitionIdentity(props.competition));
 const overviewParagraphs = computed(() => {
     const paragraphs = props.competition.description?.split(/\n\s*\n/) ?? [];
@@ -310,6 +319,8 @@ onBeforeUnmount(() => motion?.revert());
                                 v-for="(item, index) in competition.timelines"
                                 :key="`${item.title}-${index}`"
                                 :item="item"
+                                :event-starts-at="event?.startsAt"
+                                :event-ends-at="event?.endsAt"
                             />
                         </div>
                         <p v-else>
@@ -391,14 +402,22 @@ onBeforeUnmount(() => motion?.revert());
                             class="mt-3 text-sm font-semibold"
                         >
                             Dibuka:
-                            {{ dateLabel(competition.registrationOpensAt) }}
+                            {{
+                                registrationDateLabel(
+                                    competition.registrationOpensAt,
+                                )
+                            }}
                         </p>
                         <p
                             v-if="competition.registrationClosesAt"
                             class="mt-2 text-sm font-semibold"
                         >
                             Ditutup:
-                            {{ dateLabel(competition.registrationClosesAt) }}
+                            {{
+                                registrationDateLabel(
+                                    competition.registrationClosesAt,
+                                )
+                            }}
                         </p>
                     </div>
                     <div class="detail-aside__block">

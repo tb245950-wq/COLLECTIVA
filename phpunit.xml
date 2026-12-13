@@ -20,6 +20,16 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="ACCOUNT_REGISTRATION_ENABLED" value="true"/>
+        <env name="REGISTRATION_PRIVACY_POLICY_VERSION" value="synthetic-test-v1"/>
+        <env name="REGISTRATION_PRIVACY_POLICY_APPROVED" value="true"/>
+        <env name="REGISTRATION_TERMS_VERSION" value="synthetic-terms-v1"/>
+        <env name="REGISTRATION_TERMS_APPROVED" value="true"/>
+        <env name="REGISTRATION_PARTICIPANT_CONSENT_APPROVED" value="true"/>
+        <env name="REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED" value="true"/>
+        <env name="REGISTRATION_RETENTION_POLICY_APPROVED" value="true"/>
+        <env name="GOOGLE_OAUTH_CLIENT_ID" value="" force="true"/>
+        <env name="GOOGLE_OAUTH_CLIENT_SECRET" value="" force="true"/>
+        <env name="GOOGLE_OAUTH_REDIRECT_URI" value="" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

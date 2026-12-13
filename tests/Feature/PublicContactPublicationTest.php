@@ -27,17 +27,16 @@ class PublicContactPublicationTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('contactPersons', []));
     }
 
-    public function test_contact_persons_are_shared_only_after_explicit_approval(): void
+    public function test_publication_flag_cannot_expose_unapproved_contact_data(): void
     {
         Event::factory()->published()->create(['year' => 2027]);
-        $approved = config('collectiva.contact_persons');
         config(['collectiva.contact_persons_published' => true]);
 
         $this->get(route('contact'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('public/Contact')
-                ->has('contactPersons', count($approved)),
+                ->where('contactPersons', []),
             );
     }
 }

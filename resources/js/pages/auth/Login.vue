@@ -23,6 +23,7 @@ defineProps<{
     status?: string;
     canRegister: boolean;
     canResetPassword: boolean;
+    oauthProviders: string[];
 }>();
 </script>
 
@@ -36,6 +37,7 @@ defineProps<{
     >
         {{ status }}
     </div>
+    <InputError :message="$page.props.errors?.oauth" class="mb-4" />
 
     <Form
         v-bind="store.form()"
@@ -114,4 +116,19 @@ defineProps<{
             <TextLink href="/register">Buat akun</TextLink>
         </div>
     </Form>
+    <div
+        v-if="oauthProviders.length"
+        class="mt-6 grid gap-3 border-t border-border pt-6"
+    >
+        <a
+            v-if="oauthProviders.includes('google')"
+            href="/auth/google/redirect"
+            class="flex min-h-11 items-center justify-center rounded-md border border-input px-4 font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+            >Lanjutkan dengan Google</a
+        >
+    </div>
+    <p class="mt-6 text-center text-xs text-muted-foreground">
+        <a href="/privacy-policy" class="underline">Kebijakan Privasi</a>
+        · <a href="/terms-of-service" class="underline">Ketentuan Layanan</a>
+    </p>
 </template>

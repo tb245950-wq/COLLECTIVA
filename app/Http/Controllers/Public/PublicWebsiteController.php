@@ -14,6 +14,7 @@ use App\Support\OfficialCompetitionContent;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -264,7 +265,7 @@ class PublicWebsiteController
             ->orderByRaw('starts_at ASC NULLS LAST')
             ->orderBy('sort_order')
             ->orderBy('title')
-            ->get(['id', 'event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order'])
+            ->get(['id', 'event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order', 'sync_key'])
             ->map(fn (Timeline $timeline): array => $this->timelineItemData($timeline))
             ->values()
             ->all();
@@ -300,6 +301,90 @@ class PublicWebsiteController
                 $event === null ? 'noindex,follow' : 'index,follow',
             ),
         ]);
+    }
+
+    public function calendar(): HttpResponse
+    {
+        $event = $this->activeEvent();
+        abort_if($event === null, 404);
+
+        $lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//PLAI COLLECTIVA//Official Schedule//ID',
+            'CALSCALE:GREGORIAN',
+            'X-WR-CALNAME:'.$this->escapeCalendarText($event->name),
+            'X-WR-TIMEZONE:Asia/Jakarta',
+            'BEGIN:VTIMEZONE',
+            'TZID:Asia/Jakarta',
+            'BEGIN:STANDARD',
+            'DTSTART:19700101T000000',
+            'TZOFFSETFROM:+0700',
+            'TZOFFSETTO:+0700',
+            'TZNAME:WIB',
+            'END:STANDARD',
+            'END:VTIMEZONE',
+        ];
+
+        foreach ($this->visibleTimelineQuery($event)->get(['id', 'event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order', 'sync_key', 'updated_at']) as $timeline) {
+            if ($timeline->starts_at === null) {
+                continue;
+            }
+            $start = $timeline->starts_at->copy()->setTimezone('Asia/Jakarta');
+            $end = $timeline->ends_at?->copy()->setTimezone('Asia/Jakarta');
+            $allDay = ! in_array($timeline->sync_key, ['registration_open', 'registration_close'], true)
+                && $start->format('H:i:s') === '00:00:00'
+                && ($end === null || $end->format('H:i:s') === '00:00:00');
+
+            $lines[] = 'BEGIN:VEVENT';
+            $lines[] = 'UID:timeline-'.$timeline->id.'-edition-'.$event->year.'@collectiva.plai.ac.id';
+            $lines[] = 'DTSTAMP:'.$timeline->updated_at->copy()->utc()->format('Ymd\THis\Z');
+            $lines[] = 'SUMMARY:'.$this->escapeCalendarText($timeline->title);
+            if ($timeline->description !== null) {
+                $lines[] = 'DESCRIPTION:'.$this->escapeCalendarText($timeline->description);
+            }
+            if ($timeline->location !== null) {
+                $lines[] = 'LOCATION:'.$this->escapeCalendarText($timeline->location);
+            }
+            if ($allDay) {
+                $lines[] = 'DTSTART;VALUE=DATE:'.$start->format('Ymd');
+                $lines[] = 'DTEND;VALUE=DATE:'.($end ?? $start)->copy()->addDay()->format('Ymd');
+            } else {
+                $lines[] = 'DTSTART;TZID=Asia/Jakarta:'.$start->format('Ymd\THis');
+                if ($end !== null && $end->greaterThan($start)) {
+                    $lines[] = 'DTEND;TZID=Asia/Jakarta:'.$end->format('Ymd\THis');
+                }
+            }
+            $lines[] = 'END:VEVENT';
+        }
+        $lines[] = 'END:VCALENDAR';
+
+        return response($this->foldCalendarLines($lines), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="plai-collectiva-'.$event->year.'.ics"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    private function escapeCalendarText(string $text): string
+    {
+        return str_replace(['\\', "\r\n", "\r", "\n", ',', ';'], ['\\\\', '\\n', '\\n', '\\n', '\\,', '\\;'], $text);
+    }
+
+    /** @param list<string> $lines */
+    private function foldCalendarLines(array $lines): string
+    {
+        $folded = [];
+        foreach ($lines as $line) {
+            while (strlen($line) > 75) {
+                $piece = mb_strcut($line, 0, 75, 'UTF-8');
+                $folded[] = $piece;
+                $line = ' '.substr($line, strlen($piece));
+            }
+            $folded[] = $line;
+        }
+
+        return implode("\r\n", $folded)."\r\n";
     }
 
     public function announcements(Request $request): Response
@@ -468,7 +553,22 @@ class PublicWebsiteController
     /** @return list<array<string, mixed>> */
     private function timelineData(Event $event, ?int $limit = null): array
     {
-        $query = Timeline::query()
+        $query = $this->visibleTimelineQuery($event);
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return array_values($query->get(['id', 'event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order', 'sync_key'])
+            ->map(fn (Timeline $timeline): array => $this->timelineItemData($timeline))
+            ->values()
+            ->all());
+    }
+
+    /** @return Builder<Timeline> */
+    private function visibleTimelineQuery(Event $event): Builder
+    {
+        return Timeline::query()
             ->where('event_id', $event->id)
             ->where(function (Builder $query) use ($event): void {
                 $query->whereNull('competition_id')
@@ -480,15 +580,6 @@ class PublicWebsiteController
             ->orderByRaw('starts_at ASC NULLS LAST')
             ->orderBy('sort_order')
             ->orderBy('title');
-
-        if ($limit !== null) {
-            $query->limit($limit);
-        }
-
-        return array_values($query->get(['id', 'event_id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sort_order'])
-            ->map(fn (Timeline $timeline): array => $this->timelineItemData($timeline))
-            ->values()
-            ->all());
     }
 
     /** @return array<string, mixed> */
@@ -498,7 +589,8 @@ class PublicWebsiteController
         $endsAt = $timeline->ends_at;
         $jakartaStart = $startsAt?->copy()->setTimezone('Asia/Jakarta');
         $jakartaEnd = $endsAt?->copy()->setTimezone('Asia/Jakarta');
-        $dateOnly = $jakartaStart !== null
+        $dateOnly = ! in_array($timeline->sync_key, ['registration_open', 'registration_close'], true)
+            && $jakartaStart !== null
             && $jakartaStart->format('H:i:s') === '00:00:00'
             && ($jakartaEnd === null || $jakartaEnd->format('H:i:s') === '00:00:00');
 
@@ -508,9 +600,7 @@ class PublicWebsiteController
             $endDate = $jakartaEnd?->toDateString();
             $status = $startDate > $today
                 ? 'upcoming'
-                : ($endDate !== null && $endDate < $today
-                    ? 'completed'
-                    : ($endDate !== null ? 'ongoing' : null));
+                : (($endDate ?? $startDate) < $today ? 'completed' : 'ongoing');
         } else {
             $now = now()->getTimestamp();
             $startTimestamp = $startsAt?->getTimestamp();
@@ -519,11 +609,12 @@ class PublicWebsiteController
                 ? 'completed'
                 : ($startTimestamp !== null && $startTimestamp > $now
                     ? 'upcoming'
-                    : ($startTimestamp !== null || $endTimestamp !== null ? 'ongoing' : null));
+                    : ($startTimestamp !== null && $endTimestamp === null && $startTimestamp < $now ? 'completed' : 'ongoing'));
         }
 
         return [
             'title' => $timeline->title,
+            'syncKey' => $timeline->sync_key,
             'description' => $timeline->description,
             'startsAt' => $this->isoDate($timeline->starts_at),
             'endsAt' => $this->isoDate($timeline->ends_at),

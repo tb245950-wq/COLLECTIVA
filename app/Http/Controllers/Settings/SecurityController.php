@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Models\OauthIdentity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -24,6 +25,12 @@ class SecurityController extends Controller
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'isAdministrator' => $request->user()->hasRole(UserRole::Admin),
             'twoFactorMandatory' => $request->user()->hasRole(UserRole::Admin),
+            'oauthProviders' => $request->user()->hasRole(UserRole::Participant)
+                ? array_filter(['google'], static fn (string $provider): bool => filled(config('services.'.$provider.'.client_id'))
+                    && filled(config('services.'.$provider.'.client_secret'))
+                    && config('services.'.$provider.'.redirect') === route('oauth.callback', ['provider' => $provider]))
+                : [],
+            'linkedOauthProviders' => OauthIdentity::query()->where('user_id', $request->user()->id)->pluck('provider')->all(),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {

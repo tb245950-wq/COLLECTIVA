@@ -15,9 +15,11 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Models\User;
+use App\Notifications\RegistrationSubmittedNotification;
 use App\Services\RegistrationAvailability;
 use Database\Seeders\CompetitionBusinessRulesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -25,6 +27,27 @@ use Tests\TestCase;
 class CompetitionBusinessRulesTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_registration_window_uses_inclusive_open_and_exclusive_close(): void
+    {
+        $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => true, 'published_at' => '2026-12-01 00:00:00+07:00']);
+        $competition = $this->readyCompetition($event, [
+            'registration_opens_at' => '2026-12-10 00:00:00+07:00',
+            'registration_closes_at' => '2027-01-10 00:00:00+07:00',
+        ])->load('event');
+        try {
+            Carbon::setTestNow('2026-12-09 23:59:59+07:00');
+            $this->assertFalse(app(RegistrationAvailability::class)->forCompetition($competition)['available']);
+            Carbon::setTestNow('2026-12-10 00:00:00+07:00');
+            $this->assertTrue(app(RegistrationAvailability::class)->forCompetition($competition)['available']);
+            Carbon::setTestNow('2027-01-09 23:59:59+07:00');
+            $this->assertTrue(app(RegistrationAvailability::class)->forCompetition($competition)['available']);
+            Carbon::setTestNow('2027-01-10 00:00:00+07:00');
+            $this->assertFalse(app(RegistrationAvailability::class)->forCompetition($competition)['available']);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 
     public function test_unlimited_capacity_with_null_quota_is_valid_but_does_not_bypass_activation_gates(): void
     {
@@ -107,6 +130,7 @@ class CompetitionBusinessRulesTest extends TestCase
             'to_status' => 'submitted',
             'actor_user_id' => $user->id,
         ]);
+        Notification::assertSentTo($user, RegistrationSubmittedNotification::class);
     }
 
     public function test_one_per_account_policy_rejects_a_second_registration_for_the_same_competition(): void

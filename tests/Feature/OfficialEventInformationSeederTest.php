@@ -28,15 +28,15 @@ class OfficialEventInformationSeederTest extends TestCase
         $this->assertSame(14, $event->timelines()->count());
         $this->assertSame(4, $event->competitions()->where('status', CompetitionStatus::Draft)->count());
         $this->assertSame(4, $event->competitions()->whereNull('quota')->count());
-        $this->assertSame(4, $event->competitions()->whereNull('registration_opens_at')->count());
-        $this->assertSame(1, Timeline::query()->where('event_id', $event->id)->where('title', 'Open Submission dimulai')->count());
+        $this->assertSame(0, $event->competitions()->whereNull('registration_opens_at')->count());
+        $this->assertSame(1, Timeline::query()->where('event_id', $event->id)->where('sync_key', 'registration_open')->count());
 
         $flaghunt = Competition::query()->where('event_id', $event->id)->where('slug', 'plai-flaghunt')->sole();
         $this->assertSame('2027-01-14', $flaghunt->competition_starts_at?->toDateString());
-        $this->assertNull($flaghunt->registration_closes_at);
+        $this->assertSame('2027-01-10 00:00:00', $flaghunt->registration_closes_at?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'));
         $this->assertSame('2027-01-15', $event->competitions()->where('slug', 'plaithon')->sole()->competition_starts_at?->toDateString());
         $this->assertSame('2027-01-16', $event->competitions()->where('slug', 'plai-clash')->sole()->competition_starts_at?->toDateString());
-        $this->assertTrue($event->timelines()->where('title', 'Webinar PLAITHON')->exists());
+        $this->assertTrue($event->timelines()->where('sync_key', 'plaithon_webinar')->where('title', 'Webinar Hackathon')->exists());
         $this->assertTrue($event->timelines()->where('title', 'Pendaftaran ditutup')->exists());
     }
 }

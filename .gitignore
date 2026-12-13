@@ -48,4 +48,8 @@ yarn-error.log
 PROJECT_BRIEF.md
 .github
 /design
-/docs
+/docs/*
+!/docs/RUNTIME_REQUIREMENTS.md
+!/docs/DEPLOYMENT_CONTRACT.md
+!/docs/NETISH_INFRASTRUCTURE.md
+!/docs/PRODUCTION_SYNC_REHEARSAL.md

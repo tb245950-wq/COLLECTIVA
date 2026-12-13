@@ -5,7 +5,11 @@ namespace App\Actions\Fortify;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\UserRole;
+use App\Models\ParticipantConsent;
+use App\Models\TermsAcceptance;
 use App\Models\User;
+use App\Support\RegistrationLaunchGate;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -21,6 +25,8 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        $launchGate = app(RegistrationLaunchGate::class);
+        abort_unless($launchGate->accountCreationAllowed(), 404);
         if (isset($input['name']) && is_string($input['name'])) {
             $input['name'] = trim($input['name']);
         }
@@ -32,17 +38,30 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+            'privacy_consent' => ['accepted'],
+            'terms_consent' => ['accepted'],
         ])->validate();
 
-        $user = User::create([
-            'name' => $input['name'],
-            'email' => $input['email'],
-            'password' => $input['password'],
-        ]);
+        return DB::transaction(function () use ($input, $launchGate): User {
+            $user = User::create([
+                'name' => $input['name'],
+                'email' => $input['email'],
+                'password' => $input['password'],
+            ]);
+            $user->role = UserRole::Participant;
+            $user->save();
+            ParticipantConsent::create([
+                'user_id' => $user->id,
+                'privacy_policy_version' => $launchGate->policyVersion(),
+                'accepted_at' => now(),
+            ]);
+            TermsAcceptance::create([
+                'user_id' => $user->id,
+                'terms_version' => $launchGate->termsVersion(),
+                'accepted_at' => now(),
+            ]);
 
-        $user->role = UserRole::Participant;
-        $user->save();
-
-        return $user;
+            return $user;
+        });
     }
 }

@@ -35,7 +35,7 @@ class DashboardController extends Controller
             'publishedCompetitions' => $selectedEvent ? Competition::query()->where('event_id', $selectedEvent->id)->where('status', 'published')->count() : 0,
             'readiness' => $selectedEvent ? Competition::query()->with(['event', 'requirements'])->where('event_id', $selectedEvent->id)->orderBy('sort_order')->get()->map(fn (Competition $competition) => ['id' => $competition->id, 'name' => $competition->name, 'published' => $competition->status->value === 'published', 'registration' => $availability->forCompetition($competition)]) : [],
             'queueCount' => (clone $registrations)->where('status', RegistrationStatus::Submitted->value)->count(),
-            'upcoming' => $selectedEvent?->timelines()->whereNotNull('starts_at')->where('starts_at', '>=', now())->orderBy('starts_at')->limit(5)->get(['id', 'title', 'starts_at']),
+            'upcoming' => $selectedEvent?->timelines()->whereNotNull('starts_at')->where('starts_at', '>=', now()->startOfDay())->orderBy('starts_at')->limit(5)->get(['id', 'title', 'starts_at']),
             'activity' => AdminAudit::query()->with('user:id,name')->latest('created_at')->limit(8)->get(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'created_at']),
         ]);
     }

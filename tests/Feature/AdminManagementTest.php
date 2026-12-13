@@ -10,7 +10,9 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\User;
+use App\Notifications\RegistrationStatusChangedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -71,6 +73,7 @@ class AdminManagementTest extends TestCase
 
     public function test_admin_can_approve_submitted_registration_when_capacity_is_explicitly_unlimited(): void
     {
+        Notification::fake();
         Storage::fake('participant-private');
         $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
         $competition = Competition::factory()->create(['quota_policy' => 'unlimited', 'quota' => null]);
@@ -102,6 +105,7 @@ class AdminManagementTest extends TestCase
             'subject_id' => $registration->id,
             'user_id' => $admin->id,
         ]);
+        Notification::assertSentTo($registration->user, RegistrationStatusChangedNotification::class);
     }
 
     public function test_admin_registration_list_serializes_only_fields_needed_for_the_queue(): void

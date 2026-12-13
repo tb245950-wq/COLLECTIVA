@@ -23,7 +23,7 @@ Route::middleware(['auth', 'verified', 'role:participant'])
             Route::get('registrations/{registration}/edit', [RegistrationController::class, 'edit'])->name('edit');
             Route::patch('registrations/{registration}', [RegistrationController::class, 'update'])->middleware('throttle:20,1')->name('update');
             Route::get('registrations/{registration}/review', [RegistrationController::class, 'review'])->name('review');
-            Route::post('registrations/{registration}/submit', [RegistrationController::class, 'submit'])->middleware('throttle:5,1')->name('submit');
+            Route::post('registrations/{registration}/submit', [RegistrationController::class, 'submit'])->middleware('throttle:registration-submit')->name('submit');
 
             Route::post('registrations/{registration}/members', [RegistrationMemberController::class, 'store'])->middleware('throttle:20,1')->name('members.store');
             Route::patch('registrations/{registration}/members/{member}', [RegistrationMemberController::class, 'update'])->middleware('throttle:20,1')->name('members.update');

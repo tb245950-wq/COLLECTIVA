@@ -13,6 +13,8 @@ import ManageTwoFactor from '@/components/ManageTwoFactor.vue';
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    oauthProviders: string[];
+    linkedOauthProviders: string[];
 } &
     ManageTwoFactorProps;
 
@@ -136,4 +138,28 @@ defineOptions({
         :twoFactorEnabled="twoFactorEnabled"
         :twoFactorMandatory="twoFactorMandatory"
     />
+    <section
+        v-if="oauthProviders.length"
+        class="space-y-3 border-t border-border pt-6"
+    >
+        <h2 class="text-xl font-bold">Akun terhubung</h2>
+        <p class="text-sm text-muted-foreground">
+            Hubungkan penyedia setelah masuk ke akun ini. Akun dengan alamat
+            email yang sama tidak dihubungkan otomatis.
+        </p>
+        <div class="flex flex-wrap gap-3">
+            <span
+                v-for="provider in oauthProviders"
+                :key="provider"
+                class="inline-flex min-h-11 items-center rounded-md border border-input px-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
+            >
+                <span v-if="linkedOauthProviders.includes(provider)"
+                    >Google terhubung</span
+                >
+                <a v-else :href="`/settings/oauth/${provider}/link`"
+                    >Hubungkan Google</a
+                >
+            </span>
+        </div>
+    </section>
 </template>

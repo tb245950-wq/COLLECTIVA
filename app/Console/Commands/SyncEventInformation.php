@@ -8,6 +8,7 @@ use App\Models\Registration;
 use App\Models\Timeline;
 use App\Support\LocalSyncApplyGuard;
 use App\Support\OfficialCompetitionContent;
+use App\Support\ProductionSyncApplyGuard;
 use Database\Seeders\OfficialEventInformationSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Schema;
 
 class SyncEventInformation extends Command
 {
+    private ?string $authorizationNonce = null;
+
     protected $signature = 'app:sync-event-information {--edition=2027} {--dry-run} {--apply} {--create-missing} {--plan=} {--authorization-file=}';
 
     protected $description = 'Review and synchronize 2027 event and competition roster information.';
@@ -106,10 +109,11 @@ class SyncEventInformation extends Command
                     'action' => 'event_information.provisioned',
                     'subject_type' => Event::class,
                     'subject_id' => $event->id,
-                    'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_created' => 4],
+                    'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_created' => 4,
+                        ...($this->authorizationNonce === null ? [] : ['authorization_nonce' => $this->authorizationNonce])],
                 ]);
             });
-            $this->info('Draft edition provisioned in the isolated test database.');
+            $this->info('Draft edition provisioned on the authorized target.');
 
             return self::SUCCESS;
         }
@@ -146,6 +150,13 @@ class SyncEventInformation extends Command
             }
             $this->line("{$slug} structured content: ".($existingContent === null ? 'create' : (OfficialCompetitionContent::fingerprint($existingContent) === OfficialCompetitionContent::fingerprint($content) ? 'preserve' : 'update')));
             $description = $official[$slug]['description'];
+            foreach (['registration_opens_at', 'registration_closes_at'] as $field) {
+                $currentWindow = $competition->getAttribute($field)?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:sP');
+                if ($currentWindow !== null && $currentWindow !== $official[$slug][$field]) {
+                    $this->warn("{$slug}: existing {$field} differs from the approved registration window.");
+                    $conflicts++;
+                }
+            }
             if (filled($competition->description) && $competition->description !== $description) {
                 $this->warn("{$slug}: existing description differs and requires administrator review.");
                 $conflicts++;
@@ -217,7 +228,7 @@ class SyncEventInformation extends Command
                 $timelinePlan[$key] = [$existing?->id, $definition];
             }
         }
-        $this->line('Unchanged: publication, registration activation, registration dates, finite capacity, requirements, documents and historical editions.');
+        $this->line('Unchanged: publication, registration activation, finite capacity, requirements, documents and historical editions. Missing registration timestamps use the approved Jakarta window.');
         $this->line('Empty descriptions may be filled from the official definition. Differing descriptions require review.');
         if (! $this->option('apply')) {
             return self::SUCCESS;
@@ -227,7 +238,7 @@ class SyncEventInformation extends Command
 
             return self::FAILURE;
         }
-        DB::transaction(function () use ($event, $plan, $planId, $identity, $eventChanges, $timelinePlan, $applyActor): void {
+        DB::transaction(function () use ($event, $plan, $planId, $identity, $eventChanges, $timelinePlan, $applyActor, $official): void {
             DB::select('select pg_advisory_xact_lock(?)', [20270988]);
             Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
             $competitionIds = $event->competitions()->orderBy('id')->lockForUpdate()->pluck('id');
@@ -284,6 +295,8 @@ class SyncEventInformation extends Command
                     'minimum_members_configured' => true,
                     'competition_starts_at' => $date.' 00:00:00+07:00',
                     'competition_ends_at' => $date.' 00:00:00+07:00',
+                    'registration_opens_at' => $locked->registration_opens_at ?? $official[$locked->slug]['registration_opens_at'],
+                    'registration_closes_at' => $locked->registration_closes_at ?? $official[$locked->slug]['registration_closes_at'],
                 ]);
                 if ($locked->isDirty()) {
                     $locked->save();
@@ -294,10 +307,11 @@ class SyncEventInformation extends Command
                 'action' => 'event_information.synchronized',
                 'subject_type' => Event::class,
                 'subject_id' => $event->id,
-                'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_reviewed' => count($plan), 'event_fields' => array_keys($eventChanges), 'timeline_changes' => $timelineChanges, 'content_changes' => $contentChanges],
+                'metadata' => ['edition' => 2027, 'actor' => 'cli', 'operator' => $applyActor, 'plan' => $planId, 'competitions_reviewed' => count($plan), 'event_fields' => array_keys($eventChanges), 'timeline_changes' => $timelineChanges, 'content_changes' => $contentChanges,
+                    ...($this->authorizationNonce === null ? [] : ['authorization_nonce' => $this->authorizationNonce])],
             ]);
         });
-        $this->info('Test database competition information synchronized.');
+        $this->info('Competition information synchronized on the authorized target.');
 
         return self::SUCCESS;
     }
@@ -310,6 +324,13 @@ class SyncEventInformation extends Command
             && (int) $identity->port === 5432
             && $identity->role === 'collectiva') {
             return 'cli-test';
+        }
+
+        if (app()->environment('production')) {
+            $authorization = app(ProductionSyncApplyGuard::class)->authorize($identity, $planId, $this->option('authorization-file'));
+            $this->authorizationNonce = $authorization['nonce'];
+
+            return $authorization['operator'];
         }
 
         return app(LocalSyncApplyGuard::class)->authorize($identity, $planId, $this->option('authorization-file'));

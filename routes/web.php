@@ -1,10 +1,21 @@
 <?php
 
+use App\Http\Controllers\Auth\OauthController;
 use App\Http\Controllers\Public\PublicWebsiteController;
+use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 require __DIR__.'/participant.php';
 require __DIR__.'/admin.php';
+
+Route::get('/auth/{provider}/redirect', [OauthController::class, 'redirect'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.redirect');
+Route::get('/settings/oauth/{provider}/link', [OauthController::class, 'linkRedirect'])->where('provider', 'google')->middleware(['auth', 'verified', 'role:participant', 'password.confirm', 'throttle:oauth'])->name('oauth.link');
+Route::post('/auth/{provider}/register', [OauthController::class, 'registerRedirect'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.register');
+Route::get('/auth/{provider}/callback', [OauthController::class, 'callback'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.callback');
+Route::redirect('/privacy', '/privacy-policy');
+Route::get('/privacy-policy', fn (RegistrationLaunchGate $gate) => Inertia::render('public/Privacy', ['policyText' => $gate->policyText(), 'policyVersion' => $gate->policyText() ? $gate->policyVersion() : null]))->name('privacy');
+Route::get('/terms-of-service', fn (RegistrationLaunchGate $gate) => Inertia::render('public/Terms', ['termsText' => $gate->termsText(), 'termsVersion' => $gate->termsText() ? $gate->termsVersion() : null]))->name('terms');
 
 Route::controller(PublicWebsiteController::class)->group(function () {
     Route::get('/', 'home')->name('home');
@@ -15,6 +26,7 @@ Route::controller(PublicWebsiteController::class)->group(function () {
     Route::get('/competitions', 'competitions')->name('competitions.index');
     Route::get('/competitions/{slug}', 'competition')->name('competitions.show');
     Route::get('/timeline', 'timeline')->name('timeline.index');
+    Route::get('/timeline/calendar.ics', 'calendar')->name('timeline.calendar');
     Route::get('/announcements', 'announcements')->name('announcements.index');
     Route::get('/announcements/{slug}', 'announcement')->name('announcements.show');
 });
