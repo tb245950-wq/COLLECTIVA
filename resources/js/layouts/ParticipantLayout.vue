@@ -16,7 +16,6 @@ import {
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
 import HomeReturnLink from '@/components/HomeReturnLink.vue';
-import LocalTestingNotice from '@/components/LocalTestingNotice.vue';
 import { logout } from '@/routes';
 
 defineProps<{ title?: string }>();
@@ -276,7 +275,6 @@ watch(
                 id="main-content"
                 class="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8"
             >
-                <LocalTestingNotice />
                 <div class="mb-5"><HomeReturnLink /></div>
                 <div
                     v-if="flashStatus"
@@ -287,6 +285,21 @@ watch(
                     {{ flashStatus }}
                 </div>
                 <slot />
+                <nav
+                    aria-label="Dokumen layanan"
+                    class="mt-10 flex flex-wrap gap-4 border-t border-brand-ink/15 pt-5 text-sm"
+                >
+                    <Link
+                        href="/privacy-policy"
+                        class="font-semibold text-brand-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
+                        >Kebijakan Privasi</Link
+                    >
+                    <Link
+                        href="/terms-of-service"
+                        class="font-semibold text-brand-purple underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-purple"
+                        >Syarat dan Ketentuan</Link
+                    >
+                </nav>
             </main>
         </div>
     </div>

@@ -42,7 +42,11 @@ class CreateNewUser implements CreatesNewUsers
             'terms_consent' => ['accepted'],
         ])->validate();
 
-        return DB::transaction(function () use ($input, $launchGate): User {
+        $policyHash = $launchGate->policyHash();
+        $termsHash = $launchGate->termsHash();
+        abort_unless($policyHash !== null && $termsHash !== null, 404);
+
+        return DB::transaction(function () use ($input, $launchGate, $policyHash, $termsHash): User {
             $user = User::create([
                 'name' => $input['name'],
                 'email' => $input['email'],
@@ -53,11 +57,13 @@ class CreateNewUser implements CreatesNewUsers
             ParticipantConsent::create([
                 'user_id' => $user->id,
                 'privacy_policy_version' => $launchGate->policyVersion(),
+                'content_sha256' => $policyHash,
                 'accepted_at' => now(),
             ]);
             TermsAcceptance::create([
                 'user_id' => $user->id,
                 'terms_version' => $launchGate->termsVersion(),
+                'content_sha256' => $termsHash,
                 'accepted_at' => now(),
             ]);
 

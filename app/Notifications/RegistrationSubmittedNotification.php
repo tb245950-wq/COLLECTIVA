@@ -13,6 +13,8 @@ class RegistrationSubmittedNotification extends Notification implements ShouldQu
 {
     use Queueable;
 
+    public int $tries = 3;
+
     public function __construct(private readonly int $registrationId)
     {
         $this->afterCommit();
@@ -22,6 +24,12 @@ class RegistrationSubmittedNotification extends Notification implements ShouldQu
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    /** @return list<int> */
+    public function backoff(): array
+    {
+        return [60, 300, 900];
     }
 
     public function toMail(object $notifiable): MailMessage

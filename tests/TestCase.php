@@ -13,6 +13,7 @@ abstract class TestCase extends BaseTestCase
     {
         $application = parent::createApplication();
         config([
+            'collectiva.registration_launch.reacceptance_enforced' => false,
             'collectiva.registration_launch.privacy_policy_file' => base_path('tests/Fixtures/synthetic-privacy-policy.txt'),
             'collectiva.registration_launch.privacy_policy_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
             'collectiva.registration_launch.terms_file' => base_path('tests/Fixtures/synthetic-terms.txt'),

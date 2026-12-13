@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\OauthController;
 use App\Http\Controllers\Public\PublicWebsiteController;
+use App\Support\LegalDocument;
 use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -10,12 +11,16 @@ require __DIR__.'/participant.php';
 require __DIR__.'/admin.php';
 
 Route::get('/auth/{provider}/redirect', [OauthController::class, 'redirect'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.redirect');
-Route::get('/settings/oauth/{provider}/link', [OauthController::class, 'linkRedirect'])->where('provider', 'google')->middleware(['auth', 'verified', 'role:participant', 'password.confirm', 'throttle:oauth'])->name('oauth.link');
+Route::get('/settings/oauth/{provider}/link', [OauthController::class, 'linkRedirect'])->where('provider', 'google')->middleware(['auth', 'verified', 'role:participant', 'legal.current', 'password.confirm', 'throttle:oauth'])->name('oauth.link');
 Route::post('/auth/{provider}/register', [OauthController::class, 'registerRedirect'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.register');
 Route::get('/auth/{provider}/callback', [OauthController::class, 'callback'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.callback');
 Route::redirect('/privacy', '/privacy-policy');
-Route::get('/privacy-policy', fn (RegistrationLaunchGate $gate) => Inertia::render('public/Privacy', ['policyText' => $gate->policyText(), 'policyVersion' => $gate->policyText() ? $gate->policyVersion() : null]))->name('privacy');
-Route::get('/terms-of-service', fn (RegistrationLaunchGate $gate) => Inertia::render('public/Terms', ['termsText' => $gate->termsText(), 'termsVersion' => $gate->termsText() ? $gate->termsVersion() : null]))->name('terms');
+Route::get('/privacy-policy', fn (RegistrationLaunchGate $gate, LegalDocument $document) => Inertia::render('public/Privacy', [
+    'document' => $document->present('privacy', $gate->policyText(), $gate->policyVersion(), config('collectiva.registration_launch.privacy_policy_effective_date'), config('collectiva.registration_launch.privacy_policy_approved') === true),
+]))->name('privacy');
+Route::get('/terms-of-service', fn (RegistrationLaunchGate $gate, LegalDocument $document) => Inertia::render('public/Terms', [
+    'document' => $document->present('terms', $gate->termsText(), $gate->termsVersion(), config('collectiva.registration_launch.terms_effective_date'), config('collectiva.registration_launch.terms_approved') === true),
+]))->name('terms');
 
 Route::controller(PublicWebsiteController::class)->group(function () {
     Route::get('/', 'home')->name('home');

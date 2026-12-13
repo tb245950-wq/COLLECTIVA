@@ -42,7 +42,8 @@ class RegistrationTest extends TestCase
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
         $this->assertDatabaseHas('users', ['email' => 'test@example.com', 'role' => 'participant', 'email_verified_at' => null]);
-        $this->assertDatabaseHas('terms_acceptances', ['user_id' => auth()->id(), 'terms_version' => 'synthetic-terms-v1']);
+        $this->assertDatabaseHas('participant_consents', ['user_id' => auth()->id(), 'privacy_policy_version' => 'synthetic-test-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt'))]);
+        $this->assertDatabaseHas('terms_acceptances', ['user_id' => auth()->id(), 'terms_version' => 'synthetic-terms-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt'))]);
         Notification::assertSentTo(auth()->user(), VerifyEmail::class);
     }
 

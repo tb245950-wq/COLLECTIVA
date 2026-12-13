@@ -1,0 +1,22 @@
+[Unit]
+Description=PLAI COLLECTIVA Laravel queue worker (native Debian)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=collectiva
+Group=collectiva
+WorkingDirectory=/var/www/collectiva/current
+ExecStart=/usr/bin/php artisan queue:work --sleep=3 --tries=3 --timeout=120 --no-interaction
+Restart=always
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/collectiva/shared/storage /srv/collectiva/private/participant-documents
+
+[Install]
+WantedBy=multi-user.target

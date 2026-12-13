@@ -5,7 +5,6 @@ import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -86,16 +85,6 @@ defineProps<{
                 <InputError id="password-error" :message="errors.password" />
             </div>
 
-            <div class="flex items-center justify-between">
-                <Label
-                    for="remember"
-                    class="flex min-h-11 cursor-pointer items-center gap-3"
-                >
-                    <Checkbox id="remember" name="remember" />
-                    <span>Ingat saya</span>
-                </Label>
-            </div>
-
             <Button
                 type="submit"
                 class="mt-4 w-full"
@@ -106,6 +95,9 @@ defineProps<{
                 {{ processing ? 'Sedang masuk…' : 'Masuk sekarang' }}
                 <ArrowRight v-if="!processing" :size="17" aria-hidden="true" />
             </Button>
+            <p class="text-center text-xs text-muted-foreground">
+                Sesi berakhir setelah 10 menit tanpa aktivitas.
+            </p>
         </div>
 
         <div

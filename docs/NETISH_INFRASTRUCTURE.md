@@ -1,5 +1,7 @@
 # NETISH infrastructure evidence — operator inventory, 2026-12-12
 
+> Historical evidence only. The operator retired NETISH as a deployment target. The campus VPS is the sole production target, and none of the versions or paths below are verified for that VPS. See `docs/DEPLOYMENT_CONTRACT.md` for read-only VPS discovery.
+
 Updated operator report, 2026-12-13: Node.js 24.24.0 and npm 11.21.3 are available at `/opt/nodejs/v24.24.0/bin`; the earlier Node 20 inventory is superseded. Dedicated runtime/deployment accounts, private storage, native ClamAV TCP `127.0.0.1:13310`, and Poppler utilities are reported as provisioned. Exact UID/GID, ownership, PHP-FPM pool, Nginx, database identity, backup/restore, DNS/tunnel, SMTP, and application behavior still require NETISH-side verification. NETISH is production-only; no synthetic participant testing or development server belongs there.
 
 The operator reports Debian 13.6 on an Intel Core i7-2670QM (4 physical cores, 8 threads), 7.7 GiB RAM and 120 GB SSD. The reported software inventory below has **not** been independently verified by Codex on NETISH; application integration and service configuration remain untested. OpenCode NETISH owns server verification and provisioning.

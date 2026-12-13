@@ -8,6 +8,7 @@ use App\Models\OauthIdentity;
 use App\Models\ParticipantConsent;
 use App\Models\TermsAcceptance;
 use App\Models\User;
+use App\Support\ApplicableLegalDocuments;
 use App\Support\AuthenticatedDestination;
 use App\Support\RegistrationLaunchGate;
 use Illuminate\Database\QueryException;
@@ -114,6 +115,12 @@ class OauthController
             if ($intent === 'link') {
                 $user = $request->user();
                 abort_unless($user?->hasRole(UserRole::Participant) && $user->hasVerifiedEmail(), 403);
+                if (config('collectiva.registration_launch.reacceptance_enforced') === true) {
+                    $missing = app(ApplicableLegalDocuments::class)->missing($user);
+                    if ($missing['privacy'] || $missing['terms']) {
+                        return to_route('legal.acceptance.show');
+                    }
+                }
                 DB::transaction(function () use ($provider, $providerId, $user): void {
                     if (OauthIdentity::query()->where('provider', $provider)->where('provider_user_id', $providerId)->exists()
                         || OauthIdentity::query()->where('provider', $provider)->where('user_id', $user->id)->exists()) {
@@ -142,7 +149,12 @@ class OauthController
                 if (User::query()->where('email', $email)->exists()) {
                     return to_route('login')->withErrors(['oauth' => 'Alamat email sudah digunakan. Masuk ke akun tersebut, lalu hubungkan penyedia dari pengaturan akun.']);
                 }
-                $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $consentVersion, $termsVersion): User {
+                $policyHash = $launchGate->policyHash();
+                $termsHash = $launchGate->termsHash();
+                if ($policyHash === null || $termsHash === null) {
+                    return to_route('login')->withErrors(['oauth' => 'Dokumen persetujuan sedang tidak tersedia.']);
+                }
+                $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $consentVersion, $termsVersion, $policyHash, $termsHash): User {
                     $created = User::create([
                         'name' => Str::limit(trim((string) ($profile->getName() ?: $profile->getNickname() ?: 'Peserta')), 255, ''),
                         'email' => $email,
@@ -152,8 +164,8 @@ class OauthController
                     $created->email_verified_at = Carbon::now();
                     $created->save();
                     OauthIdentity::create(['user_id' => $created->id, 'provider' => $provider, 'provider_user_id' => $providerId]);
-                    ParticipantConsent::create(['user_id' => $created->id, 'privacy_policy_version' => $consentVersion, 'accepted_at' => Carbon::now()]);
-                    TermsAcceptance::create(['user_id' => $created->id, 'terms_version' => $termsVersion, 'accepted_at' => Carbon::now()]);
+                    ParticipantConsent::create(['user_id' => $created->id, 'privacy_policy_version' => $consentVersion, 'content_sha256' => $policyHash, 'accepted_at' => Carbon::now()]);
+                    TermsAcceptance::create(['user_id' => $created->id, 'terms_version' => $termsVersion, 'content_sha256' => $termsHash, 'accepted_at' => Carbon::now()]);
 
                     return $created;
                 });

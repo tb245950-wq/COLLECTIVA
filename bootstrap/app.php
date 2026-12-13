@@ -3,10 +3,12 @@
 use App\Enums\UserRole;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsureAdminHasConfirmedTwoFactor;
+use App\Http\Middleware\EnsureCurrentLegalAcceptance;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ProtectAdminTwoFactorDisable;
+use App\Http\Middleware\RequireFreshSessionLogin;
 use App\Http\Middleware\ThrottlePasswordResetRequests;
 use App\Http\Middleware\ThrottleSensitiveForms;
 use Illuminate\Foundation\Application;
@@ -38,9 +40,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'admin.2fa' => EnsureAdminHasConfirmedTwoFactor::class,
+            'legal.current' => EnsureCurrentLegalAcceptance::class,
         ]);
 
         $middleware->web(append: [
+            RequireFreshSessionLogin::class,
             AddSecurityHeaders::class,
             ProtectAdminTwoFactorDisable::class,
             ThrottlePasswordResetRequests::class,

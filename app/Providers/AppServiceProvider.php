@@ -8,6 +8,7 @@ use App\Http\Responses\RoleAwarePasswordConfirmedResponse;
 use App\Http\Responses\RoleAwareRegisterResponse;
 use App\Http\Responses\RoleAwareTwoFactorLoginResponse;
 use App\Http\Responses\RoleAwareVerifyEmailResponse;
+use App\Http\Responses\SafePasswordResetLinkRequestResponse;
 use App\Services\Documents\ClamAvDocumentScanner;
 use App\Services\Documents\DocumentScanner;
 use App\Services\Documents\UnavailableDocumentScanner;
@@ -18,12 +19,15 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\EmailVerificationNotificationSentResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\PasswordConfirmedResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\VerifyEmailResponse;
 
@@ -43,6 +47,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(EmailVerificationNotificationSentResponse::class, RoleAwareEmailVerificationNotificationSentResponse::class);
         $this->app->singleton(TwoFactorLoginResponse::class, RoleAwareTwoFactorLoginResponse::class);
         $this->app->singleton(VerifyEmailResponse::class, RoleAwareVerifyEmailResponse::class);
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, SafePasswordResetLinkRequestResponse::class);
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, SafePasswordResetLinkRequestResponse::class);
         $this->app->singleton(DocumentScanner::class, function (): DocumentScanner {
             if (config('document_uploads.scanner') !== 'clamd') {
                 return new UnavailableDocumentScanner;
@@ -64,6 +70,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->isProduction()) {
+            URL::forceRootUrl(config('app.url'));
+            URL::forceScheme('https');
+        }
+
         $trustedProxies = config('app.trusted_proxies', []);
 
         if (is_array($trustedProxies) && $trustedProxies !== []) {

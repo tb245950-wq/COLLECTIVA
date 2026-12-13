@@ -2,7 +2,7 @@
 import PublicFooter from '@/components/public/PublicFooter.vue';
 import PublicNavbar from '@/components/public/PublicNavbar.vue';
 import HomeReturnLink from '@/components/HomeReturnLink.vue';
-import LocalTestingNotice from '@/components/LocalTestingNotice.vue';
+import WelcomeAnnouncement from '@/components/public/WelcomeAnnouncement.vue';
 
 defineProps<{ title?: string }>();
 </script>
@@ -13,12 +13,12 @@ defineProps<{ title?: string }>();
             Lewati ke konten utama
         </a>
         <PublicNavbar />
-        <LocalTestingNotice />
         <main id="main-content" tabindex="-1">
             <div class="public-container pt-4"><HomeReturnLink /></div>
             <slot />
         </main>
         <PublicFooter />
+        <WelcomeAnnouncement />
     </div>
 </template>
 

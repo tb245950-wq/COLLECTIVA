@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Support\LocalSyntheticRegistration;
 use App\Support\RegistrationLaunchGate;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -53,7 +52,6 @@ class HandleInertiaRequests extends Middleware
                 ],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'syntheticRegistration' => app(LocalSyntheticRegistration::class)->enabled(),
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
             ],

@@ -64,13 +64,8 @@ const contactPersons = computed(
                             >Jadwal Resmi</Link
                         >
                     </li>
-                    <li
-                        v-if="
-                            Array.isArray(page.props.partnerGroups) &&
-                            page.props.partnerGroups.length
-                        "
-                    >
-                        <a href="#partner" class="footer-link"
+                    <li>
+                        <a href="/#partner" class="footer-link"
                             >Sponsor &amp; Partner</a
                         >
                     </li>
