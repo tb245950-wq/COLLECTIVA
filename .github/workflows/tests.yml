@@ -1,38 +1,120 @@
-name: tests
+name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main, 'feat/**', 'fix/**', 'codex/**', 'release/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  ci:
-    runs-on: ubuntu-latest
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+        env:
+          POSTGRES_DB: plai_collectiva_test
+          POSTGRES_USER: collectiva
+          POSTGRES_PASSWORD: ci-isolated-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U collectiva -d plai_collectiva_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: plai_collectiva_test
+      DB_USERNAME: collectiva
+      DB_PASSWORD: ci-isolated-only
+      DB_URL: ''
+      MAIL_MAILER: array
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      GOOGLE_OAUTH_CLIENT_ID: ''
+      GOOGLE_OAUTH_CLIENT_SECRET: ''
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+          fetch-depth: 2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.3'
+          php-version: '8.4'
+          extensions: pgsql, pdo_pgsql, pcov, zip
+          coverage: pcov
           tools: composer:v2
-          coverage: none
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
-
-      - name: Setup Application
-        run: composer setup
-
-      - name: Run CI Checks
-        run: composer ci:check
+          node-version: '24'
+          cache: npm
+      - name: Validate Composer manifest
+        run: bash infra/ci/record-check.sh composer_validation composer validate --strict
+      - name: Test fail-closed approval engine
+        run: bash infra/ci/record-check.sh gate_tests python3 -m unittest discover -s infra/ci/tests
+      - name: Install locked PHP dependencies
+        run: bash infra/ci/record-check.sh php_dependencies composer install --no-interaction --prefer-dist --no-progress
+      - name: Install locked frontend dependencies
+        run: bash infra/ci/record-check.sh frontend_dependencies npm ci --no-audit --no-fund
+      - name: Verify isolated PostgreSQL identity
+        run: bash infra/ci/record-check.sh test_database python3 infra/ci/assert-test-db.py
+      - name: Run static analysis
+        run: bash infra/ci/record-check.sh phpstan composer types:check
+      - name: Check PHP formatting
+        run: bash infra/ci/record-check.sh pint composer lint:check
+      - name: Check TypeScript
+        run: bash infra/ci/record-check.sh typescript npm run types:check
+      - name: Check frontend lint and formatting
+        run: bash infra/ci/record-check.sh frontend_check npm run check
+      - name: Check Vue and TypeScript with ESLint
+        run: bash infra/ci/record-check.sh eslint npm run lint:eslint
+      - name: Test fresh PostgreSQL migrations
+        run: bash infra/ci/record-check.sh migrations php artisan migrate:fresh --force
+      - name: Verify migration status
+        run: bash infra/ci/record-check.sh migration_status php artisan migrate:status --database=pgsql
+      - name: Run Pest with line coverage
+        run: bash infra/ci/record-check.sh pest vendor/bin/pest --coverage-clover=ci-evidence/coverage.xml
+      - name: Measure coverage baseline
+        run: bash infra/ci/record-check.sh coverage python3 infra/ci/coverage-baseline.py ci-evidence/coverage.xml ci-evidence/coverage.json
+      - name: Audit PHP dependencies
+        run: bash infra/ci/record-check.sh composer_audit composer audit --locked
+      - name: Audit frontend dependencies
+        run: bash infra/ci/record-check.sh npm_audit npm audit --audit-level=high
+      - name: Scan tracked sources for secrets
+        run: bash infra/ci/record-check.sh secret_scan python3 infra/ci/scan-secrets.py
+      - name: Build production frontend
+        run: bash infra/ci/record-check.sh production_build npm run build
+      - name: Validate canonical Compose topology
+        run: bash infra/ci/record-check.sh compose_validation python3 infra/ci/validate-compose.py compose.yaml
+      - name: Validate Dockerfile syntax and production image build
+        run: bash infra/ci/record-check.sh docker_build docker build --file Dockerfile --tag collectiva-app:ci .
+      - name: Validate production assets
+        run: bash infra/ci/record-check.sh assets php infra/deploy/check-vite-assets.php
+      - name: Validate diff whitespace
+        run: bash infra/ci/record-check.sh git_diff git diff --check HEAD^ HEAD
+      - name: Derive CI gate
+        if: always()
+        run: >-
+          python3 infra/ci/gate.py evaluate --stage ci
+          --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --environment ci
+          --directory ci-evidence/checks --output ci-evidence/gate.json
+          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,assets,git_diff
+      - name: Retain CI evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-evidence
+          path: ci-evidence/
+          if-no-files-found: error
+          retention-days: 30

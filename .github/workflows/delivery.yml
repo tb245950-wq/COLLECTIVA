@@ -1,0 +1,97 @@
+name: Delivery
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+concurrency:
+  group: delivery-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+      GATE_ENV: delivery
+      GATE_DIRECTORY: release-evidence/checks
+      GATE_EVIDENCE_ROOT: release-evidence
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ci-evidence
+          path: release-evidence/upstream-ci
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify exact upstream CI decision
+        run: bash infra/ci/record-check.sh upstream_ci python3 infra/ci/verify-upstream-ci.py release-evidence/upstream-ci/gate.json
+      - name: Log in to application image registry
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push one production application image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/collectiva-app"
+          docker buildx build --push --metadata-file release-evidence/image-build.json --label "org.opencontainers.image.revision=$SOURCE_SHA" --tag "$image:$SOURCE_SHA" .
+          digest=$(python3 -c 'import json; print(json.load(open("release-evidence/image-build.json"))["containerimage.digest"])')
+          echo "RELEASE_IMAGE=$image@$digest" >> "$GITHUB_ENV"
+          docker pull "$image@$digest"
+          bash infra/ci/record-check.sh image_digest docker buildx imagetools inspect "$image@$digest"
+      - name: Scan pushed image for high and critical vulnerabilities
+        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --exit-code 1 --severity HIGH,CRITICAL "$RELEASE_IMAGE"
+      - name: Render and validate release Compose
+        run: |
+          set -euo pipefail
+          mkdir -p release-tree/config release-tree/scripts
+          cp -a config/infra release-tree/config/
+          cp -a scripts/deployment release-tree/scripts/
+          python3 infra/ci/render-release-compose.py compose.yaml release-tree/compose.yaml "$RELEASE_IMAGE"
+          bash infra/ci/record-check.sh release_compose python3 infra/ci/validate-compose.py release-tree/compose.yaml --release --digest "${RELEASE_IMAGE##*@}"
+      - name: Rehearse isolated Compose startup
+        run: bash infra/ci/record-check.sh rehearsal python3 infra/ci/rehearse-compose.py release-tree
+      - name: Create immutable Compose package, SBOM, and release manifest
+        run: |
+          set -euo pipefail
+          python3 infra/ci/build-sbom.py release-evidence/sbom.cdx.json "$SOURCE_SHA"
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -C release-tree -cf - . | gzip -n > "release-evidence/collectiva-${SOURCE_SHA}.tar.gz"
+          python3 infra/ci/release-manifest.py "$SOURCE_SHA" "$SOURCE_RUN_ID" "$GITHUB_RUN_ID" "release-evidence/collectiva-${SOURCE_SHA}.tar.gz" release-evidence/manifest.json > release-evidence/artifact.sha256
+          bash infra/ci/record-check.sh release_manifest python3 infra/ci/validate-release-evidence.py release-evidence
+      - name: Bind evidence to archive checksum
+        run: |
+          checksum=$(cat release-evidence/artifact.sha256)
+          python3 infra/ci/gate.py bind --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment delivery --directory release-evidence/checks --artifact-sha256 "$checksum"
+          echo "ARTIFACT_SHA256=$checksum" >> "$GITHUB_ENV"
+      - name: Derive Delivery gate
+        if: always()
+        run: >-
+          python3 infra/ci/gate.py evaluate --stage delivery
+          --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment delivery
+          --artifact-sha256 "${ARTIFACT_SHA256:-}"
+          --directory release-evidence/checks --output release-evidence/gate.json
+          --required upstream_ci,image_digest,image_scan,release_compose,rehearsal,release_manifest
+      - name: Retain delivery evidence and archive
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ github.event.workflow_run.head_sha }}
+          path: release-evidence/
+          if-no-files-found: error
+          retention-days: 90
