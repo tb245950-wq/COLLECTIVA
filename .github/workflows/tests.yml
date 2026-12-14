@@ -67,6 +67,8 @@ jobs:
         run: bash infra/ci/record-check.sh php_dependencies composer install --no-interaction --prefer-dist --no-progress
       - name: Install locked frontend dependencies
         run: bash infra/ci/record-check.sh frontend_dependencies npm ci --no-audit --no-fund
+      - name: Generate Wayfinder routes and actions
+        run: bash infra/ci/record-check.sh wayfinder php artisan wayfinder:generate --with-form -vvv
       - name: Verify isolated PostgreSQL identity
         run: bash infra/ci/record-check.sh test_database python3 infra/ci/assert-test-db.py
       - name: Run static analysis
@@ -109,7 +111,7 @@ jobs:
           python3 infra/ci/gate.py evaluate --stage ci
           --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --environment ci
           --directory ci-evidence/checks --output ci-evidence/gate.json
-          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,assets,git_diff
+          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,wayfinder,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,assets,git_diff
       - name: Retain CI evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

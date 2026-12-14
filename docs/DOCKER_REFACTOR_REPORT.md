@@ -22,16 +22,16 @@ The previous `infra/docker/compose.env.example` required `COLLECTIVA_RELEASE_REV
 
 The 20 deleted files are: `compose.production.yaml`, `docker-compose.clamav.yml`, `infra/docker/Dockerfile`, `infra/docker/compose.env.example`, `infra/docker/fpm.conf`, `infra/docker/nginx.conf`, `infra/docker/php.ini`, `infra/docker/prepare.sh`, `infra/clamav/clamd.conf`, `infra/deploy/nginx/collectiva.conf.example`, `infra/deploy/php-fpm/collectiva.conf.example`, `infra/deploy/production.env.example`, `infra/deploy/production.native.env.example`, `infra/deploy/start-temporary-tunnel.sh`, four `infra/deploy/systemd/*.example` files, `infra/ci/prepare-release.py`, and `infra/deploy/check-release-artifact.php`. Their replacements are the single Compose source, one Dockerfile, `config/infra/`, runtime preflight, digest-bound release renderer, and Compose validation/rehearsal. `infra/deploy/check-vite-assets.php` is retained because `npm run build` still invokes it. `docs/NETISH_INFRASTRUCTURE.md`, `docs/PRODUCTION_READINESS_AUDIT.md`, and `docs/PRODUCTION_SYNC_REHEARSAL.md` are retained as historical evidence, not runnable deployment instructions. Application sync guards and audit records remain for safety.
 
-| Complexity measure | Before | After | Counting basis |
-| --- | ---: | ---: | --- |
-| Compose source files | 2 | 1 | repository root Compose files |
-| Dockerfiles | 1 | 1 | custom multi-stage Dockerfile |
-| Custom application/web image targets | 2 | 1 | previous app + web; now app only |
-| Required Docker-specific environment variables | 11 | 0 | old Compose interpolation template |
-| Infrastructure service configuration files | 10 | 5 | ClamAV, PHP, Nginx, native Nginx/FPM, 4 systemd; now Nginx, 2 PHP, ClamAV, PostgreSQL init |
-| Deployment scripts | 3 | 2 | old `infra/deploy` checkers+tunnel; now asset checker+network preflight |
-| Published internal service ports | 1 | 0 | old local ClamAV mapping |
-| Obsolete files removed | 0 | 20 | listed above |
+| Complexity measure                             | Before | After | Counting basis                                                                             |
+| ---------------------------------------------- | -----: | ----: | ------------------------------------------------------------------------------------------ |
+| Compose source files                           |      2 |     1 | repository root Compose files                                                              |
+| Dockerfiles                                    |      1 |     1 | custom multi-stage Dockerfile                                                              |
+| Custom application/web image targets           |      2 |     1 | previous app + web; now app only                                                           |
+| Required Docker-specific environment variables |     11 |     0 | old Compose interpolation template                                                         |
+| Infrastructure service configuration files     |     10 |     5 | ClamAV, PHP, Nginx, native Nginx/FPM, 4 systemd; now Nginx, 2 PHP, ClamAV, PostgreSQL init |
+| Deployment scripts                             |      3 |     2 | old `infra/deploy` checkers+tunnel; now asset checker+network preflight                    |
+| Published internal service ports               |      1 |     0 | old local ClamAV mapping                                                                   |
+| Obsolete files removed                         |      0 |    20 | listed above                                                                               |
 
 ## 14–15. CI/CD and approval criteria
 
@@ -40,6 +40,8 @@ CI keeps PHPStan, Pint, TypeScript, frontend lint/format, isolated PostgreSQL Pe
 Deployment acceptance additionally requires authorized target identity, capacity, subnet and ingress verification, protected credentials, database identity or isolated restore, current backup and successful isolated restore, migration authorization, digest verification, controlled COLLECTIVA-only replacement, service health, smoke tests, stability observation, and rollback evidence. Registration activation remains a separate institutional decision. These production checks are pending.
 
 ## 16–18. Tests, security, backup, rollback
+
+The first pushed CI run (`49284414123`) failed at TypeScript because its clean checkout lacked ignored Wayfinder generated routes and actions. The CI workflow now runs the same Wayfinder generator that passed in the production Docker build before TypeScript checks, and records it as a required gate. After refreshing ignored local `node_modules` from the lockfile, `npm run types:check`, `npm run check`, and `npm run lint:eslint` pass; formatting covers 149 files. This local result does not replace a new GitHub Actions run.
 
 Passed locally: `docker compose --env-file /dev/null -f compose.yaml config -q`; canonical topology validator; negative validator injection of a published port and a mismatched release digest (both correctly rejected); Dockerfile `docker build --check`; Nginx `nginx -t` using the pinned image and a local upstream DNS placeholder; `php -l` on runtime preflight; shell syntax on PostgreSQL init; Python compilation; YAML parsing; five existing CI gate unit tests. The release renderer accepted a synthetic digest for structural validation. The official Nginx and Redis tags were pulled on PHANTOM and their registry digests recorded in Compose.
 
