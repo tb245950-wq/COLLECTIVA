@@ -7,6 +7,9 @@ AGENTS.md
 docs
 tests
 storage
+data
+release-tree
+release-evidence
 vendor
 node_modules
 resources/js/actions
