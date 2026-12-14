@@ -15,6 +15,7 @@ defineOptions({
     layout: {
         title: 'Halo, pejuang!',
         description: 'Masuk ke akun COLLECTIVA untuk melanjutkan perjalananmu.',
+        mascotPose: 'welcome',
     },
 });
 

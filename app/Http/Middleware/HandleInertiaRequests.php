@@ -2,7 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
+use App\Models\Announcement;
+use App\Models\Event;
 use App\Support\RegistrationLaunchGate;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -55,6 +59,41 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
             ],
+            'participantAnnouncements' => fn (): array => $user?->hasRole(UserRole::Participant)
+                ? $this->participantAnnouncements()
+                : [],
         ];
+    }
+
+    /** @return list<array{title: string, slug: string, publishedAt: string}> */
+    private function participantAnnouncements(): array
+    {
+        $event = Event::query()->publiclyVisible()->orderByDesc('year')->orderByDesc('id')->first(['id']);
+
+        if ($event === null) {
+            return [];
+        }
+
+        $announcements = Announcement::query()
+            ->publiclyVisible()
+            ->where('event_id', $event->id)
+            ->where(function (Builder $query) use ($event): void {
+                $query->whereNull('competition_id')
+                    ->orWhereHas('competition', fn (Builder $competition) => $competition
+                        ->publiclyVisible()
+                        ->where('event_id', $event->id));
+            })
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get(['title', 'slug', 'published_at'])
+            ->map(fn (Announcement $announcement): array => [
+                'title' => $announcement->title,
+                'slug' => $announcement->slug,
+                'publishedAt' => $announcement->published_at->toIso8601String(),
+            ])
+            ->all();
+
+        return array_values($announcements);
     }
 }

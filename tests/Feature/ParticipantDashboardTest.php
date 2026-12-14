@@ -35,7 +35,7 @@ class ParticipantDashboardTest extends TestCase
         $participant = User::factory()->create();
         $other = User::factory()->create();
         $reviewer = User::factory()->admin()->create();
-        $ownedDraft = Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Draft]);
+        Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Draft]);
         Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Submitted, 'submitted_at' => now()]);
         Registration::factory()->create([
             'user_id' => $participant->id,
@@ -63,13 +63,12 @@ class ParticipantDashboardTest extends TestCase
                 ->where('summary.byStatus.submitted', 1)
                 ->where('summary.byStatus.revision_required', 1)
                 ->where('summary.byStatus.approved', 0)
-                ->has('recentRegistrations', 3)
+                ->has('recentRegistrations', 2)
                 ->where('registrationActivationPending', true)
-                ->where('recentRegistrations.2.id', $ownedDraft->id)
-                ->where('recentRegistrations.2.canContinue', false)
-                ->has('recentRegistrations.2.actionBlockedReason')
-                ->missing('recentRegistrations.2.documents')
-                ->missing('recentRegistrations.2.reviewed_by'),
+                ->where('recentRegistrations.0.canContinue', false)
+                ->has('recentRegistrations.0.actionBlockedReason')
+                ->missing('recentRegistrations.0.documents')
+                ->missing('recentRegistrations.0.reviewed_by'),
             );
     }
 
@@ -88,7 +87,7 @@ class ParticipantDashboardTest extends TestCase
                 ->has('recentRegistrations', 0)
                 ->has('actionRequired', 0)
                 ->has('upcomingSchedules', 0)
-                ->has('announcements', 0)
+                ->has('participantAnnouncements', 0)
                 ->where('activeEvent', null),
             );
     }
@@ -117,6 +116,11 @@ class ParticipantDashboardTest extends TestCase
             'competition_id' => $visibleCompetition->id,
             'title' => 'Jadwal CTF mendatang',
             'starts_at' => now()->addDay(),
+        ]);
+        Timeline::factory()->create([
+            'event_id' => $event->id,
+            'title' => 'Jadwal berikutnya',
+            'starts_at' => now()->addDays(3),
         ]);
         Timeline::factory()->create([
             'event_id' => $event->id,
@@ -164,9 +168,9 @@ class ParticipantDashboardTest extends TestCase
                 ->where('upcomingSchedules.1.title', 'Jadwal umum mendatang')
                 ->where('upcomingSchedules.0.competition.name', $visibleCompetition->name)
                 ->where('upcomingSchedules.0.competition.slug', $visibleCompetition->slug)
-                ->has('announcements', 1)
-                ->where('announcements.0.slug', 'pengumuman-tersedia')
-                ->missing('announcements.0.content'),
+                ->has('participantAnnouncements', 1)
+                ->where('participantAnnouncements.0.slug', 'pengumuman-tersedia')
+                ->missing('participantAnnouncements.0.content'),
             );
     }
 

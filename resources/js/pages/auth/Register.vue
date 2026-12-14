@@ -9,6 +9,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
+import { ref } from 'vue';
+
+const privacyConsent = ref(false);
+const termsConsent = ref(false);
 
 defineProps<{
     passwordRules: string;
@@ -20,6 +24,8 @@ defineOptions({
         title: 'Perjalananmu dimulai di sini.',
         description:
             'Buat akun peserta untuk mengelola informasi dan pendaftaranmu.',
+        mascotPose: 'thinking',
+        posterTopAligned: true,
     },
 });
 </script>
@@ -115,6 +121,7 @@ defineOptions({
                     type="checkbox"
                     name="privacy_consent"
                     value="1"
+                    v-model="privacyConsent"
                     required
                     class="mt-1"
                 />
@@ -132,6 +139,7 @@ defineOptions({
                     type="checkbox"
                     name="terms_consent"
                     value="1"
+                    v-model="termsConsent"
                     required
                     class="mt-1"
                 />
@@ -144,6 +152,14 @@ defineOptions({
             </label>
             <InputError :message="errors.terms_consent" />
 
+            <p
+                v-if="oauthProviders.length"
+                class="text-sm text-muted-foreground"
+            >
+                Persetujuan ini berlaku untuk pendaftaran dengan email maupun
+                Google.
+            </p>
+
             <Button
                 type="submit"
                 class="mt-2 w-full"
@@ -153,13 +169,6 @@ defineOptions({
                 <Spinner v-if="processing" />
                 {{ processing ? 'Membuat akun…' : 'Buat akun' }}
             </Button>
-        </div>
-
-        <div class="text-center text-sm text-muted-foreground">
-            Sudah punya akun?
-            <TextLink :href="login()" class="underline underline-offset-4"
-                >Masuk</TextLink
-            >
         </div>
     </Form>
     <div
@@ -174,46 +183,33 @@ defineOptions({
             v-slot="{ errors, processing }"
             class="grid gap-2"
         >
-            <label class="flex items-start gap-3 text-sm">
-                <input
-                    type="checkbox"
-                    name="privacy_consent"
-                    value="1"
-                    required
-                    class="mt-1"
-                />
-                <span
-                    >Saya menyetujui
-                    <a href="/privacy-policy" class="underline"
-                        >Kebijakan Privasi</a
-                    >
-                    untuk pembuatan akun ini.</span
-                >
-            </label>
+            <input
+                v-if="privacyConsent"
+                type="hidden"
+                name="privacy_consent"
+                value="1"
+            />
             <InputError :message="errors.privacy_consent" />
-            <label class="flex items-start gap-3 text-sm">
-                <input
-                    type="checkbox"
-                    name="terms_consent"
-                    value="1"
-                    required
-                    class="mt-1"
-                />
-                <span
-                    >Saya menyetujui
-                    <a href="/terms-of-service" class="underline"
-                        >Ketentuan Layanan</a
-                    >.</span
-                >
-            </label>
+            <input
+                v-if="termsConsent"
+                type="hidden"
+                name="terms_consent"
+                value="1"
+            />
             <InputError :message="errors.terms_consent" />
             <Button
                 type="submit"
                 variant="outline"
-                :disabled="processing"
+                :disabled="processing || !privacyConsent || !termsConsent"
                 class="min-h-11 w-full"
                 >Daftar dengan Google</Button
             >
         </Form>
+    </div>
+    <div class="mt-6 text-center text-sm text-muted-foreground">
+        Sudah punya akun?
+        <TextLink :href="login()" class="underline underline-offset-4"
+            >Masuk</TextLink
+        >
     </div>
 </template>

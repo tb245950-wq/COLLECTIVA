@@ -7,6 +7,7 @@ import ArenaBadge from '@/components/public/home/ArenaBadge.vue';
 import BrutalButton from '@/components/public/BrutalButton.vue';
 import EventGallery from '@/components/public/EventGallery.vue';
 import PartnerShowcase from '@/components/public/PartnerShowcase.vue';
+import PercikPose from '@/components/public/PercikPose.vue';
 import SectionHeading from '@/components/public/SectionHeading.vue';
 import TimelineItem from '@/components/public/TimelineItem.vue';
 import type {
@@ -356,6 +357,7 @@ const faq = computed(() => [
                 /><Link href="/timeline" class="festival-link mt-5 inline-block"
                     >Jadwal lengkap ↗</Link
                 >
+                <PercikPose pose="cheerful" class="mt-8 w-full max-w-96" />
             </div>
             <div class="timeline-list">
                 <TimelineItem
@@ -368,37 +370,43 @@ const faq = computed(() => [
             </div>
         </section>
         <section class="public-container public-section festival-columns">
-            <SectionHeading
-                eyebrow="Panduan peserta"
-                title="Cara Ikutan COLLECTIVA"
-            />
-            <div class="space-y-4">
-                <p v-if="allFree">Pendaftaran gratis.</p>
-                <p v-if="eligibility.length">
-                    Untuk pelajar SMA/SMK/MA sesuai ketentuan setiap perlombaan.
-                </p>
-                <Link
-                    v-if="openCompetition"
-                    :href="openCompetition.registrationStartUrl!"
-                    class="festival-link inline-block"
-                    >Daftar Sekarang ↗</Link
-                >
-                <p v-else>
-                    Pendaftaran belum tersedia. Lihat informasi perlombaan dan
-                    jadwal resmi terlebih dahulu.
-                </p>
+            <div>
+                <SectionHeading
+                    eyebrow="Panduan peserta"
+                    title="Cara Ikutan COLLECTIVA"
+                />
+                <PercikPose pose="helpful" class="mt-7 w-full max-w-96" />
             </div>
-            <ol class="festival-steps">
-                <li v-for="([title, body], i) in steps" :key="title">
-                    <span aria-hidden="true">{{
-                        String(i + 1).padStart(2, '0')
-                    }}</span>
-                    <div>
-                        <h3>{{ title }}</h3>
-                        <p>{{ body }}</p>
-                    </div>
-                </li>
-            </ol>
+            <div>
+                <div class="space-y-4">
+                    <p v-if="allFree">Pendaftaran gratis.</p>
+                    <p v-if="eligibility.length">
+                        Untuk pelajar SMA/SMK/MA sesuai ketentuan setiap
+                        perlombaan.
+                    </p>
+                    <Link
+                        v-if="openCompetition"
+                        :href="openCompetition.registrationStartUrl!"
+                        class="festival-link inline-block"
+                        >Daftar Sekarang ↗</Link
+                    >
+                    <p v-else>
+                        Pendaftaran belum tersedia. Lihat informasi perlombaan
+                        dan jadwal resmi terlebih dahulu.
+                    </p>
+                </div>
+                <ol class="festival-steps mt-8">
+                    <li v-for="([title, body], i) in steps" :key="title">
+                        <span aria-hidden="true">{{
+                            String(i + 1).padStart(2, '0')
+                        }}</span>
+                        <div>
+                            <h3>{{ title }}</h3>
+                            <p>{{ body }}</p>
+                        </div>
+                    </li>
+                </ol>
+            </div>
         </section>
         <EventGallery :photos="gallery" />
         <section
@@ -427,10 +435,10 @@ const faq = computed(() => [
         >
             <div class="organizer-print">
                 <img
-                    src="/images/collectiva/branding/plai.webp"
-                    width="512"
-                    height="512"
-                    alt="PLAI"
+                    src="/images/collectiva/branding/plai-gold.png"
+                    width="6000"
+                    height="6000"
+                    alt="Logo PLAI berwarna emas"
                     loading="lazy"
                 />
             </div>

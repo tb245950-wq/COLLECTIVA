@@ -39,16 +39,10 @@ const props = defineProps<{
         dateOnly: boolean;
         competition: { name: string; slug: string } | null;
     }[];
-    announcements: {
-        id: number;
-        title: string;
-        slug: string;
-        excerpt: string;
-        publishedAt: string | null;
-    }[];
     activeEvent: { name: string; year: number } | null;
     availableCompetitions: { name: string; slug: string }[];
     registrationActivationPending: boolean;
+    hasCurrentRegistration: boolean;
 }>();
 
 const user = computed(() => usePage().props.auth.user);
@@ -269,7 +263,20 @@ const dateLabel = (value: string | null, includeTime = false) => {
                 Belum ada yang perlu kamu lengkapi saat ini.
             </p>
             <div
-                v-if="registrationActivationPending"
+                v-if="hasCurrentRegistration"
+                class="mt-5 border-2 border-brand-purple bg-brand-lavender p-4 text-sm"
+                role="status"
+            >
+                Kamu sudah punya pendaftaran pada edisi ini. Satu akun hanya
+                dapat mengikuti satu perlombaan per edisi.
+                <Link
+                    href="/registrations"
+                    class="ml-1 font-bold underline underline-offset-4"
+                    >Lihat pendaftaranmu</Link
+                >
+            </div>
+            <div
+                v-else-if="registrationActivationPending"
                 class="mt-5 border-2 border-brand-ink bg-brand-gold/30 p-4 text-sm"
                 role="status"
             >
@@ -413,54 +420,6 @@ const dateLabel = (value: string | null, includeTime = false) => {
                     Jadwal kegiatan akan diumumkan kemudian.
                 </p>
             </section>
-        </section>
-
-        <section
-            aria-labelledby="announcements-heading"
-            class="border-2 border-brand-ink bg-white p-5 sm:p-6"
-        >
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2
-                        id="announcements-heading"
-                        class="font-display text-2xl text-brand-deep-purple"
-                    >
-                        Pengumuman terbaru
-                    </h2>
-                    <p class="mt-1 text-sm text-brand-ink/75">
-                        Informasi yang telah dipublikasikan penyelenggara.
-                    </p>
-                </div>
-                <Link
-                    href="/announcements"
-                    class="font-bold underline underline-offset-4"
-                    >Semua pengumuman</Link
-                >
-            </div>
-            <ul
-                v-if="announcements.length"
-                class="mt-4 grid gap-4 md:grid-cols-3"
-            >
-                <li
-                    v-for="item in announcements"
-                    :key="item.id"
-                    class="bg-brand-airy-blue/45 border-2 border-brand-ink p-4"
-                >
-                    <h3 class="font-display text-lg">{{ item.title }}</h3>
-                    <p class="mt-2 text-sm">{{ item.excerpt }}</p>
-                    <Link
-                        :href="`/announcements/${item.slug}`"
-                        class="mt-3 inline-flex font-bold underline underline-offset-4"
-                        >Baca pengumuman</Link
-                    >
-                </li>
-            </ul>
-            <p
-                v-else
-                class="mt-4 border-2 border-dashed border-brand-ink/40 p-5 text-sm"
-            >
-                Belum ada pengumuman terbaru.
-            </p>
         </section>
     </div>
 </template>

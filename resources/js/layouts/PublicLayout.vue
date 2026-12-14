@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import PublicFooter from '@/components/public/PublicFooter.vue';
 import PublicNavbar from '@/components/public/PublicNavbar.vue';
 import HomeReturnLink from '@/components/HomeReturnLink.vue';
 import WelcomeAnnouncement from '@/components/public/WelcomeAnnouncement.vue';
 
 defineProps<{ title?: string }>();
+
+const page = usePage();
+const showHomeReturn = computed(() => page.url.split(/[?#]/)[0] !== '/');
 </script>
 
 <template>
@@ -13,8 +18,13 @@ defineProps<{ title?: string }>();
             Lewati ke konten utama
         </a>
         <PublicNavbar />
-        <main id="main-content" tabindex="-1">
-            <div class="public-container pt-4"><HomeReturnLink /></div>
+        <main id="main-content" class="relative" tabindex="-1">
+            <div
+                v-if="showHomeReturn"
+                class="public-return-overlay public-container"
+            >
+                <HomeReturnLink />
+            </div>
             <slot />
         </main>
         <PublicFooter />
@@ -23,6 +33,25 @@ defineProps<{ title?: string }>();
 </template>
 
 <style scoped>
+.public-return-overlay {
+    position: absolute;
+    inset-inline: 0;
+    top: 1rem;
+    z-index: 20;
+    pointer-events: none;
+}
+.public-return-overlay :deep(a) {
+    pointer-events: auto;
+}
+main :deep(.public-page-hero) {
+    padding-top: clamp(6rem, 10vw, 8rem);
+}
+main :deep(.competition-detail-hero) {
+    padding-top: 5.5rem;
+}
+main :deep(.legal-document-hero > .public-container) {
+    padding-top: 6rem;
+}
 main :deep(h1) {
     text-wrap: balance;
     overflow-wrap: anywhere;

@@ -88,9 +88,6 @@ const links = [
                         >{{ link.label }}</Link
                     >
                 </template>
-                <a href="/#partner" class="public-nav-link"
-                    >Sponsor &amp; Partner</a
-                >
             </nav>
             <div class="hidden items-center gap-3 xl:flex">
                 <template v-if="user">
@@ -172,12 +169,6 @@ const links = [
                             >{{ link.label }}</Link
                         >
                     </template>
-                    <a
-                        href="/#partner"
-                        class="public-mobile-link"
-                        @click="isOpen = false"
-                        >Sponsor &amp; Partner</a
-                    >
                     <template v-if="user">
                         <Link
                             :href="dashboardHref"

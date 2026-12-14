@@ -1,5 +1,7 @@
 # PLAI COLLECTIVA
 
+Container architecture and the campus handoff are documented in [Docker infrastructure](docs/DOCKER_INFRASTRUCTURE.md) and the [refactor report](docs/DOCKER_REFACTOR_REPORT.md). Production deployment and registration remain separately gated.
+
 Phase 9.6 adds the [festival landing page](docs/LANDING_PAGE_DESIGN.md) and [event partner administration](docs/SPONSOR_PARTNER_MANAGEMENT.md). The production build includes a read-only asset check. Review the additive partnership migration and persistent logo storage before an authorized deployment.
 
 **Create. Compete. Collaborate.**

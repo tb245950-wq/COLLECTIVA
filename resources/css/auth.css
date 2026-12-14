@@ -131,6 +131,40 @@
         color: var(--color-brand-white);
         background: var(--color-brand-deep-purple);
     }
+    .auth-poster--top {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: clamp(0.75rem, 2vh, 1.5rem);
+        padding-block: clamp(1.5rem, 3vw, 3rem);
+    }
+    .auth-poster--top .auth-credit {
+        margin-top: 0;
+    }
+    .auth-poster--top .auth-mascot-pose {
+        width: min(100%, 34rem);
+        height: 100%;
+        min-height: 0;
+        max-height: 100%;
+        margin: 0 auto;
+    }
+    .festival-auth--split-scroll {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        height: 100svh;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .festival-auth--split-scroll .auth-spread {
+        min-height: 0;
+        overflow: hidden;
+    }
+    .festival-auth--split-scroll .auth-main {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        align-content: start;
+        padding-block: clamp(2.5rem, 4vw, 4rem);
+    }
     .auth-poster-title,
     .auth-credit {
         width: 100%;
@@ -151,6 +185,13 @@
         width: 110%;
         max-height: 48vh;
         color: var(--color-brand-deep-purple);
+    }
+    .auth-mascot-pose {
+        flex-shrink: 0;
+        width: min(100%, 29rem);
+        max-height: min(47svh, 30rem);
+        object-fit: contain;
+        margin: clamp(1rem, 2vw, 2rem) auto;
     }
     .auth-credit {
         border-top: 1px solid

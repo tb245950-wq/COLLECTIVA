@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Participant;
 
 use App\Enums\RegistrationStatus;
 use App\Http\Controllers\Controller;
-use App\Models\Announcement;
 use App\Models\Competition;
 use App\Models\Event;
 use App\Models\Registration;
@@ -14,7 +13,6 @@ use App\Services\RegistrationAvailability;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,7 +44,7 @@ class DashboardController extends Controller
             ])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(2)
             ->get(['id', 'competition_id', 'registration_code', 'team_name', 'status', 'submitted_at', 'created_at', 'updated_at', 'review_notes'])
             ->map(fn (Registration $registration): array => $this->registrationData($registration, $availability))
             ->values()
@@ -72,8 +70,12 @@ class DashboardController extends Controller
             ->orderByDesc('year')
             ->orderByDesc('id')
             ->first(['id', 'name', 'year']);
+        $hasCurrentRegistration = $event !== null && Registration::query()
+            ->where('user_id', $userId)
+            ->whereHas('competition', fn (Builder $query) => $query->where('event_id', $event->id))
+            ->exists();
 
-        $availableCompetitions = $event
+        $availableCompetitions = $event && ! $hasCurrentRegistration
             ? Competition::query()
                 ->publiclyVisible()
                 ->where('event_id', $event->id)
@@ -96,10 +98,10 @@ class DashboardController extends Controller
             'recentRegistrations' => $recentRegistrations,
             'actionRequired' => $actionRequired,
             'upcomingSchedules' => $event ? $this->upcomingSchedules($event) : [],
-            'announcements' => $event ? $this->latestAnnouncements($event) : [],
             'activeEvent' => $event ? ['name' => $event->name, 'year' => $event->year] : null,
             'availableCompetitions' => $availableCompetitions,
-            'registrationActivationPending' => $availableCompetitions === [],
+            'registrationActivationPending' => ! $hasCurrentRegistration && $availableCompetitions === [],
+            'hasCurrentRegistration' => $hasCurrentRegistration,
         ]);
     }
 
@@ -121,7 +123,7 @@ class DashboardController extends Controller
             })
             ->with('competition:id,name,slug')
             ->orderBy('starts_at')
-            ->limit(5)
+            ->limit(2)
             ->get(['id', 'competition_id', 'title', 'description', 'starts_at', 'ends_at', 'location', 'sync_key'])
             ->map(fn (Timeline $timeline): array => [
                 'id' => $timeline->id,
@@ -138,33 +140,6 @@ class DashboardController extends Controller
                     'name' => $timeline->competition->name,
                     'slug' => $timeline->competition->slug,
                 ] : null,
-            ])
-            ->all();
-
-        return array_values($rows);
-    }
-
-    /** @return list<array{id: int, title: string, slug: string, excerpt: string, publishedAt: ?string}> */
-    private function latestAnnouncements(Event $event): array
-    {
-        $rows = Announcement::query()
-            ->publiclyVisible()
-            ->where('event_id', $event->id)
-            ->where(function (Builder $query) use ($event): void {
-                $query->whereNull('competition_id')
-                    ->orWhereHas('competition', fn (Builder $competition) => $competition
-                        ->publiclyVisible()
-                        ->where('event_id', $event->id));
-            })
-            ->orderByDesc('published_at')
-            ->limit(3)
-            ->get(['id', 'title', 'slug', 'content', 'published_at'])
-            ->map(fn (Announcement $announcement): array => [
-                'id' => $announcement->id,
-                'title' => $announcement->title,
-                'slug' => $announcement->slug,
-                'excerpt' => Str::limit(Str::squish($announcement->content), 150),
-                'publishedAt' => $this->isoDate($announcement->published_at),
             ])
             ->all();
 

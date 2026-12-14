@@ -1,0 +1,63 @@
+FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c52ce6aa69c9c5c7cb AS php-base
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates libpq-dev libonig-dev poppler-utils unzip; \
+    docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache; \
+    pecl install redis-6.3.0; \
+    docker-php-ext-enable redis; \
+    rm -rf /var/lib/apt/lists/* /tmp/pear
+COPY config/infra/php/php.ini /usr/local/etc/php/conf.d/collectiva.ini
+COPY config/infra/php/fpm.conf /usr/local/etc/php-fpm.d/zz-collectiva.conf
+
+FROM php-base AS builder
+COPY --from=composer:2@sha256:8de2184c6de224f4689e8f80ed5f5edaf0030b6b8b7839a22a2bcb6722ac87d0 /usr/bin/composer /usr/local/bin/composer
+COPY --from=node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+WORKDIR /var/www/html
+COPY composer.json composer.lock package.json package-lock.json .npmrc ./
+RUN composer install --no-dev --no-scripts --prefer-dist --no-interaction --no-progress --optimize-autoloader
+RUN npm ci --no-audit --no-fund --maxsockets=1 --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+COPY app ./app
+COPY bootstrap ./bootstrap
+COPY config ./config
+COPY database ./database
+COPY infra/deploy/check-vite-assets.php ./infra/deploy/check-vite-assets.php
+COPY lang ./lang
+COPY public ./public
+COPY resources ./resources
+COPY routes ./routes
+COPY artisan vite.config.ts tsconfig.json ./
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
+    && composer dump-autoload --no-dev --optimize --no-scripts \
+    && php artisan package:discover --ansi \
+    && php artisan wayfinder:generate --with-form -vvv \
+    && npm run build \
+    && composer check-platform-reqs --no-dev \
+    && test ! -e public/hot
+
+FROM php-base
+WORKDIR /var/www/html
+COPY --from=builder /var/www/html/app ./app
+COPY --from=builder /var/www/html/artisan ./artisan
+COPY --from=builder /var/www/html/bootstrap ./bootstrap
+COPY --from=builder /var/www/html/composer.json /var/www/html/composer.lock ./
+COPY --from=builder /var/www/html/config ./config
+COPY --from=builder /var/www/html/database ./database
+COPY --from=builder /var/www/html/lang ./lang
+COPY --from=builder /var/www/html/public ./public
+COPY --from=builder /var/www/html/resources ./resources
+COPY --from=builder /var/www/html/routes ./routes
+COPY --from=builder /var/www/html/vendor ./vendor
+COPY infra/docker/entrypoint.sh /usr/local/bin/collectiva-entrypoint
+COPY infra/docker/preflight.php /usr/local/bin/collectiva-preflight.php
+RUN set -eu; \
+    chmod 0555 /usr/local/bin/collectiva-entrypoint; \
+    chmod 0444 /usr/local/bin/collectiva-preflight.php; \
+    mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /srv/collectiva/public; \
+    chown -R www-data:www-data storage bootstrap/cache /srv/collectiva/public; \
+    php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") ? 0 : 1);'
+USER www-data
+ENTRYPOINT ["/usr/local/bin/collectiva-entrypoint"]
+CMD ["php-fpm", "-F"]
