@@ -20,10 +20,15 @@ abstract class TestCase extends BaseTestCase
             'collectiva.registration_launch.terms_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
         ]);
         $connection = DB::connection();
-        $identity = $connection->selectOne('select current_database() as database, current_user as role, inet_server_addr()::text as address, inet_server_port() as port');
+        $identity = $connection->selectOne('select current_database() as database, current_user as role, host(inet_server_addr()) as address, inet_server_port() as port');
+        $expectedAddress = '127.0.0.1';
+        if (getenv('GITHUB_ACTIONS') === 'true') {
+            $expectedAddress = getenv('CI_POSTGRES_SERVER_IP') ?: '';
+        }
         if (! $application->environment('testing') || $connection->getDriverName() !== 'pgsql'
             || $identity?->database !== 'plai_collectiva_test' || $identity->role !== 'collectiva'
-            || $identity->address !== '127.0.0.1/32'
+            || filter_var($expectedAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false
+            || $identity->address !== $expectedAddress
             || (int) $identity->port !== 5432 || config('cache.default') !== 'array'
             || config('session.driver') !== 'array' || config('queue.default') !== 'sync'
             || config('mail.default') !== 'array') {

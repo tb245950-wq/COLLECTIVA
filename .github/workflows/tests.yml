@@ -70,6 +70,9 @@ jobs:
       - name: Generate Wayfinder routes and actions
         run: bash infra/ci/record-check.sh wayfinder php artisan wayfinder:generate --with-form -vvv
       - name: Verify isolated PostgreSQL identity
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+          POSTGRES_NETWORK: ${{ job.services.postgres.network }}
         run: bash infra/ci/record-check.sh test_database python3 infra/ci/assert-test-db.py
       - name: Run static analysis
         run: bash infra/ci/record-check.sh phpstan composer types:check
