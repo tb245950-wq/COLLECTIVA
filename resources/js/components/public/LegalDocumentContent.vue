@@ -20,7 +20,7 @@ defineProps<{
 <template>
     <article id="atas-dokumen" class="min-h-[60vh] bg-white">
         <header
-            class="border-b-2 border-brand-deep-purple bg-brand-lavender/60"
+            class="legal-document-hero border-b-2 border-brand-deep-purple bg-brand-lavender/60"
         >
             <div class="public-container py-10 sm:py-14">
                 <div class="mb-7 h-2 w-16 bg-brand-gold" aria-hidden="true" />
