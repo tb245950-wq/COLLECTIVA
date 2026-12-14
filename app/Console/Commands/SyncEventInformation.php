@@ -318,9 +318,18 @@ class SyncEventInformation extends Command
 
     private function authorizedApplyActor(\stdClass $identity, string $planId): string
     {
+        $testDatabases = ['plai_collectiva_test', 'plai_collectiva_migration_rehearsal', 'plai_collectiva_legacy_rehearsal'];
+        $testAddresses = ['127.0.0.1/32', '::1/128'];
+        if (getenv('GITHUB_ACTIONS') === 'true') {
+            $testDatabases = ['plai_collectiva_test'];
+            $ciAddress = getenv('CI_POSTGRES_SERVER_IP');
+            if (is_string($ciAddress) && filter_var($ciAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+                $testAddresses[] = $ciAddress.'/32';
+            }
+        }
         if (app()->environment('testing')
-            && in_array($identity->database, ['plai_collectiva_test', 'plai_collectiva_migration_rehearsal', 'plai_collectiva_legacy_rehearsal'], true)
-            && in_array($identity->address, ['127.0.0.1/32', '::1/128'], true)
+            && in_array($identity->database, $testDatabases, true)
+            && in_array($identity->address, $testAddresses, true)
             && (int) $identity->port === 5432
             && $identity->role === 'collectiva') {
             return 'cli-test';

@@ -74,6 +74,10 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
           POSTGRES_NETWORK: ${{ job.services.postgres.network }}
         run: bash infra/ci/record-check.sh test_database python3 infra/ci/assert-test-db.py
+      - name: Align isolated PostgreSQL timezone with Laravel
+        run: >-
+          docker exec "${{ job.services.postgres.id }}" psql -U collectiva -d plai_collectiva_test
+          -v ON_ERROR_STOP=1 -c "ALTER DATABASE plai_collectiva_test SET timezone TO 'Asia/Jakarta';"
       - name: Run static analysis
         run: bash infra/ci/record-check.sh phpstan composer types:check
       - name: Check PHP formatting
@@ -84,6 +88,8 @@ jobs:
         run: bash infra/ci/record-check.sh frontend_check npm run check
       - name: Check Vue and TypeScript with ESLint
         run: bash infra/ci/record-check.sh eslint npm run lint:eslint
+      - name: Build production frontend
+        run: bash infra/ci/record-check.sh production_build npm run build
       - name: Test fresh PostgreSQL migrations
         run: bash infra/ci/record-check.sh migrations php artisan migrate:fresh --force
       - name: Verify migration status
@@ -98,8 +104,6 @@ jobs:
         run: bash infra/ci/record-check.sh npm_audit npm audit --audit-level=high
       - name: Scan tracked sources for secrets
         run: bash infra/ci/record-check.sh secret_scan python3 infra/ci/scan-secrets.py
-      - name: Build production frontend
-        run: bash infra/ci/record-check.sh production_build npm run build
       - name: Validate canonical Compose topology
         run: bash infra/ci/record-check.sh compose_validation python3 infra/ci/validate-compose.py compose.yaml
       - name: Validate Dockerfile syntax and production image build
