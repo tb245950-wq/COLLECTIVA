@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    Bell,
     CalendarDays,
     ClipboardList,
     ExternalLink,
@@ -22,9 +23,20 @@ defineProps<{ title?: string }>();
 
 const page = usePage();
 const mobileOpen = ref(false);
+const notificationOpen = ref(false);
 const mobileMenuButton = useTemplateRef<HTMLButtonElement>('mobileMenuButton');
+const notificationButton =
+    useTemplateRef<HTMLButtonElement>('notificationButton');
 const user = computed(() => page.props.auth.user);
 const flashStatus = computed(() => page.props.flash?.status);
+const announcements = computed(
+    () =>
+        (page.props.participantAnnouncements ?? []) as {
+            title: string;
+            slug: string;
+            publishedAt: string;
+        }[],
+);
 const navigation = [
     {
         label: 'Beranda',
@@ -85,23 +97,33 @@ const closeMobileMenu = async (): Promise<void> => {
     await nextTick();
     mobileMenuButton.value?.focus();
 };
+const closeNotifications = async (): Promise<void> => {
+    notificationOpen.value = false;
+    await nextTick();
+    notificationButton.value?.focus();
+};
 
 watch(
     () => page.url,
     () => {
         mobileOpen.value = false;
+        notificationOpen.value = false;
     },
 );
 </script>
 
 <template>
-    <div class="participant-workspace min-h-screen text-brand-ink md:flex">
+    <div
+        class="participant-workspace min-h-screen text-brand-ink md:flex md:h-screen md:overflow-hidden"
+    >
         <a
             href="#main-content"
             class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:border-2 focus:border-brand-ink focus:bg-brand-gold focus:p-3 focus:font-bold"
             >Lewati ke konten utama</a
         >
-        <aside class="hidden w-64 shrink-0 bg-white md:flex md:flex-col">
+        <aside
+            class="hidden w-64 shrink-0 bg-white md:flex md:h-full md:flex-col md:overflow-hidden"
+        >
             <Link
                 href="/dashboard"
                 class="flex min-h-20 items-center border-b border-brand-ink/10 px-5"
@@ -174,9 +196,9 @@ watch(
             </div>
         </aside>
 
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 md:h-full md:overflow-y-auto">
             <header
-                class="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-brand-ink/10 bg-white/90 px-4 backdrop-blur sm:px-6"
+                class="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-brand-ink/10 bg-white/95 px-4 backdrop-blur sm:px-6"
             >
                 <div class="flex items-center gap-3">
                     <button
@@ -209,6 +231,69 @@ watch(
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
+                    <div class="relative">
+                        <button
+                            type="button"
+                            ref="notificationButton"
+                            class="inline-flex size-11 items-center justify-center rounded-full border border-brand-purple/30 bg-brand-lavender text-brand-deep-purple hover:bg-brand-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                            aria-label="Lihat pengumuman acara"
+                            aria-controls="participant-notifications"
+                            :aria-expanded="notificationOpen"
+                            @click="notificationOpen = !notificationOpen"
+                            @keydown.esc.stop="closeNotifications"
+                        >
+                            <Bell class="size-5" aria-hidden="true" />
+                        </button>
+                        <div
+                            v-if="notificationOpen"
+                            id="participant-notifications"
+                            class="absolute top-full right-0 z-50 mt-2 w-[min(21rem,calc(100vw-2rem))] border-2 border-brand-deep-purple bg-white p-4 shadow-brutal"
+                            role="region"
+                            aria-label="Pengumuman acara"
+                            @keydown.esc.stop="closeNotifications"
+                        >
+                            <div
+                                class="flex items-center justify-between gap-3 border-b border-brand-ink/15 pb-3"
+                            >
+                                <h2
+                                    class="font-display text-base text-brand-deep-purple"
+                                >
+                                    Kabar acara
+                                </h2>
+                                <button
+                                    type="button"
+                                    class="text-sm font-bold underline underline-offset-4"
+                                    @click="closeNotifications"
+                                >
+                                    Tutup
+                                </button>
+                            </div>
+                            <ul
+                                v-if="announcements.length"
+                                class="max-h-72 divide-y divide-brand-ink/10 overflow-y-auto"
+                            >
+                                <li
+                                    v-for="item in announcements"
+                                    :key="item.slug"
+                                    class="py-3"
+                                >
+                                    <Link
+                                        :href="`/announcements/${item.slug}`"
+                                        class="block text-sm font-bold text-brand-deep-purple underline-offset-4 hover:underline"
+                                        >{{ item.title }}</Link
+                                    >
+                                </li>
+                            </ul>
+                            <p v-else class="py-4 text-sm">
+                                Belum ada pengumuman resmi.
+                            </p>
+                            <Link
+                                href="/announcements"
+                                class="inline-flex min-h-11 items-center text-sm font-bold text-brand-deep-purple underline underline-offset-4"
+                                >Lihat semua pengumuman</Link
+                            >
+                        </div>
+                    </div>
                     <Link
                         href="/settings/profile"
                         class="hidden max-w-48 truncate text-sm font-semibold underline underline-offset-4 sm:block"
@@ -275,7 +360,9 @@ watch(
                 id="main-content"
                 class="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8"
             >
-                <div class="mb-5"><HomeReturnLink /></div>
+                <div v-if="page.url !== '/dashboard'" class="mb-5">
+                    <HomeReturnLink />
+                </div>
                 <div
                     v-if="flashStatus"
                     class="mb-6 border-2 border-brand-ink bg-brand-gold/60 px-4 py-3 font-semibold"

@@ -42,11 +42,16 @@ class RegistrationController extends Controller
         return Inertia::render('participant/registrations/Index', ['registrations' => $registrations]);
     }
 
-    public function start(Competition $competition, RegistrationAvailability $availability): Response
+    public function start(Request $request, Competition $competition, RegistrationAvailability $availability): Response
     {
         $this->authorize('create', Registration::class);
         $competition->loadMissing('event');
         $result = $availability->forCompetition($competition);
+        $existingRegistration = Registration::query()
+            ->where('user_id', $request->user()->id)
+            ->whereHas('competition', fn ($query) => $query->where('event_id', $competition->event_id))
+            ->orderBy('id')
+            ->first(['id', 'competition_id']);
 
         return Inertia::render('participant/registrations/Start', [
             'competition' => [
@@ -57,6 +62,10 @@ class RegistrationController extends Controller
                 'registrationType' => $competition->registration_type?->value,
             ],
             'availability' => $result,
+            'existingRegistration' => $existingRegistration ? [
+                'id' => $existingRegistration->id,
+                'sameCompetition' => $existingRegistration->competition_id === $competition->id,
+            ] : null,
         ]);
     }
 

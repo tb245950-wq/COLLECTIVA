@@ -34,12 +34,10 @@ class StartRegistration
                 return $draft;
             }
 
-            if ($locked->duplicate_registration_policy === 'one_per_account_per_competition'
-                && Registration::query()->where('user_id', $user->id)
-                    ->where('status', '!=', RegistrationStatus::Withdrawn->value)
-                    ->whereHas('competition', fn ($query) => $query->where('event_id', $locked->event_id))
-                    ->exists()) {
-                throw ValidationException::withMessages(['registration' => 'Akun ini sudah memiliki pendaftaran pada edisi event ini.']);
+            if (Registration::query()->where('user_id', $user->id)
+                ->whereHas('competition', fn ($query) => $query->where('event_id', $locked->event_id))
+                ->exists()) {
+                throw ValidationException::withMessages(['registration' => 'Satu akun hanya dapat mengikuti satu perlombaan dalam edisi acara ini. Lihat pendaftaran yang sudah kamu buat.']);
             }
 
             $registration = new Registration;

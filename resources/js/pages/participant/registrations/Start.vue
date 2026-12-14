@@ -13,6 +13,7 @@ const props = defineProps<{
         registrationType: string | null;
     };
     availability: { available: boolean; status: string; reason: string | null };
+    existingRegistration: { id: number; sameCompetition: boolean } | null;
 }>();
 
 const form = useForm({ registration: '' });
@@ -36,7 +37,23 @@ const start = () =>
             menyimpan data sedikit demi sedikit selama periode pendaftaran.
         </p>
         <div
-            v-if="!availability.available"
+            v-if="existingRegistration"
+            class="mt-6 border-2 border-brand-ink bg-brand-lavender p-4"
+            role="status"
+        >
+            <p class="font-bold">Satu lomba untuk setiap akun per edisi</p>
+            <p class="mt-2">
+                Kamu sudah punya pendaftaran di edisi ini. Lanjutkan atau lihat
+                pendaftaran tersebut sebelum memilih tindakan berikutnya.
+            </p>
+            <Link
+                :href="`/registrations/${existingRegistration.id}`"
+                class="mt-3 inline-flex font-bold underline underline-offset-4"
+                >Lihat pendaftaran saya</Link
+            >
+        </div>
+        <div
+            v-else-if="!availability.available"
             class="mt-6 border-2 border-brand-ink bg-brand-lavender p-4"
             role="status"
         >
