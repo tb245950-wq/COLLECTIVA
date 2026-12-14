@@ -110,7 +110,7 @@ class CompetitionBusinessRulesTest extends TestCase
                 'full_name' => 'Anggota '.$order,
                 'school_name' => 'SMK Contoh',
                 'school_level' => SchoolLevel::SMK,
-                'nisn' => '000000000'.$order,
+                'nisn' => '000000001'.$order,
                 'member_role' => MemberRole::Member,
                 'sort_order' => $order,
             ]);
@@ -224,7 +224,10 @@ class CompetitionBusinessRulesTest extends TestCase
             'maximum_members' => 5,
             'maximum_members_includes_leader' => true,
             'substitute_limit' => 1,
+            'substitutes_required' => false,
+            'substitute_documents_required' => false,
             'game_id_required' => true,
+            'server_zone_id_required' => true,
         ]);
         $this->assertDatabaseHas('competitions', [
             'event_id' => $event->id,
@@ -275,7 +278,7 @@ class CompetitionBusinessRulesTest extends TestCase
             'applies_to' => 'registration',
             'is_required' => true,
             'allowed_mime_types' => ['application/pdf'],
-            'maximum_file_size_kb' => 10240,
+            'maximum_file_size_kb' => 20480,
         ]);
 
         return $competition;

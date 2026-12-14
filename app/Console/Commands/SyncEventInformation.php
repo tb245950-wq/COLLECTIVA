@@ -102,6 +102,14 @@ class SyncEventInformation extends Command
                         'quota' => null,
                         'finalist_limit' => $finalists,
                         'registration_enabled' => false,
+                        'revision_deadline_at' => '2027-01-10 00:00:00+07:00',
+                        ...($slug === 'plai-clash' ? [
+                            'substitute_limit' => 1,
+                            'substitutes_required' => false,
+                            'substitute_documents_required' => false,
+                            'game_id_required' => true,
+                            'server_zone_id_required' => true,
+                        ] : []),
                     ])->save();
                 }
                 AdminAudit::create([
@@ -156,6 +164,11 @@ class SyncEventInformation extends Command
                     $this->warn("{$slug}: existing {$field} differs from the approved registration window.");
                     $conflicts++;
                 }
+            }
+            $revisionDeadline = $competition->revision_deadline_at?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:sP');
+            if ($revisionDeadline !== null && $revisionDeadline !== $official[$slug]['registration_closes_at']) {
+                $this->warn("{$slug}: existing revision deadline differs from the approved registration close.");
+                $conflicts++;
             }
             if (filled($competition->description) && $competition->description !== $description) {
                 $this->warn("{$slug}: existing description differs and requires administrator review.");
@@ -297,6 +310,14 @@ class SyncEventInformation extends Command
                     'competition_ends_at' => $date.' 00:00:00+07:00',
                     'registration_opens_at' => $locked->registration_opens_at ?? $official[$locked->slug]['registration_opens_at'],
                     'registration_closes_at' => $locked->registration_closes_at ?? $official[$locked->slug]['registration_closes_at'],
+                    'revision_deadline_at' => $locked->revision_deadline_at ?? $official[$locked->slug]['registration_closes_at'],
+                    ...($locked->slug === 'plai-clash' ? [
+                        'substitute_limit' => 1,
+                        'substitutes_required' => false,
+                        'substitute_documents_required' => false,
+                        'game_id_required' => true,
+                        'server_zone_id_required' => true,
+                    ] : []),
                 ]);
                 if ($locked->isDirty()) {
                     $locked->save();
@@ -327,10 +348,18 @@ class SyncEventInformation extends Command
                 $testAddresses[] = $ciAddress.'/32';
             }
         }
+        $ephemeralDirectory = getenv('PLAI_TEST_EPHEMERAL_DATA_DIR') ?: '';
+        $testPort = 5432;
+        if (app()->environment('testing') && str_starts_with($ephemeralDirectory, '/tmp/plai-collectiva-test-') && is_dir($ephemeralDirectory)) {
+            $dataDirectory = DB::selectOne("select current_setting('data_directory') as path");
+            if ($dataDirectory?->path === $ephemeralDirectory) {
+                $testPort = 55432;
+            }
+        }
         if (app()->environment('testing')
             && in_array($identity->database, $testDatabases, true)
             && in_array($identity->address, $testAddresses, true)
-            && (int) $identity->port === 5432
+            && (int) $identity->port === $testPort
             && $identity->role === 'collectiva') {
             return 'cli-test';
         }

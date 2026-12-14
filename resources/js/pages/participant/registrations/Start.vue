@@ -36,6 +36,10 @@ const start = () =>
             Pendaftaran dimulai setelah kamu menekan tombol di bawah. Kamu bisa
             menyimpan data sedikit demi sedikit selama periode pendaftaran.
         </p>
+        <p class="mt-3 leading-7">
+            Cukup ketua tim yang membuat akun dan mengisi pendaftaran. Anggota
+            tidak perlu membuat akun; data anggota diisi pada formulir tim.
+        </p>
         <div
             v-if="existingRegistration"
             class="mt-6 border-2 border-brand-ink bg-brand-lavender p-4"
@@ -81,7 +85,9 @@ const start = () =>
         >
             {{ form.errors.registration }}
         </p>
-        <Link href="/competitions" class="mt-6 inline-flex font-bold underline"
+        <Link
+            href="/participant/competitions"
+            class="mt-6 inline-flex font-bold underline"
             >Kembali ke perlombaan</Link
         >
     </section>

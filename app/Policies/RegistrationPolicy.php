@@ -30,7 +30,10 @@ class RegistrationPolicy
     {
         return $user->hasRole(UserRole::Participant)
             && $registration->user_id === $user->id
-            && in_array($registration->status, [RegistrationStatus::Draft, RegistrationStatus::RevisionRequired], true);
+            && ($registration->status === RegistrationStatus::Draft
+                || ($registration->status === RegistrationStatus::RevisionRequired
+                    && $registration->competition?->revision_deadline_at !== null
+                    && $registration->competition->revision_deadline_at->isFuture()));
     }
 
     public function submit(User $user, Registration $registration): bool

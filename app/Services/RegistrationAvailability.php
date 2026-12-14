@@ -74,8 +74,8 @@ class RegistrationAvailability
             if ($delegation->count() !== 1 || $letter?->type !== RequirementType::Document
                 || $letter->applies_to !== RequirementScope::Registration || ! $letter->is_required
                 || $letter->allowed_mime_types !== ['application/pdf']
-                || $letter->maximum_file_size_kb === null || $letter->group_key !== null) {
-                return $this->unavailable('Persyaratan Surat Delegasi Sekolah belum dikonfigurasi sebagai PDF wajib.');
+                || $letter->maximum_file_size_kb !== 20480 || $letter->group_key !== null) {
+                return $this->unavailable('Surat Delegasi Sekolah wajib berupa PDF dengan batas 20 MiB.');
             }
         }
 

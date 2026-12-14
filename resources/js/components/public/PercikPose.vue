@@ -38,7 +38,7 @@ const assets: Record<Pose, { src: string; width: number; height: number }> = {
 
 <template>
     <img
-        class="block h-auto"
+        class="percik-pose block h-auto"
         :src="assets[pose].src"
         :alt="labels[pose]"
         :width="assets[pose].width"

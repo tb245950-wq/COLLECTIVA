@@ -4,11 +4,10 @@ import {
     BookOpen,
     CalendarDays,
     ClipboardList,
-    ExternalLink,
     FolderGit2,
     LayoutGrid,
     Megaphone,
-    ShieldCheck,
+    Settings,
     Trophy,
     UserRound,
 } from '@lucide/vue';
@@ -43,18 +42,30 @@ const mainNavItems = computed<NavItem[]>(() =>
                   href: '/registrations',
                   icon: ClipboardList,
               },
-              { title: 'Perlombaan', href: '/competitions', icon: Trophy },
+              {
+                  title: 'Perlombaan',
+                  href: '/participant/competitions',
+                  icon: Trophy,
+              },
               {
                   title: 'Jadwal Kegiatan',
-                  href: '/timeline',
+                  href: '/participant/schedule',
                   icon: CalendarDays,
               },
-              { title: 'Pengumuman', href: '/announcements', icon: Megaphone },
-              { title: 'Profil', href: '/settings/profile', icon: UserRound },
               {
-                  title: 'Keamanan',
-                  href: '/settings/security',
-                  icon: ShieldCheck,
+                  title: 'Pengumuman',
+                  href: '/participant/announcements',
+                  icon: Megaphone,
+              },
+              {
+                  title: 'Profil',
+                  href: '/participant/profile',
+                  icon: UserRound,
+              },
+              {
+                  title: 'Pengaturan',
+                  href: '/settings/profile',
+                  icon: Settings,
               },
           ]
         : [
@@ -68,7 +79,7 @@ const mainNavItems = computed<NavItem[]>(() =>
 
 const footerNavItems = computed<NavItem[]>(() =>
     page.props.auth.user?.role === 'participant'
-        ? [{ title: 'Kembali ke website', href: '/', icon: ExternalLink }]
+        ? []
         : [
               {
                   title: 'Repository',

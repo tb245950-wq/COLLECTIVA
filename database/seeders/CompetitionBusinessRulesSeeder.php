@@ -25,7 +25,10 @@ class CompetitionBusinessRulesSeeder extends Seeder
                 'maximum_members' => 5,
                 'maximum_members_includes_leader' => true,
                 'substitute_limit' => 1,
+                'substitutes_required' => false,
+                'substitute_documents_required' => false,
                 'game_id_required' => true,
+                'server_zone_id_required' => true,
             ],
             'plaithon' => ['minimum_members' => 4, 'maximum_members' => 5, 'finalist_limit' => 10],
             'plai-sonic' => [
@@ -48,6 +51,7 @@ class CompetitionBusinessRulesSeeder extends Seeder
                 'minimum_members_configured' => true,
                 'maximum_members_includes_leader' => true,
                 'teacher_advisor_required' => true,
+                'revision_deadline_at' => OfficialEventInformationSeeder::competitionDefinitions()[$slug]['registration_closes_at'],
             ], $specific);
 
             if (empty($competition->eligible_school_levels)) {

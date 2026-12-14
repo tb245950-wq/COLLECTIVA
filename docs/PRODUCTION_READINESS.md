@@ -1,5 +1,9 @@
 # Production Readiness — Go/No-Go
 
+> **14 December 2026 update:** The project operator approved the registration window, team sizes, one-account-per-edition policy, free unlimited capacity, school delegation PDF, and ClamAV. Older statements below calling those decisions unresolved are superseded by [the registration launch audit](REGISTRATION_LAUNCH_AUDIT_2026_12_14.md). Institutional legal approval, live scanner and database verification, and campus production activation remain separate gates. This update does not authorize VPS access or service startup.
+
+> **Retention continuation:** The operator requested removal of competition-specific personal data within 30 days of official event closure. The additive metadata migration and a technical draft are in [RETENTION_POLICY_DRAFT.md](RETENTION_POLICY_DRAFT.md). They do not implement deletion or establish institutional approval. Keep the retention launch flag false until the institution approves the inventory, exceptions, legal wording, backups, and controlled execution procedure.
+
 ## Phase 9.5 deployment audit (2026-12-10)
 
 **Decision: NOT READY FOR PRODUCTION BETA.** No application was deployed or exposed. Host safety is marginal: 4 CPUs, 15 GiB RAM, 2.36 GiB `MemAvailable` in the initial snapshot (later 2.69 GiB), 13.1–14.5 GiB swap used with measured swap-in/out, load 4.33 initially and up to 15 runnable processes, and a ClamAV process near 986 MiB. Keep the 2 GiB floor; do not start additional FPM/app load or run upload tests while swapping remains active. Nginx/PHP-FPM are absent, ports 8080/8083 are occupied by unidentified listeners, and no `/var/www/collectiva` release was created.

@@ -6,12 +6,10 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import RegistrationStatus from '@/components/public/RegistrationStatus.vue';
 import TimelineItem from '@/components/public/TimelineItem.vue';
-import CompetitionCard from '@/components/public/CompetitionCard.vue';
 import CompetitionContentSections from '@/components/public/CompetitionContentSections.vue';
 import CompetitionJudging from '@/components/public/CompetitionJudging.vue';
 import { competitionIdentity } from '@/lib/competitionIdentity';
 import type {
-    PublicCompetition,
     PublicCompetitionContent,
     PublicEvent,
     PublicMeta,
@@ -59,7 +57,6 @@ type Competition = {
 const props = defineProps<{
     event: PublicEvent | null;
     competition: Competition;
-    relatedCompetitions: PublicCompetition[];
     preview?: boolean;
     meta: PublicMeta;
 }>();
@@ -165,12 +162,9 @@ onBeforeUnmount(() => motion?.revert());
             :class="`competition-detail-hero--${identity?.artwork ?? 'default'}`"
         >
             <div class="public-container relative z-10">
-                <Link href="/competitions" class="public-back-link"
-                    >← Semua perlombaan</Link
-                >
                 <div class="competition-detail-hero__grid">
-                    <div>
-                        <p class="public-eyebrow mt-8">
+                    <div class="competition-detail-hero__content">
+                        <p class="public-eyebrow">
                             {{ identity?.category ?? 'Arena kompetisi' }}
                             <span v-if="event">· Edisi {{ event.year }}</span>
                         </p>
@@ -185,54 +179,54 @@ onBeforeUnmount(() => motion?.revert());
                         >
                             {{ identity.invitation }}
                         </p>
+                        <p
+                            v-if="competition.shortDescription"
+                            class="competition-detail-hero__description"
+                        >
+                            {{ competition.shortDescription }}
+                        </p>
+                        <div class="mt-7">
+                            <RegistrationStatus
+                                :status="competition.registrationStatus"
+                            />
+                        </div>
+                        <p v-if="preview" class="preview-badge mt-3">
+                            Pratinjau kategori · detail resmi menyusul
+                        </p>
+                        <p v-if="!preview" class="mt-3 font-bold">
+                            Biaya ikut:
+                            {{
+                                competition.registrationFeeIdr === 0
+                                    ? 'Gratis (Rp0)'
+                                    : `Rp${competition.registrationFeeIdr.toLocaleString('id-ID')}`
+                            }}
+                        </p>
+                        <div
+                            class="competition-detail-facts"
+                            aria-label="Ringkasan lomba"
+                        >
+                            <span v-if="competition.registrationType">
+                                <Users aria-hidden="true" :size="17" />
+                                {{
+                                    competition.registrationType === 'team'
+                                        ? 'Tim'
+                                        : 'Individu'
+                                }}
+                            </span>
+                            <span v-if="competition.competitionStartsAt">
+                                <CalendarDays aria-hidden="true" :size="17" />
+                                {{ dateLabel(competition.competitionStartsAt) }}
+                            </span>
+                        </div>
                     </div>
                     <img
                         v-if="identity"
                         class="competition-detail-hero__art"
-                        :src="`/images/collectiva/competitions/${identity.artwork}.svg`"
+                        :src="`/images/collectiva/competitions/${identity.artwork}-hero.png`"
                         :alt="`${competition.name}, ilustrasi kategori ${identity.category}`"
-                        width="320"
-                        height="176"
+                        width="768"
+                        height="512"
                     />
-                </div>
-                <p
-                    v-if="competition.shortDescription"
-                    class="mt-5 max-w-3xl text-lg leading-8 text-brand-ink/80"
-                >
-                    {{ competition.shortDescription }}
-                </p>
-                <div class="mt-7">
-                    <RegistrationStatus
-                        :status="competition.registrationStatus"
-                    />
-                </div>
-                <p v-if="preview" class="preview-badge mt-3">
-                    Pratinjau kategori · detail resmi menyusul
-                </p>
-                <p v-if="!preview" class="mt-3 font-bold">
-                    Biaya ikut:
-                    {{
-                        competition.registrationFeeIdr === 0
-                            ? 'Gratis (Rp0)'
-                            : `Rp${competition.registrationFeeIdr.toLocaleString('id-ID')}`
-                    }}
-                </p>
-                <div
-                    class="competition-detail-facts"
-                    aria-label="Ringkasan lomba"
-                >
-                    <span v-if="competition.registrationType">
-                        <Users aria-hidden="true" :size="17" />
-                        {{
-                            competition.registrationType === 'team'
-                                ? 'Tim'
-                                : 'Individu'
-                        }}
-                    </span>
-                    <span v-if="competition.competitionStartsAt">
-                        <CalendarDays aria-hidden="true" :size="17" />
-                        {{ dateLabel(competition.competitionStartsAt) }}
-                    </span>
                 </div>
             </div>
         </section>
@@ -447,28 +441,6 @@ onBeforeUnmount(() => motion?.revert());
                     >
                 </aside>
             </div>
-            <Link
-                href="/competitions"
-                class="public-inline-link mt-10 inline-flex"
-                >← Kembali ke perlombaan</Link
-            >
-        </section>
-        <section
-            v-if="relatedCompetitions.length"
-            class="public-section bg-brand-lavender/55"
-        >
-            <div class="public-container">
-                <h2 class="font-display text-3xl text-brand-deep-purple">
-                    Kompetisi lainnya
-                </h2>
-                <div class="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                    <CompetitionCard
-                        v-for="item in relatedCompetitions"
-                        :key="item.slug"
-                        :competition="item"
-                    />
-                </div>
-            </div>
         </section>
     </div>
 </template>
@@ -481,6 +453,8 @@ onBeforeUnmount(() => motion?.revert());
 }
 .competition-detail-hero__art {
     width: min(100%, 26rem);
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
     box-shadow: none;
     border: 0;
     border-radius: 0;
@@ -493,9 +467,8 @@ onBeforeUnmount(() => motion?.revert());
     :is(
         h1,
         .competition-detail-hero__tagline,
-        .public-back-link,
         .public-eyebrow,
-        .text-brand-ink\/80
+        .competition-detail-hero__description
     ) {
     color: inherit;
 }
@@ -506,13 +479,5 @@ onBeforeUnmount(() => motion?.revert());
 }
 .competition-detail-hero--band {
     background: var(--color-brand-lavender);
-}
-@media (min-width: 48rem) {
-    .competition-detail-hero--band .competition-detail-hero__art {
-        transform: rotate(-3deg);
-    }
-    .competition-detail-hero--mlbb .competition-detail-hero__art {
-        transform: rotate(3deg);
-    }
 }
 </style>

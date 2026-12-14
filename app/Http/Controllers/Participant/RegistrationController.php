@@ -136,7 +136,7 @@ class RegistrationController extends Controller
         DB::transaction(function () use ($registration, $data, $request, $availability): void {
             $competition = Competition::query()->with('event')->lockForUpdate()->findOrFail($registration->competition_id);
             $locked = Registration::query()->lockForUpdate()->findOrFail($registration->id);
-            if ($locked->user_id !== $request->user()->id || ! in_array($locked->status, [RegistrationStatus::Draft, RegistrationStatus::RevisionRequired], true)) {
+            if ($locked->user_id !== $request->user()->id || ! $request->user()->can('update', $locked)) {
                 abort(403);
             }
             $result = $availability->forCompetition($competition);
@@ -233,6 +233,8 @@ class RegistrationController extends Controller
             'province' => $registration->province,
             'regencyCity' => $registration->regency_city,
             'reviewNotes' => $registration->status === RegistrationStatus::RevisionRequired ? $registration->review_notes : null,
+            'registrationClosesAt' => $registration->competition->registration_closes_at?->format(DATE_ATOM),
+            'revisionDeadlineAt' => $registration->competition->revision_deadline_at?->format(DATE_ATOM),
             'members' => $registration->members->map(fn (RegistrationMember $member): array => [
                 'id' => $member->id,
                 'fullName' => $member->full_name,
@@ -302,6 +304,9 @@ class RegistrationController extends Controller
 
     private function isEditable(Registration $registration): bool
     {
-        return in_array($registration->status, [RegistrationStatus::Draft, RegistrationStatus::RevisionRequired], true);
+        return $registration->status === RegistrationStatus::Draft
+            || ($registration->status === RegistrationStatus::RevisionRequired
+                && $registration->competition->revision_deadline_at !== null
+                && $registration->competition->revision_deadline_at->isFuture());
     }
 }

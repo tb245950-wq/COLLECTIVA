@@ -92,6 +92,13 @@ class Competition extends Model
      */
     public function hasCompleteRegistrationConfiguration(bool $allowUnconfirmedRequirements = false): bool
     {
+        if ($this->event?->year === 2027 && $this->slug === 'plai-clash'
+            && ($this->minimum_members !== 5 || $this->maximum_members !== 5
+                || $this->substitute_limit !== 1 || $this->substitutes_required !== false
+                || $this->game_id_required !== true || $this->server_zone_id_required !== true)) {
+            return false;
+        }
+
         if (
             $this->registration_type === null
             || $this->registration_opens_at === null

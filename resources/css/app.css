@@ -848,15 +848,6 @@
         opacity: 0.45;
         transform: translateY(-50%) rotate(12deg);
     }
-    .public-back-link {
-        display: inline-flex;
-        min-height: 44px;
-        align-items: center;
-        color: var(--color-brand-deep-purple);
-        font-weight: 900;
-        text-decoration: underline;
-        text-underline-offset: 4px;
-    }
     .detail-grid {
         display: grid;
         grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr);
@@ -1229,8 +1220,21 @@
 
     .competition-detail-hero__grid {
         display: grid;
-        align-items: center;
-        gap: 2rem;
+        align-items: start;
+        gap: clamp(2rem, 5vw, 5rem);
+        margin-top: 1.5rem;
+    }
+
+    .competition-detail-hero__content {
+        min-width: 0;
+    }
+
+    .competition-detail-hero__description {
+        max-width: 38rem;
+        margin-top: 1.5rem;
+        font-size: 1.125rem;
+        line-height: 1.75;
+        color: rgb(34 53 59 / 80%);
     }
 
     .competition-detail-hero__art {
@@ -1280,7 +1284,7 @@
 
     @media (min-width: 768px) {
         .competition-detail-hero__grid {
-            grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.7fr);
+            grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr);
         }
     }
 
@@ -1541,6 +1545,13 @@
         width: 100%;
         height: auto;
     }
+    @media (max-width: 47.99rem),
+        (max-width: 64rem) and (hover: none) and (pointer: coarse) {
+        .home-festival .cover-art-wrap,
+        .home-festival .percik-pose {
+            display: none;
+        }
+    }
     @media (prefers-reduced-motion: no-preference) and (update: fast) {
         .cover-art-wrap {
             animation: mascot-float 5s ease-in-out infinite;
@@ -1616,6 +1627,9 @@
         .festival-columns {
             grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
             gap: clamp(2rem, 6vw, 6rem);
+        }
+        .festival-guide-columns {
+            grid-template-columns: minmax(0, 1.14fr) minmax(0, 0.86fr);
         }
     }
 }

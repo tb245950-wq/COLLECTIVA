@@ -112,16 +112,18 @@ class RegistrationUploadSessionController extends Controller
         ]);
     }
 
-    public function chunk(Request $request, Registration $registration, RegistrationUploadSession $uploadSession, int|string $index, PrivateDocumentStorage $privateStorage): JsonResponse
+    public function chunk(Request $request, Registration $registration, RegistrationUploadSession $uploadSession, int|string $index, PrivateDocumentStorage $privateStorage, RegistrationAvailability $availability): JsonResponse
     {
         $this->authorizeSession($request, $registration, $uploadSession);
+        $this->assertRegistrationAvailable($registration, $availability);
         $index = (int) $index;
         $file = $request->file('file');
         if (! $file instanceof UploadedFile || ! $file->isValid()) {
             throw ValidationException::withMessages(['file' => 'Potongan berkas tidak valid.']);
         }
 
-        $result = DB::transaction(function () use ($registration, $uploadSession, $index, $file, $privateStorage): array {
+        $result = DB::transaction(function () use ($registration, $uploadSession, $index, $file, $privateStorage, $availability): array {
+            $this->assertRegistrationAvailable($registration, $availability);
             $locked = RegistrationUploadSession::query()->where('registration_id', $registration->id)->lockForUpdate()->findOrFail($uploadSession->id);
             $this->assertActive($locked);
             abort_if($index < 0 || $index >= $locked->expected_chunks, 422, 'Indeks potongan tidak valid.');
@@ -163,10 +165,12 @@ class RegistrationUploadSessionController extends Controller
         return response()->json($result);
     }
 
-    public function finalize(Request $request, Registration $registration, RegistrationUploadSession $uploadSession, RegistrationDocumentManager $documents, PrivateDocumentStorage $privateStorage): JsonResponse
+    public function finalize(Request $request, Registration $registration, RegistrationUploadSession $uploadSession, RegistrationDocumentManager $documents, PrivateDocumentStorage $privateStorage, RegistrationAvailability $availability): JsonResponse
     {
         $this->authorizeSession($request, $registration, $uploadSession);
-        $document = DB::transaction(function () use ($request, $registration, $uploadSession, $documents, $privateStorage): RegistrationDocument {
+        $this->assertRegistrationAvailable($registration, $availability);
+        $document = DB::transaction(function () use ($request, $registration, $uploadSession, $documents, $privateStorage, $availability): RegistrationDocument {
+            $this->assertRegistrationAvailable($registration, $availability);
             $locked = RegistrationUploadSession::query()->where('registration_id', $registration->id)->lockForUpdate()->findOrFail($uploadSession->id);
             if ($locked->status === UploadSessionStatus::Completed) {
                 $completedQuery = $registration->documents()->where('competition_requirement_id', $locked->competition_requirement_id);
@@ -257,6 +261,14 @@ class RegistrationUploadSessionController extends Controller
         abort_unless((int) $session->registration_id === (int) $registration->id
             && (int) $session->user_id === (int) $request->user()->id, 404);
         $this->authorize('update', $registration);
+    }
+
+    private function assertRegistrationAvailable(Registration $registration, RegistrationAvailability $availability): void
+    {
+        $result = $availability->forCompetition($registration->competition);
+        if (! $result['available']) {
+            throw ValidationException::withMessages(['registration' => $result['reason']]);
+        }
     }
 
     private function assertActive(RegistrationUploadSession $session): void

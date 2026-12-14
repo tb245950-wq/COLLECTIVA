@@ -23,6 +23,7 @@ class UpdateRegistrationRequest extends FormRequest
         $registration = $this->route('registration');
         $competition = $registration->competition;
         $team = $competition->registration_type === RegistrationType::Team;
+        $clash = $competition->event?->year === 2027 && $competition->slug === 'plai-clash';
 
         return [
             'teamName' => $team ? ['nullable', 'string', 'max:160'] : ['exclude'],
@@ -35,8 +36,8 @@ class UpdateRegistrationRequest extends FormRequest
             'leader.nisn' => ['required', 'string', 'max:64'],
             'leader.schoolName' => ['required', 'string', 'max:255'],
             'leader.schoolLevel' => ['required', Rule::in($registration->competition->eligible_school_levels ?? [])],
-            'leader.gameId' => [$competition->game_id_required ? 'required' : 'nullable', 'string', 'max:100'],
-            'leader.gameServerId' => [$competition->server_zone_id_required === true ? 'required' : 'nullable', 'string', 'max:100'],
+            'leader.gameId' => [$clash || $competition->game_id_required ? 'required' : 'nullable', 'string', 'max:100', ...($clash ? ['regex:/^[0-9]+$/D'] : [])],
+            'leader.gameServerId' => [$clash || $competition->server_zone_id_required === true ? 'required' : 'nullable', 'string', 'max:100', ...($clash ? ['regex:/^[0-9]+$/D'] : [])],
             'leader.instrumentRoles' => [$competition->instrument_roles_required ? 'required' : 'nullable', 'array'],
             'leader.instrumentRoles.*' => ['required', 'string', 'max:80'],
         ];

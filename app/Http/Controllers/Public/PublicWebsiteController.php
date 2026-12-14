@@ -203,7 +203,6 @@ class PublicWebsiteController
             return $this->publicPage('public/competitions/Show', $event, [
                 'event' => $this->eventData($event),
                 'competition' => $data,
-                'relatedCompetitions' => [],
                 'preview' => true,
                 'meta' => $this->meta($preview['name'].' — PLAI COLLECTIVA', $preview['description'], 'noindex,follow'),
             ]);
@@ -271,18 +270,10 @@ class PublicWebsiteController
             ->map(fn (Timeline $timeline): array => $this->timelineItemData($timeline))
             ->values()
             ->all();
-        $relatedCompetitions = $this->publicCompetitions($event)
-            ->where('competitions.id', '!=', $competition->id)
-            ->limit(3)
-            ->get()
-            ->map(fn (Competition $related): array => $this->competitionCard($related))
-            ->values()
-            ->all();
 
         return $this->publicPage('public/competitions/Show', $event, [
             'event' => $this->eventData($event),
             'competition' => $data,
-            'relatedCompetitions' => $relatedCompetitions,
             'meta' => $this->meta(
                 $competition->name.' — PLAI COLLECTIVA '.$event->year,
                 $competition->short_description ?: 'Informasi perlombaan '.$competition->name.' di PLAI COLLECTIVA.',

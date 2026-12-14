@@ -33,6 +33,8 @@ class Registration extends Model
             'status' => RegistrationStatus::class,
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'retention_processed_at' => 'datetime',
+            'legal_hold_until' => 'datetime',
         ];
     }
 

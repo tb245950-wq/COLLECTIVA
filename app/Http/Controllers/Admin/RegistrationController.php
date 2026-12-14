@@ -14,6 +14,7 @@ use App\Models\CompetitionRequirement;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
+use App\Models\RegistrationMember;
 use App\Models\RegistrationStatusHistory;
 use App\Notifications\RegistrationStatusChangedNotification;
 use App\Services\Documents\PrivateDocumentStorage;
@@ -94,7 +95,19 @@ class RegistrationController extends Controller
                 'submittedAt' => $registration->submitted_at?->toISOString(), 'reviewedAt' => $registration->reviewed_at?->toISOString(),
                 'reviewNotes' => $registration->review_notes, 'event' => ['name' => $registration->competition->event->name, 'year' => $registration->competition->event->year],
                 'competition' => ['id' => $registration->competition->id, 'name' => $registration->competition->name],
-                'members' => $registration->members->map(fn ($member) => ['id' => $member->id, 'name' => $member->full_name, 'school' => $member->school_name, 'level' => $member->school_level?->value, 'role' => $member->member_role->value]),
+                'revisionDeadlineAt' => $registration->competition->revision_deadline_at?->format(DATE_ATOM),
+                'members' => $registration->members->map(fn ($member) => [
+                    'id' => $member->id, 'name' => $member->full_name, 'school' => $member->school_name,
+                    'level' => $member->school_level?->value, 'role' => $member->member_role->value,
+                    'gameId' => $member->game_id, 'zoneId' => $member->game_server_id,
+                    'possibleDuplicate' => filled($member->nisn) && in_array($member->member_role->value, ['leader', 'member', 'substitute'], true) && RegistrationMember::query()
+                        ->where('id', '!=', $member->id)
+                        ->where('nisn', $member->nisn)
+                        ->whereIn('member_role', ['leader', 'member', 'substitute'])
+                        ->whereHas('registration', fn ($query) => $query->whereIn('status', ['submitted', 'revision_required', 'approved'])
+                            ->whereHas('competition', fn ($competition) => $competition->where('event_id', $registration->competition->event_id)))
+                        ->exists(),
+                ]),
                 'documents' => $registration->documents->map(fn (RegistrationDocument $document): array => [
                     'id' => $document->id, 'requirement' => $document->requirement->name, 'filename' => $document->original_filename,
                     'size' => $document->file_size, 'mime' => $document->mime_type, 'sha256' => $document->sha256,
@@ -243,7 +256,7 @@ class RegistrationController extends Controller
                     }
                 }
             }
-            if ($status === RegistrationStatus::RevisionRequired && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->isPast())) {
+            if ($status === RegistrationStatus::RevisionRequired && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->lessThanOrEqualTo(now()))) {
                 throw ValidationException::withMessages(['registration' => 'Batas waktu revisi belum dikonfirmasi atau telah lewat.']);
             }
 

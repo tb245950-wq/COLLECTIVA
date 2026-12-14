@@ -45,6 +45,14 @@ const allFree = computed(
         props.competitions.length > 0 &&
         props.competitions.every((item) => item.registrationFeeIdr === 0),
 );
+const hasSponsorship = computed(() =>
+    props.partnerGroups.some((group) =>
+        /sponsor|presented by/i.test(group.name),
+    ),
+);
+const hasMediaPartner = computed(() =>
+    props.partnerGroups.some((group) => /media partner/i.test(group.name)),
+);
 const eligibility = computed(() =>
     props.competitions.filter((c) => c.eligibleLevels.length),
 );
@@ -273,23 +281,60 @@ const faq = computed(() => [
                     title="Bersama, perjalanan ini lebih besar."
                     description="Kenali pihak yang mendukung PLAI COLLECTIVA."
                 />
+                <div
+                    class="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+                >
+                    <div
+                        class="border-2 border-brand-deep-purple bg-white p-6 shadow-brutal sm:p-8"
+                    >
+                        <h3 class="font-display text-xl text-brand-deep-purple">
+                            Supported by
+                        </h3>
+                        <div class="mt-5 flex justify-center">
+                            <img
+                                src="/images/collectiva/partners/smp-budi-mulia-dua.png"
+                                alt="Logo SMP Budi Mulia Dua"
+                                width="757"
+                                height="712"
+                                loading="lazy"
+                                class="h-auto w-52 object-contain sm:w-64"
+                            />
+                        </div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                        <div
+                            v-if="!hasSponsorship"
+                            class="border-t-4 border-brand-gold bg-white p-5"
+                        >
+                            <h3
+                                class="font-display text-lg text-brand-deep-purple"
+                            >
+                                Sponsorship
+                            </h3>
+                            <p class="mt-2 text-sm text-brand-ink/75">
+                                Informasi sponsor menyusul.
+                            </p>
+                        </div>
+                        <div
+                            v-if="!hasMediaPartner"
+                            class="border-t-4 border-brand-purple bg-white p-5"
+                        >
+                            <h3
+                                class="font-display text-lg text-brand-deep-purple"
+                            >
+                                Media partner
+                            </h3>
+                            <p class="mt-2 text-sm text-brand-ink/75">
+                                Informasi media partner menyusul.
+                            </p>
+                        </div>
+                    </div>
+                </div>
                 <PartnerShowcase
                     v-if="partnerGroups.length"
                     class="mt-8"
                     :groups="partnerGroups"
                 />
-                <div
-                    v-else
-                    class="mt-8 border-2 border-brand-purple/30 bg-white px-6 py-8 sm:px-9 sm:py-11"
-                >
-                    <p class="font-display text-xl text-brand-deep-purple">
-                        Informasi pendukung sedang disiapkan.
-                    </p>
-                    <p class="mt-3 max-w-xl leading-7 text-brand-ink/80">
-                        Logo sponsor dan mitra akan tampil di sini setelah
-                        diumumkan panitia.
-                    </p>
-                </div>
             </div>
         </section>
 
@@ -369,15 +414,17 @@ const faq = computed(() => [
                 />
             </div>
         </section>
-        <section class="public-container public-section festival-columns">
-            <div>
+        <section
+            class="public-container public-section festival-columns festival-guide-columns"
+        >
+            <div class="md:order-2">
                 <SectionHeading
                     eyebrow="Panduan peserta"
                     title="Cara Ikutan COLLECTIVA"
                 />
                 <PercikPose pose="helpful" class="mt-7 w-full max-w-96" />
             </div>
-            <div>
+            <div class="md:order-1">
                 <div class="space-y-4">
                     <p v-if="allFree">Pendaftaran gratis.</p>
                     <p v-if="eligibility.length">

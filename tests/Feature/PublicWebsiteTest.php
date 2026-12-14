@@ -98,8 +98,7 @@ class PublicWebsiteTest extends TestCase
                 ->has('competition.timelines', 1)
                 ->where('competition.timelines.0.title', 'Sesi CTF')
                 ->where('competition.timelines.0.status', 'upcoming')
-                ->has('relatedCompetitions', 1)
-                ->where('relatedCompetitions.0.slug', $related->slug),
+                ->missing('relatedCompetitions'),
             )
             ->assertDontSee('Jadwal rahasia');
     }

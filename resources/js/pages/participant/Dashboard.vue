@@ -147,7 +147,7 @@ const dateLabel = (value: string | null, includeTime = false) => {
                     untuk tantangan COLLECTIVA.
                 </p>
                 <Link
-                    href="/competitions"
+                    href="/participant/competitions"
                     class="public-button public-button--gold mt-6 inline-flex"
                     >Jelajahi lomba</Link
                 >
@@ -297,7 +297,7 @@ const dateLabel = (value: string | null, includeTime = false) => {
                         :key="competition.slug"
                     >
                         <Link
-                            :href="`/competitions/${competition.slug}`"
+                            :href="`/participant/competitions/${encodeURIComponent(competition.slug)}`"
                             class="underline underline-offset-4"
                             >{{ competition.name }}</Link
                         >
@@ -359,7 +359,7 @@ const dateLabel = (value: string | null, includeTime = false) => {
                         diumumkan.
                     </p>
                     <Link
-                        href="/competitions"
+                        href="/participant/competitions"
                         class="mt-3 inline-flex font-bold underline underline-offset-4"
                         >Jelajahi perlombaan</Link
                     >
@@ -378,7 +378,7 @@ const dateLabel = (value: string | null, includeTime = false) => {
                         Jadwal mendatang
                     </h2>
                     <Link
-                        href="/timeline"
+                        href="/participant/schedule"
                         class="text-sm font-bold underline underline-offset-4"
                         >Lihat jadwal</Link
                     >
@@ -404,7 +404,7 @@ const dateLabel = (value: string | null, includeTime = false) => {
                         </h3>
                         <Link
                             v-if="item.competition"
-                            :href="`/competitions/${encodeURIComponent(item.competition.slug)}`"
+                            :href="`/participant/competitions/${encodeURIComponent(item.competition.slug)}`"
                             class="mt-1 inline-flex text-sm font-bold underline underline-offset-4"
                             >{{ item.competition.name }}</Link
                         >

@@ -16,25 +16,20 @@
     gap: 0.75rem;
     border-bottom: 1px solid var(--auth-rule);
 }
-.auth-home {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
-    color: var(--color-brand-deep-purple);
-    font-size: 0.82rem;
-    font-weight: 700;
-}
-.auth-home:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
-}
 .festival-auth :focus-visible {
     outline: 3px solid var(--color-brand-purple);
     outline-offset: 3px;
 }
 .auth-poster {
     display: none;
+}
+@media (max-width: 64rem) and (hover: none) and (pointer: coarse) {
+    .festival-auth .auth-spread {
+        display: block;
+    }
+    .festival-auth .auth-poster {
+        display: none;
+    }
 }
 .auth-main {
     display: grid;

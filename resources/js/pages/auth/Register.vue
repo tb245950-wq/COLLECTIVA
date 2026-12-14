@@ -23,7 +23,7 @@ defineOptions({
     layout: {
         title: 'Perjalananmu dimulai di sini.',
         description:
-            'Buat akun peserta untuk mengelola informasi dan pendaftaranmu.',
+            'Ketua tim membuat akun untuk mengelola pendaftaran. Anggota tidak perlu membuat akun.',
         mascotPose: 'thinking',
         posterTopAligned: true,
     },
@@ -32,6 +32,12 @@ defineOptions({
 
 <template>
     <Head title="Daftar Akun" />
+
+    <p class="mb-5 text-sm leading-6">
+        Buat satu akun untuk ketua tim. Data anggota ditambahkan ketua saat
+        mengisi pendaftaran lomba; anggota tidak perlu mendaftar atau membuat
+        akun.
+    </p>
 
     <Form
         action="/register"

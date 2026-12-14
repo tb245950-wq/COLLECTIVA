@@ -49,7 +49,7 @@ function activationCompetition(Event $event): Competition
         'applies_to' => RequirementScope::Registration,
         'is_required' => true,
         'allowed_mime_types' => ['application/pdf'],
-        'maximum_file_size_kb' => 10240,
+        'maximum_file_size_kb' => 20480,
     ]);
 
     return $competition;
@@ -109,6 +109,11 @@ it('requires a PDF school delegation letter for real 2027 registration activatio
     $this->assertFalse($competition->fresh()->registration_enabled);
 
     $letter->update(['allowed_mime_types' => ['application/pdf']]);
+    $letter->update(['maximum_file_size_kb' => 10240]);
+    $this->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
+    $this->assertFalse($competition->fresh()->registration_enabled);
+
+    $letter->update(['maximum_file_size_kb' => 20480]);
     $letter->delete();
     $this->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
     $this->assertFalse($competition->fresh()->registration_enabled);

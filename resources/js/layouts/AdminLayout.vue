@@ -3,7 +3,6 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { logout } from '@/routes';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
-import HomeReturnLink from '@/components/HomeReturnLink.vue';
 
 defineProps<{ title?: string }>();
 const page = usePage();
@@ -139,8 +138,7 @@ const closeMobileMenu = async (): Promise<void> => {
                 </div>
             </nav>
             <div class="space-y-2 border-t border-white/20 p-4 text-sm">
-                <Link href="/" class="block underline">Kembali ke website</Link
-                ><Link href="/settings/profile" class="block underline"
+                <Link href="/settings/profile" class="block underline"
                     >Profil dan keamanan</Link
                 ><Link
                     :href="logout()"
@@ -176,8 +174,6 @@ const closeMobileMenu = async (): Promise<void> => {
                     class="block min-h-11 px-3 py-2 underline"
                     @click="open = false"
                     >Keamanan</Link
-                ><Link href="/" class="block min-h-11 px-3 py-2 underline"
-                    >Kembali ke website</Link
                 >
             </nav>
         </div>
@@ -203,7 +199,6 @@ const closeMobileMenu = async (): Promise<void> => {
                 >
             </div>
             <div class="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6 lg:p-8">
-                <HomeReturnLink />
                 <div
                     v-if="flash"
                     role="status"

@@ -16,6 +16,7 @@ type Registration = {
     submittedAt: string | null;
     reviewedAt: string | null;
     reviewNotes: string | null;
+    revisionDeadlineAt: string | null;
     event: { name: string; year: number };
     competition: { id: number; name: string };
     members: {
@@ -24,6 +25,9 @@ type Registration = {
         school: string | null;
         level: string | null;
         role: string;
+        gameId: string | null;
+        zoneId: string | null;
+        possibleDuplicate: boolean;
     }[];
     documents: {
         id: number;
@@ -207,9 +211,27 @@ function securityLabel(status: string): string {
                                 {{
                                     member.role === 'leader'
                                         ? 'Ketua'
-                                        : 'Anggota'
+                                        : member.role === 'substitute'
+                                          ? 'Cadangan'
+                                          : member.role === 'advisor'
+                                            ? 'Guru pendamping'
+                                            : 'Pemain inti'
                                 }}</span
                             >
+                        </p>
+                        <p
+                            v-if="member.gameId || member.zoneId"
+                            class="text-sm"
+                        >
+                            User ID: {{ member.gameId || 'Belum diisi' }} · Zone
+                            ID: {{ member.zoneId || 'Belum diisi' }}
+                        </p>
+                        <p
+                            v-if="member.possibleDuplicate"
+                            class="text-sm font-semibold text-amber-900"
+                        >
+                            Kemungkinan NISN tercatat pada tim lain. Verifikasi
+                            identitas secara manual.
                         </p>
                         <p class="text-sm">
                             {{ member.school || 'Sekolah belum tercatat' }} ·
@@ -221,6 +243,9 @@ function securityLabel(status: string): string {
                     </li>
                 </ul>
             </section>
+            <p class="text-sm">
+                Batas revisi: {{ date(registration.revisionDeadlineAt) }}
+            </p>
         </div>
         <section class="border-2 border-brand-ink bg-white p-5">
             <h2 class="font-display text-xl">Dokumen</h2>

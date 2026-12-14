@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Participant\DashboardController;
+use App\Http\Controllers\Participant\InformationController;
 use App\Http\Controllers\Participant\LegalAcceptanceController;
 use App\Http\Controllers\Participant\RegistrationController;
 use App\Http\Controllers\Participant\RegistrationDocumentController;
@@ -11,6 +12,19 @@ use Illuminate\Support\Facades\Route;
 Route::get('dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'role:participant', 'legal.current'])
     ->name('dashboard');
+
+Route::middleware(['auth', 'verified', 'role:participant', 'legal.current'])
+    ->prefix('participant')
+    ->name('participant.')
+    ->controller(InformationController::class)
+    ->group(function (): void {
+        Route::get('competitions', 'competitions')->name('competitions.index');
+        Route::get('competitions/{slug}', 'competition')->name('competitions.show');
+        Route::get('schedule', 'schedule')->name('schedule.index');
+        Route::get('announcements', 'announcements')->name('announcements.index');
+        Route::get('announcements/{slug}', 'announcement')->name('announcements.show');
+        Route::get('profile', 'profile')->name('profile.show');
+    });
 
 Route::middleware(['auth', 'verified', 'role:participant'])->group(function (): void {
     Route::get('legal/acceptance', [LegalAcceptanceController::class, 'show'])->name('legal.acceptance.show');

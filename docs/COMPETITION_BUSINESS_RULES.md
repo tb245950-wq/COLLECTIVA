@@ -9,9 +9,22 @@
 - Team-size values and Clash game ID rules follow `COMPETITION_REQUIREMENTS.md`.
 - One teacher advisor is recorded separately from student/player counts for each competition.
 
-## Unresolved choices are not inferred
+## Registration decisions confirmed on 14 December 2026
 
-Minimum roster sizes, whether the PLAITHON/FLAGHUNT maximum includes the leader, substitute necessity/documents, Mobile Legends server/zone ID, closing date, document templates, judging criteria, and privacy/consent/retention decisions remain pending. Nullable rule fields mean “not confirmed,” not “no rule.” Duplicate limits remain unconfigured; the application supports explicit per-competition choices without assuming a cross-competition cap. Typed `*_configured` fields and `duplicate_registration_policy` distinguish an explicit decision from absence of data.
+- The registration window for all four competitions starts on 10 December 2026 at 00:00 WIB, inclusive, and ends on 10 January 2027 at 00:00 WIB, exclusive. The timezone is `Asia/Jakarta`; the fee is IDR 0.
+- The main roster, including the leader, is exactly 3 for PLAI FLAGHUNT, 4–5 for PLAITHON, exactly 5 for PLAI CLASH, and 3–8 for PLAI SONIC. One teacher advisor is required and is excluded from the student count.
+- One account may hold one team registration in one competition in the 2027 edition. The same account may not register for another competition in that edition. `StartRegistration` enforces this across competitions; the existing `one_per_account_per_competition` database setting is a legacy completeness marker and does not weaken the edition-wide rule.
+- Members may attend different schools. Capacity is explicitly unlimited until the organizer approves a numeric limit. Administrative verification is manual. A digital registration number records submission and does not grant finalist status.
+- The operator approved the school delegation letter rules below and ClamAV as the malware scanner. This operational approval does not represent institutional legal approval or production technical readiness.
+- Student NISNs must be unique among submitted, revision-required, and approved team registrations in the same edition, including across competitions. Submission serializes the check per event. Drafts may contain unsubmitted duplicates, but cannot be submitted while a conflict remains. Advisors are excluded. An administrator sees a possible-duplicate marker for active matching NISNs; the marker is not an identity adjudication.
+- Roster edits after submission require an administrator transition to `revision_required`. Edits and resubmission end at 10 January 2027 00:00 WIB, exclusive. The same bound applies to registration submission.
+- The operator requested deletion of competition-specific personal data no later than 30 days after the edition is officially closed. The official closure time must be recorded by an authorized administrator. Lawful exceptions, backup expiry, and the external anonymous archive procedure require institutional approval before any live deletion or retention approval flag is set. See `RETENTION_POLICY_DRAFT.md`.
+
+## Choices still requiring a specific decision
+
+- Institutional approval of the exact retention/deletion procedure and lawful exception handling is pending. The v1.0 public legal texts and acceptance hashes remain unchanged until reviewed.
+
+Nullable rule fields mean “not confirmed,” not “no rule.” Typed `*_configured` fields distinguish an explicit decision from absence of data.
 
 ## Readiness and fail-closed behavior
 
