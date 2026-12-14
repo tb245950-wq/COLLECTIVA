@@ -10,6 +10,8 @@ storage
 data
 release-tree
 release-evidence
+ci-evidence
+preflight-evidence
 vendor
 node_modules
 resources/js/actions

@@ -8,15 +8,15 @@ The only canonical source is `compose.yaml`. Delivery renders exactly one `compo
 
 The startup graph is ClamAV healthy → PostgreSQL healthy → Redis healthy → PHP-FPM healthy → queue and scheduler healthy → Nginx healthy. Compose conditions only order initial startup. Restart policies handle process exits; they do not replay dependency checks after runtime failures. Operators must observe health and application behavior after replacement. Production migrations are separate approved operations.
 
-| Service | Networks | Published host port | Persistent state |
-| --- | --- | --- | --- |
-| ClamAV | frontend, backend | none | `/srv/collectiva/data/clamav` |
-| PostgreSQL | backend | none | `/srv/collectiva/data/postgres` |
-| Redis | backend | none | `/srv/collectiva/data/redis` |
-| PHP-FPM | frontend, backend | none | `/srv/collectiva/data/storage` |
-| Queue | frontend, backend | none | same application storage |
-| Scheduler | frontend, backend | none | same application storage |
-| Nginx | frontend | none; listens on container port 80 | generated public assets volume only |
+| Service    | Networks          | Published host port                | Persistent state                    |
+| ---------- | ----------------- | ---------------------------------- | ----------------------------------- |
+| ClamAV     | frontend, backend | none                               | `/srv/collectiva/data/clamav`       |
+| PostgreSQL | backend           | none                               | `/srv/collectiva/data/postgres`     |
+| Redis      | backend           | none                               | `/srv/collectiva/data/redis`        |
+| PHP-FPM    | frontend, backend | none                               | `/srv/collectiva/data/storage`      |
+| Queue      | frontend, backend | none                               | same application storage            |
+| Scheduler  | frontend, backend | none                               | same application storage            |
+| Nginx      | frontend          | none; listens on container port 80 | generated public assets volume only |
 
 The frontend subnet is `172.28.10.0/24`; the backend subnet is `172.28.20.0/24` and is internal. Nginx has `172.28.10.10` solely so PHP can trust one proxy. Other connections use Docker DNS service names. The campus external allocation `119.0.1.0` is separate and is not assigned to any Docker service. Nginx publishes no port. DevOps must choose and validate a campus ingress path to its private Docker address; install and TLS configuration are outside this package. The ingress must supply the reviewed Host, client address, HTTPS scheme, and port semantics before public exposure. Do not expose the Docker bridge to an untrusted network.
 

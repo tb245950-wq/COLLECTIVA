@@ -1,4 +1,9 @@
 /.phpunit.cache
+/ci-evidence/
+/release-evidence/
+/preflight-evidence/
+/release-tree/
+/rehearsal/
 /bootstrap/ssr
 /node_modules
 /public/build
