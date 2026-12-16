@@ -341,8 +341,11 @@ class SyncEventInformation extends Command
     {
         $testDatabases = ['plai_collectiva_test', 'plai_collectiva_migration_rehearsal', 'plai_collectiva_legacy_rehearsal'];
         $testAddresses = ['127.0.0.1/32', '::1/128'];
+        $testRoles = ['collectiva'];
         if (getenv('GITHUB_ACTIONS') === 'true') {
             $testDatabases = ['plai_collectiva_test'];
+            $runId = getenv('GITHUB_RUN_ID') ?: '';
+            $testRoles = ctype_digit($runId) ? ['collectiva_ci_'.$runId] : [];
             $ciAddress = getenv('CI_POSTGRES_SERVER_IP');
             if (is_string($ciAddress) && filter_var($ciAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
                 $testAddresses[] = $ciAddress.'/32';
@@ -360,7 +363,7 @@ class SyncEventInformation extends Command
             && in_array($identity->database, $testDatabases, true)
             && in_array($identity->address, $testAddresses, true)
             && (int) $identity->port === $testPort
-            && $identity->role === 'collectiva') {
+            && in_array($identity->role, $testRoles, true)) {
             return 'cli-test';
         }
 

@@ -85,6 +85,12 @@ jobs:
         run: bash infra/ci/record-check.sh frontend_dependencies npm ci --no-audit --no-fund
       - name: Generate Wayfinder routes and actions
         run: bash infra/ci/record-check.sh wayfinder php artisan wayfinder:generate --with-form -vvv
+      - name: Install PDF inspection tools on the hosted runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          command -v pdfinfo
+          command -v pdfdetach
       - name: Provision isolated test role and database
         run: |
           set -euo pipefail
