@@ -7,9 +7,14 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+ci = os.environ.get("GITHUB_ACTIONS") == "true"
+run_id = os.environ.get("GITHUB_RUN_ID", "")
+if ci and not run_id.isdecimal():
+    sys.exit("Invalid CI run identity")
+expected_role = f"collectiva_ci_{run_id}" if ci else "collectiva_test"
 required = {"DB_CONNECTION": "pgsql", "DB_HOST": "127.0.0.1",
             "DB_PORT": "5432", "DB_DATABASE": "plai_collectiva_test",
-            "DB_USERNAME": "collectiva", "APP_ENV": "testing"}
+            "DB_USERNAME": expected_role, "APP_ENV": "testing"}
 for key, value in required.items():
     if os.environ.get(key) != value:
         sys.exit(f"Unsafe test database configuration: {key}")
@@ -18,9 +23,9 @@ if os.environ.get("DB_URL"):
 tree = ET.parse("phpunit.xml")
 configured = {node.attrib["name"]: node.attrib.get("value", "") for node in tree.findall(".//env")}
 for key, value in required.items():
-    if configured.get(key) != value and key != "APP_ENV":
+    if key != "DB_USERNAME" and configured.get(key) != value:
         sys.exit(f"phpunit.xml differs from isolated test database: {key}")
-if os.environ.get("GITHUB_ACTIONS") == "true":
+if ci:
     container_id = os.environ.get("POSTGRES_CONTAINER_ID", "")
     network_name = os.environ.get("POSTGRES_NETWORK", "")
     github_env = os.environ.get("GITHUB_ENV", "")
@@ -52,7 +57,7 @@ else:
 identity_check = '''
 $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', getenv('DB_HOST'), getenv('DB_PORT'), getenv('DB_DATABASE'));
 $connection = new PDO($dsn, getenv('DB_USERNAME'), getenv('DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-echo json_encode($connection->query('select current_database() as database, current_user as role, host(inet_server_addr()) as address, inet_server_port() as port')->fetch(PDO::FETCH_ASSOC));
+echo json_encode($connection->query("select current_database() as database, current_user as role, host(inet_server_addr()) as address, inet_server_port() as port, shobj_description((select oid from pg_database where datname=current_database()), 'pg_database') as marker, (select rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls from pg_roles where rolname=current_user) as privileged, exists(select 1 from pg_auth_members where member=(select oid from pg_roles where rolname=current_user)) as role_membership, exists(select 1 from pg_database where datname <> current_database() and has_database_privilege(current_user, oid, 'CONNECT')) as other_database_access")->fetch(PDO::FETCH_ASSOC));
 '''
 identity_result = subprocess.run(
     ["php", "-r", identity_check], capture_output=True, text=True,
@@ -64,8 +69,12 @@ try:
 except json.JSONDecodeError:
     sys.exit("PostgreSQL server identity is invalid")
 if (identity.get("database") != "plai_collectiva_test"
-        or identity.get("role") != "collectiva"
+        or identity.get("role") != expected_role
         or identity.get("address") != expected_address
+        or identity.get("marker") != "collectiva-isolated-test-v1"
+        or identity.get("privileged") is not False
+        or identity.get("role_membership") is not False
+        or identity.get("other_database_access") is not False
         or int(identity.get("port", 0)) != 5432):
     sys.exit("PostgreSQL server identity does not match the isolated test target")
 print("Isolated PostgreSQL test database identity verified")

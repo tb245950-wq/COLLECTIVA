@@ -1,6 +1,10 @@
-name: Deployment dry run
+name: Deployment
 
 on:
+  workflow_run:
+    workflows: [Delivery]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       delivery_run_id:
@@ -26,6 +30,7 @@ concurrency:
 
 jobs:
   preflight-only:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -51,7 +56,7 @@ jobs:
           --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment campus-vps
           --artifact-sha256 "$ARTIFACT_SHA256"
           --directory preflight-evidence/checks --output preflight-evidence/gate.json
-          --required delivery_evidence,production_authorization,target_identity,ssh_host_identity,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_approval,previous_release,deployment_lock
+          --required delivery_evidence,integration_authorization,target_identity,runner_attestation,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_compatibility,previous_release,deployment_lock
       - name: Retain dry-run decision
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -60,3 +65,59 @@ jobs:
           path: preflight-evidence/
           if-no-files-found: error
           retention-days: 30
+
+  automated-deployment:
+    if: >-
+      ${{ github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          vars.COLLECTIVA_AUTOMATION_ENABLED == 'true' }}
+    runs-on: [self-hosted, linux, collectiva-production]
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      DELIVERY_RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-${{ github.event.workflow_run.head_sha }}
+          path: release-evidence
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify delivery evidence and initialize fail-closed checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
+          export ARTIFACT_SHA256="$(python3 -c 'import json; print(json.load(open("release-evidence/manifest.json"))["artifact_sha256"])')"
+          python3 infra/ci/deployment-dry-run.py
+          echo "ARTIFACT_SHA256=$ARTIFACT_SHA256" >> "$GITHUB_ENV"
+      - name: Run host-managed integration preflight
+        run: |
+          set -euo pipefail
+          adapter=/opt/collectiva/bin/deploy-verified-release
+          test -f "$adapter" && test -x "$adapter" && test ! -L "$adapter"
+          test "$(stat -c %u "$adapter")" = 0
+          test "$(stat -c %a "$adapter")" = 755
+          "$adapter" preflight "$PWD/release-evidence" "$PWD/preflight-evidence/checks"
+          python3 infra/ci/gate.py evaluate --stage pre_deployment \
+            --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment campus-vps \
+            --artifact-sha256 "$ARTIFACT_SHA256" --directory preflight-evidence/checks \
+            --output preflight-evidence/gate.json \
+            --required delivery_evidence,integration_authorization,target_identity,runner_attestation,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_compatibility,previous_release,deployment_lock
+      - name: Deploy verified immutable release
+        run: /opt/collectiva/bin/deploy-verified-release deploy "$PWD/release-evidence" "$PWD/preflight-evidence/gate.json"
+      - name: Retain deployment evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: deployment-${{ github.run_id }}
+          path: preflight-evidence/
+          if-no-files-found: error
+          retention-days: 90

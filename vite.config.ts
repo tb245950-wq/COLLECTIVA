@@ -75,6 +75,9 @@ export default defineConfig({
             '.github/**',
             'composer.json',
             'resources/legal/**',
+            // Approved institutional documents are hash-bound and must not be reformatted.
+            'SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md',
+            'SOP-RETENSI-PLAI-COLLECTIVA.md',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],

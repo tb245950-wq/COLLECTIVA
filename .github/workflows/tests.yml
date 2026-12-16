@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/**', 'fix/**', 'codex/**', 'release/**']
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -21,12 +21,12 @@ jobs:
       postgres:
         image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
         env:
-          POSTGRES_DB: plai_collectiva_test
-          POSTGRES_USER: collectiva
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-isolated-only
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U collectiva -d plai_collectiva_test"
+          --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 10s --health-timeout 5s --health-retries 5
       redis:
         image: redis:8.2.13-bookworm@sha256:6958cfe3442d4b115602fcba225504639ce0044f8839dd7f0923220ce9acfc15
@@ -49,8 +49,8 @@ jobs:
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'
       DB_DATABASE: plai_collectiva_test
-      DB_USERNAME: collectiva
-      DB_PASSWORD: ci-isolated-only
+      DB_USERNAME: collectiva_ci_${{ github.run_id }}
+      DB_PASSWORD: ci-isolated-${{ github.run_id }}
       DB_URL: ''
       MAIL_MAILER: array
       CACHE_STORE: array
@@ -85,6 +85,19 @@ jobs:
         run: bash infra/ci/record-check.sh frontend_dependencies npm ci --no-audit --no-fund
       - name: Generate Wayfinder routes and actions
         run: bash infra/ci/record-check.sh wayfinder php artisan wayfinder:generate --with-form -vvv
+      - name: Provision isolated test role and database
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          echo "POSTGRES_CONTAINER_ID=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+          echo "POSTGRES_NETWORK=${{ job.services.postgres.network }}" >> "$GITHUB_ENV"
+          docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<SQL
+          REVOKE CONNECT ON DATABASE postgres, template1, template0 FROM PUBLIC;
+          CREATE ROLE collectiva_ci_${GITHUB_RUN_ID} LOGIN PASSWORD 'ci-isolated-${GITHUB_RUN_ID}';
+          CREATE DATABASE plai_collectiva_test OWNER collectiva_ci_${GITHUB_RUN_ID};
+          REVOKE CONNECT ON DATABASE plai_collectiva_test FROM PUBLIC;
+          COMMENT ON DATABASE plai_collectiva_test IS 'collectiva-isolated-test-v1';
+          SQL
       - name: Verify isolated PostgreSQL identity
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
@@ -92,7 +105,7 @@ jobs:
         run: bash infra/ci/record-check.sh test_database python3 infra/ci/assert-test-db.py
       - name: Align isolated PostgreSQL timezone with Laravel
         run: >-
-          docker exec "${{ job.services.postgres.id }}" psql -U collectiva -d plai_collectiva_test
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d plai_collectiva_test
           -v ON_ERROR_STOP=1 -c "ALTER DATABASE plai_collectiva_test SET timezone TO 'Asia/Jakarta';"
       - name: Run static analysis
         run: bash infra/ci/record-check.sh phpstan composer types:check
@@ -107,16 +120,22 @@ jobs:
       - name: Build production frontend
         run: bash infra/ci/record-check.sh production_build npm run build
       - name: Test fresh PostgreSQL migrations
-        run: bash infra/ci/record-check.sh migrations php artisan migrate:fresh --force
+        run: |
+          python3 infra/ci/assert-test-db.py
+          bash infra/ci/record-check.sh migrations php artisan migrate:fresh --force
       - name: Verify migration status
         run: bash infra/ci/record-check.sh migration_status php artisan migrate:status --database=pgsql
       - name: Run Pest with line coverage
-        run: bash infra/ci/record-check.sh pest vendor/bin/pest --exclude-group=live-scanner --coverage-clover=ci-evidence/coverage.xml
+        run: |
+          python3 infra/ci/assert-test-db.py
+          bash infra/ci/record-check.sh pest vendor/bin/pest --exclude-group=live-scanner --coverage-clover=ci-evidence/coverage.xml
       - name: Verify Redis connection
         run: >-
           bash infra/ci/record-check.sh redis php -r '$r = new Redis(); exit($r->connect("127.0.0.1", 6379) && $r->ping() ? 0 : 1);'
       - name: Verify live ClamAV scanning
-        run: bash infra/ci/record-check.sh live_scanner vendor/bin/pest tests/Unit/ClamAvDocumentScannerTest.php --group=live-scanner
+        run: |
+          python3 infra/ci/assert-test-db.py
+          bash infra/ci/record-check.sh live_scanner vendor/bin/pest tests/Unit/ClamAvDocumentScannerTest.php --group=live-scanner
       - name: Verify routes and compiled views
         run: |
           bash infra/ci/record-check.sh routes php artisan route:list --no-ansi

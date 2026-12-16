@@ -21,7 +21,7 @@ changed_paths = subprocess.check_output(["git", "diff", "--name-only", "HEAD^", 
 notes_path = pathlib.Path(output).with_name("release-notes.md")
 notes_path.write_text("# Release notes\n\nSource: `" + source_sha + "`\n\nCommit: " + subject +
                       "\n\nChanged paths:\n" + "".join("- `" + path + "`\n" for path in changed_paths) +
-                      "\nOperator review is required before publication.\n", encoding="utf-8")
+                      "\nPublication and deployment require the configured automated release gates.\n", encoding="utf-8")
 migrations = sorted(path.name for path in pathlib.Path("database/migrations").glob("*.php"))
 changed = subprocess.run(["git", "diff", "--name-only", "HEAD^", "HEAD", "--", "database/migrations"],
                          capture_output=True, text=True, check=False)
