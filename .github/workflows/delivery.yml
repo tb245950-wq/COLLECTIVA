@@ -45,19 +45,34 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify exact upstream CI decision
         run: bash infra/ci/record-check.sh upstream_ci python3 infra/ci/verify-upstream-ci.py release-evidence/upstream-ci/gate.json
-      - name: Log in to application image registry
-        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Build one production application image
+      - name: Download the scanned CI image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ci-image-${{ github.event.workflow_run.head_sha }}
+          path: ci-image
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify and load the exact image scanned in CI
         run: |
           set -euo pipefail
+          (cd ci-image && sha256sum -c image.sha256)
+          expected=$(cat ci-image/image-id)
+          [[ "$expected" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker load -i ci-image/image.tar.gz
+          test "$(docker image inspect --format '{{.Id}}' collectiva-app:ci)" = "$expected"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' collectiva-app:ci)" = "$SOURCE_SHA"
+          python3 -c 'import json,sys; s=json.load(open("release-evidence/upstream-ci/image-sbom.cdx.json")); p=s["metadata"]["component"]["properties"]; sys.exit(0 if any(x.get("name")=="aquasecurity:trivy:ImageID" and x.get("value")==sys.argv[1] for x in p) else 1)' "$expected"
           image="ghcr.io/${GITHUB_REPOSITORY,,}/collectiva-app"
-          docker buildx build --load --metadata-file release-evidence/image-build.json --label "org.opencontainers.image.revision=$SOURCE_SHA" --tag "$image:$SOURCE_SHA" .
-          echo "IMAGE_TAG=$image:$SOURCE_SHA" >> "$GITHUB_ENV"
-      - name: Scan image for high and critical vulnerabilities before publication
-        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --quiet --format json --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_TAG"
-      - name: Generate image-level SBOM before publication
+          docker tag collectiva-app:ci "$image:production"
+          echo "IMAGE_TAG=$image:production" >> "$GITHUB_ENV"
+      - name: Log in to application image registry
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Verify upstream image scan
+        run: bash infra/ci/record-check.sh image_scan python3 infra/ci/verify-upstream-ci.py release-evidence/upstream-ci/gate.json
+      - name: Retain verified image-level SBOM
         run: |
-          bash infra/ci/record-check.sh image_sbom bash -c 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --format cyclonedx "$IMAGE_TAG" > release-evidence/image-sbom.cdx.json && test -s release-evidence/image-sbom.cdx.json'
+          cp release-evidence/upstream-ci/image-sbom.cdx.json release-evidence/image-sbom.cdx.json
+          bash infra/ci/record-check.sh image_sbom test -s release-evidence/image-sbom.cdx.json
       - name: Publish the scanned image and capture its immutable digest
         run: |
           set -euo pipefail

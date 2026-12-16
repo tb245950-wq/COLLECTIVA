@@ -64,7 +64,7 @@ services:
         networks: [frontend, backend]
 
     database:
-        image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+        image: postgres:17.12@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
         restart: unless-stopped
         shm_size: 256mb
         environment:
@@ -91,7 +91,7 @@ services:
         networks: [backend]
 
     redis:
-        image: redis:8.2.13-bookworm@sha256:6958cfe3442d4b115602fcba225504639ce0044f8839dd7f0923220ce9acfc15
+        image: redis:8.2.13@sha256:6958cfe3442d4b115602fcba225504639ce0044f8839dd7f0923220ce9acfc15
         command: [redis-server, --appendonly, 'yes', --save, '60', '1000']
         restart: unless-stopped
         volumes:

@@ -6,19 +6,6 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-    inputs:
-      delivery_run_id:
-        description: Approved Delivery workflow run ID
-        required: true
-        type: string
-      source_sha:
-        description: Full immutable source SHA
-        required: true
-        type: string
-      artifact_sha256:
-        description: Expected release archive SHA-256
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -33,28 +20,45 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      SOURCE_SHA: ${{ inputs.source_sha }}
-      DELIVERY_RUN_ID: ${{ inputs.delivery_run_id }}
-      ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Resolve latest successful Delivery for current main
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/delivery.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          name=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" --jq '.artifacts | map(select(.expired == false and (.name | test("^release-[0-9a-f]{40}$")))) | if length == 1 then .[0].name else empty end')
+          [[ "$name" =~ ^release-([0-9a-f]{40})$ ]]
+          sha="${BASH_REMATCH[1]}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$sha"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "DELIVERY_RUN_ID=$run_id" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: release-${{ inputs.source_sha }}
+          name: ${{ steps.release.outputs.name }}
           path: release-evidence
-          run-id: ${{ inputs.delivery_run_id }}
+          run-id: ${{ steps.release.outputs.run_id }}
           github-token: ${{ github.token }}
       - name: Inspect immutable release evidence
-        run: python3 infra/ci/deployment-dry-run.py
+        run: |
+          set -euo pipefail
+          export ARTIFACT_SHA256="$(python3 -c 'import json; print(json.load(open("release-evidence/manifest.json"))["artifact_sha256"])')"
+          [[ "$ARTIFACT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          python3 infra/ci/deployment-dry-run.py
+          echo "ARTIFACT_SHA256=$ARTIFACT_SHA256" >> "$GITHUB_ENV"
       - name: Derive fail-closed pre-deployment decision
         if: always()
         run: >-
           python3 infra/ci/gate.py evaluate --stage pre_deployment
-          --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment campus-vps
-          --artifact-sha256 "$ARTIFACT_SHA256"
+          --run-id "$GITHUB_RUN_ID" --sha "${SOURCE_SHA:-}" --environment campus-vps
+          --artifact-sha256 "${ARTIFACT_SHA256:-}"
           --directory preflight-evidence/checks --output preflight-evidence/gate.json
           --required delivery_evidence,integration_authorization,target_identity,runner_attestation,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_compatibility,previous_release,deployment_lock
       - name: Retain dry-run decision

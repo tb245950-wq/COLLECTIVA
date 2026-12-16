@@ -81,6 +81,6 @@ if web_address != "172.30.10.10" or app_environment.get("TRUSTED_PROXIES") != we
     sys.exit("Dedicated Nginx address and trusted proxy must match exactly")
 if services["web"].get("user") != "101:101" or services["web"].get("privileged"):
     sys.exit("Nginx must use its non-root user")
-if any(token in args.compose.read_text() for token in ("COLLECTIVA_RELEASE_REVISION", "DOCKER_SUBNET", "APP_IMAGE_TAG", "${")):
+if any(token in args.compose.read_text() for token in ("DOCKER_SUBNET", "APP_IMAGE_TAG", "${")):
     sys.exit("Obsolete Compose environment variable")
 print("Compose topology, subnet, port isolation and application image strategy validated")

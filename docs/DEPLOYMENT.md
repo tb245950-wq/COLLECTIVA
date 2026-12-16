@@ -10,7 +10,7 @@ Enable registry publication once with `COLLECTIVA_GHCR_PUBLICATION_APPROVED=true
 
 ## Release and infrastructure
 
-Delivery builds the application image in CI, scans it before publication, then publishes it and records its immutable registry digest, SBOM, checksums, migration inventory, rollback assessment, and release-bound gate evidence. The canonical Compose uses the same application digest for PHP-FPM, queue and scheduler; PostgreSQL, Redis, ClamAV and private storage persist outside replaceable releases. Nginx has no private storage mount. Do not publish host ports, expose SSH or the Docker API to the internet, or add a reverse proxy for CI/CD.
+CI builds and scans the application image once. Delivery verifies that exact image and its evidence before publication, then records its immutable registry digest, SBOM, checksums, migration inventory, rollback assessment, and release-bound gate evidence. The canonical Compose uses the same application digest for PHP-FPM, queue and scheduler; PostgreSQL, Redis, ClamAV and private storage persist outside replaceable releases. Nginx has no private storage mount. Do not publish host ports, expose SSH or the Docker API to the internet, or add a reverse proxy for CI/CD.
 
 Use a dedicated private, outbound-only, narrowly scoped self-hosted runner with label `collectiva-production`. The server must not run `git pull`, `composer install`, `npm install`, frontend builds, or image builds. It may only pull and run a validated immutable release digest.
 

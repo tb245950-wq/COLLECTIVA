@@ -14,6 +14,8 @@ for key, value in expected.items():
         sys.exit(f"CI evidence mismatch: {key}")
 if data.get("failure_reason") or not data.get("required_checks"):
     sys.exit("CI gate is incomplete")
+if not {"docker_build", "image_runtime", "image_scan", "image_sbom"}.issubset(data["required_checks"]):
+    sys.exit("CI image security checks are missing")
 checks = {check.get("check_name"): check for check in data.get("checks", []) if isinstance(check, dict)}
 for name in data["required_checks"]:
     check = checks.get(name)
