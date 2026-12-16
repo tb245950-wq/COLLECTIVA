@@ -55,6 +55,9 @@ jobs:
           echo "IMAGE_TAG=$image:$SOURCE_SHA" >> "$GITHUB_ENV"
       - name: Scan image for high and critical vulnerabilities before publication
         run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_TAG"
+      - name: Generate image-level SBOM before publication
+        run: |
+          bash infra/ci/record-check.sh image_sbom bash -c 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --format cyclonedx "$IMAGE_TAG" > release-evidence/image-sbom.cdx.json && test -s release-evidence/image-sbom.cdx.json'
       - name: Publish the scanned image and capture its immutable digest
         run: |
           set -euo pipefail
@@ -93,7 +96,7 @@ jobs:
           --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment delivery
           --artifact-sha256 "${ARTIFACT_SHA256:-}"
           --directory release-evidence/checks --output release-evidence/gate.json
-          --required upstream_ci,image_digest,image_scan,release_compose,rehearsal,release_manifest
+          --required upstream_ci,image_digest,image_scan,image_sbom,release_compose,rehearsal,release_manifest
       - name: Retain delivery evidence and archive
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

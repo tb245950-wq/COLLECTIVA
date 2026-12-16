@@ -24,7 +24,7 @@ if any((manifest.get("source_sha") != sha,
         gate.get("workflow_run_id") != delivery_run,
         gate.get("target_environment") != "delivery")):
     sys.exit("Delivery approval does not match exact source, run, and artifact")
-required_delivery = {"upstream_ci", "image_digest", "image_scan", "release_compose", "rehearsal", "release_manifest"}
+required_delivery = {"upstream_ci", "image_digest", "image_scan", "image_sbom", "release_compose", "rehearsal", "release_manifest"}
 if set(gate.get("required_checks", [])) != required_delivery:
     sys.exit("Delivery gate has an unexpected required-check set")
 checks_by_name = {check.get("check_name"): check for check in gate.get("checks", []) if isinstance(check, dict)}

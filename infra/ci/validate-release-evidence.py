@@ -11,6 +11,15 @@ import tarfile
 root = pathlib.Path(sys.argv[1])
 manifest = json.loads((root / "manifest.json").read_text())
 sbom = json.loads((root / "sbom.cdx.json").read_text())
+image_sbom_path = root / "image-sbom.cdx.json"
+if manifest.get("image_sbom") != image_sbom_path.name or not image_sbom_path.is_file():
+    sys.exit("Image SBOM is missing")
+image_sbom_bytes = image_sbom_path.read_bytes()
+if hashlib.sha256(image_sbom_bytes).hexdigest() != manifest.get("image_sbom_sha256"):
+    sys.exit("Image SBOM checksum mismatch")
+image_sbom = json.loads(image_sbom_bytes)
+if image_sbom.get("bomFormat") != "CycloneDX" or not image_sbom.get("components"):
+    sys.exit("Invalid image SBOM")
 archive = root / manifest["artifact"]
 expected = {"source_sha": os.environ["SOURCE_SHA"],
             "ci_run_id": str(os.environ["SOURCE_RUN_ID"]),

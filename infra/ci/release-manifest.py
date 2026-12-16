@@ -14,6 +14,10 @@ image = os.environ.get("RELEASE_IMAGE", "")
 if not re.fullmatch(r"ghcr\.io(?:/[a-z0-9_.-]+){2,}@sha256:[0-9a-f]{64}", image):
     sys.exit("Verified release image digest is required")
 artifact = pathlib.Path(archive)
+image_sbom = pathlib.Path(output).with_name("image-sbom.cdx.json")
+if not image_sbom.is_file():
+    sys.exit("Image SBOM is required")
+image_sbom_sha256 = hashlib.sha256(image_sbom.read_bytes()).hexdigest()
 with artifact.open("rb") as handle:
     checksum = hashlib.file_digest(handle, "sha256").hexdigest()
 subject = subprocess.check_output(["git", "log", "-1", "--format=%s", source_sha], text=True).strip()
@@ -38,6 +42,7 @@ result = {"schema": "collectiva-release-manifest-v1", "source_sha": source_sha,
           "rollback_compatibility_report": rollback_path.name,
           "rollback_reason": "Migration changes require operator review" if rollback != "PASS" else "No migration file changes in this commit",
           "sbom": "sbom.cdx.json", "ci_evidence": "upstream-ci/gate.json",
+          "image_sbom": image_sbom.name, "image_sbom_sha256": image_sbom_sha256,
           "release_notes": notes_path.name}
 pathlib.Path(output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 print(checksum)

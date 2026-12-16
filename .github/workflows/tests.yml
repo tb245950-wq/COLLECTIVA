@@ -158,6 +158,11 @@ jobs:
         run: bash infra/ci/record-check.sh compose_validation python3 infra/ci/validate-compose.py compose.yaml
       - name: Validate Dockerfile syntax and production image build
         run: bash infra/ci/record-check.sh docker_build docker build --file Dockerfile --tag collectiva-app:ci .
+      - name: Generate image-level SBOM
+        run: |
+          bash infra/ci/record-check.sh image_sbom bash -c 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --format cyclonedx collectiva-app:ci > ci-evidence/image-sbom.cdx.json && test -s ci-evidence/image-sbom.cdx.json'
+      - name: Scan production image
+        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --exit-code 1 --severity HIGH,CRITICAL collectiva-app:ci
       - name: Validate production assets
         run: bash infra/ci/record-check.sh assets php infra/deploy/check-vite-assets.php
       - name: Validate diff whitespace
@@ -174,7 +179,7 @@ jobs:
           python3 infra/ci/gate.py evaluate --stage ci
           --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --environment ci
           --directory ci-evidence/checks --output ci-evidence/gate.json
-          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,wayfinder,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,redis,live_scanner,routes,views,config,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,filament_assets,assets,git_diff
+          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,wayfinder,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,redis,live_scanner,routes,views,config,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,image_sbom,image_scan,filament_assets,assets,git_diff
       - name: Retain CI evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
