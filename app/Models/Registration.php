@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\RegistrationStatus;
 use Database\Factories\RegistrationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,15 @@ class Registration extends Model
     /** @use HasFactory<RegistrationFactory> */
     use HasFactory;
 
+    /** @param Builder<Registration> $query
+     * @return Builder<Registration>
+     */
+    public function scopeRetentionAccessible(Builder $query): Builder
+    {
+        return $query->whereNull('processing_restricted_at')
+            ->whereHas('competition.event', fn (Builder $event) => $event->whereNull('officially_closed_at'));
+    }
+
     protected function casts(): array
     {
         return [
@@ -34,6 +44,8 @@ class Registration extends Model
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'retention_processed_at' => 'datetime',
+            'school_consent_declared_at' => 'datetime',
+            'processing_restricted_at' => 'datetime',
             'legal_hold_until' => 'datetime',
         ];
     }
@@ -81,6 +93,12 @@ class Registration extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(RegistrationStatusHistory::class);
+    }
+
+    /** @return HasMany<AdminAudit, $this> */
+    public function adminAudits(): HasMany
+    {
+        return $this->hasMany(AdminAudit::class, 'subject_id')->where('subject_type', self::class);
     }
 
     /** @return HasMany<RegistrationUploadSession, $this> */

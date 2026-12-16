@@ -1,3 +1,5 @@
 # Campus deployment runbook — authorization pending
 
+The local Firefox document rehearsal is prepared but has not been run by the operator. Do not use the synthetic `/tmp/collectiva-rehearsal-20261215` configuration, credentials, CA, database, or files on the campus VPS. The pre-cutover checkpoint has no approved commit SHA. Legacy cleanup and final route consolidation are pending; no release candidate artifact from this tree is deployable yet. See [Firefox handoff](FILAMENT_BROWSER_VERIFICATION.md) and [migration status](FILAMENT_MIGRATION_STATUS.md).
+
 No campus VPS action is authorized. Use [Docker infrastructure](DOCKER_INFRASTRUCTURE.md) for the current Compose layout, prerequisites, network preflight, and startup commands. The generated release package, not the canonical source, is the deployment input. DevOps owns ingress to internal Nginx port 80 and external TLS. The dry-run workflow records unverified target checks as pending and rejects approval. Migrations, public publication, account registration, and competition activation are separate decisions.

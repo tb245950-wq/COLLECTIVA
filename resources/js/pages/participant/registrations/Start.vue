@@ -16,7 +16,7 @@ const props = defineProps<{
     existingRegistration: { id: number; sameCompetition: boolean } | null;
 }>();
 
-const form = useForm({ registration: '' });
+const form = useForm({ registration: '', school_consent_confirmed: false });
 const start = () =>
     form.post(`/competitions/${props.competition.id}/registrations`);
 </script>
@@ -69,6 +69,11 @@ const start = () =>
                 }}
             </p>
         </div>
+        <label v-if="availability.available && !existingRegistration" class="mt-6 flex items-start gap-3 text-sm">
+            <input v-model="form.school_consent_confirmed" type="checkbox" class="mt-1" />
+            <span>Saya memastikan sekolah telah memfasilitasi persetujuan wali yang sah bagi peserta di bawah 18 tahun, dan peserta dewasa telah menyetujui pemrosesan datanya, sebelum saya memasukkan data peserta.</span>
+        </label>
+        <p v-if="form.errors.school_consent_confirmed" class="mt-2 text-sm text-red-800" role="alert">{{ form.errors.school_consent_confirmed }}</p>
         <button
             v-else
             type="button"

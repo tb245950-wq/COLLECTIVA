@@ -73,6 +73,12 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::registerView(fn () => Inertia::render('auth/Register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'oauthProviders' => $this->availableOauthProviders(),
+            'legalDocuments' => [
+                'privacyVersion' => app(RegistrationLaunchGate::class)->policyVersion(),
+                'privacyHash' => app(RegistrationLaunchGate::class)->policyHash(),
+                'termsVersion' => app(RegistrationLaunchGate::class)->termsVersion(),
+                'termsHash' => app(RegistrationLaunchGate::class)->termsHash(),
+            ],
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));

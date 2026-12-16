@@ -28,10 +28,12 @@ class ApplicableLegalDocuments
             'privacy' => $documents['privacy'] !== null && ! ParticipantConsent::query()
                 ->where('user_id', $user->id)
                 ->where('privacy_policy_version', $documents['privacy']['version'])
+                ->where('content_sha256', $documents['privacy']['hash'])
                 ->exists(),
             'terms' => $documents['terms'] !== null && ! TermsAcceptance::query()
                 ->where('user_id', $user->id)
                 ->where('terms_version', $documents['terms']['version'])
+                ->where('content_sha256', $documents['terms']['hash'])
                 ->exists(),
         ];
     }
@@ -41,7 +43,8 @@ class ApplicableLegalDocuments
     {
         $settings = config('collectiva.registration_launch');
         $prefix = $type === 'privacy' ? 'privacy_policy' : 'terms';
-        if (($settings[$prefix.'_approved'] ?? false) !== true) {
+        if (($settings[$prefix.'_approved'] ?? false) !== true
+            && ! app(LocalSyntheticRegistration::class)->enabled()) {
             return null;
         }
 

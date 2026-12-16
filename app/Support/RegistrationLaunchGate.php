@@ -26,6 +26,7 @@ class RegistrationLaunchGate
             && ($policy['terms_approved'] ?? false) === true
             && ($policy['participant_consent_approved'] ?? false) === true
             && ($policy['guardian_consent_procedure_approved'] ?? false) === true
+            && $this->approvedChildConsentSopPresent()
             && ($policy['retention_policy_approved'] ?? false) === true
             && filled($policy['privacy_policy_effective_date'] ?? null)
             && filled($policy['terms_effective_date'] ?? null)
@@ -38,6 +39,16 @@ class RegistrationLaunchGate
     public function policyVersion(): string
     {
         return (string) config('collectiva.registration_launch.privacy_policy_version');
+    }
+
+    public function approvedChildConsentSopPresent(): bool
+    {
+        $expected = config('collectiva.registration_launch.child_consent_sop_sha256');
+        $path = base_path('SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md');
+        $actual = is_file($path) ? hash_file('sha256', $path) : false;
+
+        return is_string($expected) && preg_match('/^[a-f0-9]{64}$/', $expected) === 1
+            && is_string($actual) && hash_equals($expected, $actual);
     }
 
     public function termsVersion(): string

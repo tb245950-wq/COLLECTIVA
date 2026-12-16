@@ -2,8 +2,8 @@ FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates libpq-dev libonig-dev poppler-utils unzip; \
-    docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache; \
+    apt-get install -y --no-install-recommends ca-certificates libpq-dev libonig-dev libicu-dev libzip-dev poppler-utils unzip; \
+    docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache intl zip; \
     pecl install redis-6.3.0; \
     docker-php-ext-enable redis; \
     rm -rf /var/lib/apt/lists/* /tmp/pear
@@ -32,6 +32,7 @@ COPY artisan vite.config.ts tsconfig.json ./
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
     && composer dump-autoload --no-dev --optimize --no-scripts \
     && php artisan package:discover --ansi \
+    && php artisan filament:assets \
     && php artisan wayfinder:generate --with-form -vvv \
     && npm run build \
     && composer check-platform-reqs --no-dev \
@@ -55,9 +56,10 @@ COPY infra/docker/preflight.php /usr/local/bin/collectiva-preflight.php
 RUN set -eu; \
     chmod 0555 /usr/local/bin/collectiva-entrypoint; \
     chmod 0444 /usr/local/bin/collectiva-preflight.php; \
+    chmod -R a+rX public; \
     mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /srv/collectiva/public; \
     chown -R www-data:www-data storage bootstrap/cache /srv/collectiva/public; \
-    php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") ? 0 : 1);'
+    php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") && extension_loaded("intl") ? 0 : 1);'
 USER www-data
 ENTRYPOINT ["/usr/local/bin/collectiva-entrypoint"]
 CMD ["php-fpm", "-F"]

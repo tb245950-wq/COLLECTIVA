@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Registrations\SubmitRegistration;
+use App\Actions\Registrations\VerifySchoolConsent;
 use App\Enums\CompetitionStatus;
 use App\Enums\RegistrationStatus;
 use App\Enums\RegistrationType;
@@ -42,7 +43,7 @@ function clashReadyRegistration(int $main = 5, int $substitutes = 0, array $over
         'teacher_advisor_required' => true,
         'substitute_limit' => 1,
         'substitutes_required' => false,
-        'substitute_documents_required' => false,
+        'substitute_documents_required' => true,
         'game_id_required' => true,
         'server_zone_id_required' => true,
         'registration_enabled' => true,
@@ -70,6 +71,9 @@ function clashReadyRegistration(int $main = 5, int $substitutes = 0, array $over
         'school_name' => 'SMK Contoh',
         'province' => 'DIY',
         'regency_city' => 'Sleman',
+        'school_consent_declared_at' => now(),
+        'school_consent_declared_by' => $user->id,
+        'school_consent_sop_sha256' => VerifySchoolConsent::sopHash(),
     ]);
     for ($index = 0; $index < $main + $substitutes; $index++) {
         $registration->members()->create([
@@ -138,6 +142,8 @@ function secondCompetitionRegistration(Registration $first, bool $reuseNisn): Re
         'team_name' => 'Tim Kedua', 'contact_email' => $user->email,
         'contact_phone' => '081234567890', 'school_name' => 'SMA Contoh',
         'province' => 'DIY', 'regency_city' => 'Sleman',
+        'school_consent_declared_at' => now(), 'school_consent_declared_by' => $user->id,
+        'school_consent_sop_sha256' => VerifySchoolConsent::sopHash(),
     ]);
     foreach (range(0, 2) as $index) {
         $second->members()->create([

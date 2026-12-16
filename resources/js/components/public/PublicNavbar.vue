@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { dashboard, login, logout } from '@/routes';
-import { dashboard as adminDashboard } from '@/routes/admin';
+import { login, logout } from '@/routes';
 import { useMediaQuery } from '@vueuse/core';
 import CompetitionNav from '@/components/public/CompetitionNav.vue';
 import AnnouncementNav from '@/components/public/AnnouncementNav.vue';
@@ -27,9 +26,7 @@ const isActive = (href: string): boolean => {
         );
     return currentPath.value === path;
 };
-const dashboardHref = computed(() =>
-    user.value?.role === 'admin' ? adminDashboard() : dashboard(),
-);
+const dashboardHref = computed(() => page.props.auth.dashboardUrl ?? '/');
 
 watch([() => page.url, desktop], () => {
     isOpen.value = false;
@@ -91,14 +88,14 @@ const links = [
             </nav>
             <div class="hidden items-center gap-3 xl:flex">
                 <template v-if="user">
-                    <Link
+                    <a
                         :href="dashboardHref"
                         class="public-button public-button--gold"
                         >{{
                             user.role === 'admin'
                                 ? 'Area panitia'
                                 : 'Area peserta'
-                        }}</Link
+                        }}</a
                     >
                     <Link
                         :href="logout()"
@@ -170,14 +167,14 @@ const links = [
                         >
                     </template>
                     <template v-if="user">
-                        <Link
+                        <a
                             :href="dashboardHref"
                             class="public-button public-button--gold mt-3 justify-center"
                             >{{
                                 user.role === 'admin'
                                     ? 'Area panitia'
                                     : 'Area peserta'
-                            }}</Link
+                            }}</a
                         >
                         <Link
                             :href="logout()"

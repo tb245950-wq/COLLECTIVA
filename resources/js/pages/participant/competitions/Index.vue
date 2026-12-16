@@ -77,13 +77,13 @@ defineProps<{
                         >
                             Lihat detail lomba
                         </Link>
-                        <Link
+                        <a
                             :href="item.startUrl"
                             class="public-button public-button--gold inline-flex min-h-11 items-center justify-center"
                             :aria-label="`Daftar ${item.name}`"
                         >
                             Daftar
-                        </Link>
+                        </a>
                     </div>
                 </article>
             </li>

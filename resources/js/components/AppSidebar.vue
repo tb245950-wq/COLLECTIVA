@@ -25,18 +25,18 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
-import { dashboard as adminDashboard } from '@/routes/admin';
 import type { NavItem } from '@/types';
 
 const page = usePage();
-const dashboardHref = computed(() =>
-    page.props.auth.user?.role === 'admin' ? adminDashboard() : dashboard(),
-);
+const dashboardHref = computed(() => page.props.auth.dashboardUrl ?? '/');
 const mainNavItems = computed<NavItem[]>(() =>
     page.props.auth.user?.role === 'participant'
         ? [
-              { title: 'Dashboard', href: '/dashboard', icon: LayoutGrid },
+              {
+                  title: 'Dashboard',
+                  href: dashboardHref.value,
+                  icon: LayoutGrid,
+              },
               {
                   title: 'Pendaftaran Saya',
                   href: '/registrations',
@@ -101,9 +101,9 @@ const footerNavItems = computed<NavItem[]>(() =>
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboardHref">
+                        <a :href="dashboardHref">
                             <AppLogo />
-                        </Link>
+                        </a>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>

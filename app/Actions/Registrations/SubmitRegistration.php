@@ -41,6 +41,10 @@ class SubmitRegistration
             if (! $availability['available']) {
                 throw ValidationException::withMessages(['registration' => $availability['reason']]);
             }
+            if ($locked->school_consent_declared_at === null
+                || $locked->school_consent_sop_sha256 !== VerifySchoolConsent::sopHash()) {
+                throw ValidationException::withMessages(['school_consent' => 'Pernyataan persetujuan melalui sekolah untuk SOP yang berlaku wajib dicatat sebelum pengiriman.']);
+            }
 
             $this->validateRegistration($locked, $competition);
             $this->validateRequiredDocuments($locked);
@@ -98,7 +102,7 @@ class SubmitRegistration
         }
 
         if ($competition->registration_type === RegistrationType::Team && $competition->minimum_members !== null && $mainRoster->count() < $competition->minimum_members) {
-            throw ValidationException::withMessages(['members' => 'Jumlah peserta utama belum memenuhi batas minimum yang dikonfigurasi.']);
+            throw ValidationException::withMessages(['members' => 'Tambahkan peserta utama hingga berjumlah '.$competition->minimum_members.'. Saat ini baru '.$mainRoster->count().'.']);
         }
 
         if ($competition->maximum_members !== null) {
@@ -149,8 +153,9 @@ class SubmitRegistration
                     throw ValidationException::withMessages(['members' => 'Instrumen atau peran setiap anggota band wajib dilengkapi.']);
                 }
             }
-            if ($member->member_role === MemberRole::Advisor && blank($member->nip)) {
-                throw ValidationException::withMessages(['members' => 'NIP guru pembimbing wajib dilengkapi.']);
+            if ($member->member_role === MemberRole::Advisor
+                && (blank($member->nip) || ($competition->event->slug === 'plai-collectiva-2027' && blank($member->school_name)))) {
+                throw ValidationException::withMessages(['members' => 'Nama sekolah dan NIP guru pembimbing wajib dilengkapi.']);
             }
         }
 
@@ -215,7 +220,7 @@ class SubmitRegistration
             foreach ($applicableMembers as $member) {
                 $exists = $registration->documents->contains(fn ($document): bool => $document->competition_requirement_id === $requirement->id && $document->registration_member_id === $member->id && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
                 if (! $exists) {
-                    throw ValidationException::withMessages(['documents' => 'Dokumen wajib setiap peserta belum lengkap.']);
+                    throw ValidationException::withMessages(['documents' => $requirement->name.' untuk '.$member->full_name.' belum diunggah atau belum lolos pemeriksaan keamanan.']);
                 }
             }
         }

@@ -23,7 +23,21 @@ function oauthSession(string $provider, string $intent = 'register'): array
         'oauth_provider' => $provider,
         'oauth_user_id' => null,
         'oauth_consent_version' => 'synthetic-test-v1',
+        'oauth_consent_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
         'oauth_terms_version' => 'synthetic-terms-v1',
+        'oauth_terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
+    ];
+}
+
+function oauthConsentFields(): array
+{
+    return [
+        'privacy_consent' => '1',
+        'terms_consent' => '1',
+        'privacy_version' => 'synthetic-test-v1',
+        'privacy_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
+        'terms_version' => 'synthetic-terms-v1',
+        'terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
     ];
 }
 
@@ -34,13 +48,20 @@ it('creates only a participant and consent from a verified Google account', func
 
     $this->withSession(oauthSession('google'))
         ->get(route('oauth.callback', ['provider' => 'google']))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
 
     $this->assertAuthenticated();
     $this->assertDatabaseHas('users', ['email' => 'google@example.invalid', 'role' => 'participant']);
+    $this->assertDatabaseHas('users', ['email' => 'google@example.invalid', 'school_prerequisite_confirmed_at' => null, 'school_prerequisite_sop_sha256' => null]);
     $this->assertDatabaseHas('oauth_identities', ['provider' => 'google', 'provider_user_id' => 'google-123']);
     $this->assertDatabaseHas('participant_consents', ['privacy_policy_version' => 'synthetic-test-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt'))]);
     $this->assertDatabaseHas('terms_acceptances', ['terms_version' => 'synthetic-terms-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt'))]);
+});
+
+it('starts Google sign-up with the same two legal consents as email registration', function (): void {
+    $this->post(route('oauth.register', ['provider' => 'google']), oauthConsentFields())
+        ->assertRedirect();
+    $this->assertDatabaseCount('users', 0);
 });
 
 it('disables GitHub initiation and callback', function (): void {
@@ -89,7 +110,7 @@ it('permits explicit linking only for the signed-in verified participant', funct
     Socialite::fake('google', SocialiteUser::fake(['id' => 'linked-id', 'email' => 'other@example.invalid', 'email_verified' => true]));
     $this->actingAs($user)->withSession([
         ...oauthSession('google', 'link'), 'oauth_user_id' => $user->id,
-    ])->get(route('oauth.callback', ['provider' => 'google']))->assertRedirect(route('profile.edit'));
+    ])->get(route('oauth.callback', ['provider' => 'google']))->assertRedirect(route('filament.participant.pages.account-settings'));
     $this->assertDatabaseHas('oauth_identities', ['user_id' => $user->id, 'provider_user_id' => 'linked-id']);
 });
 
@@ -120,18 +141,34 @@ it('logs in an already linked participant while registration is disabled', funct
     config(['collectiva.registration_launch.privacy_policy_approved' => false]);
     Socialite::fake('google', SocialiteUser::fake(['id' => 'existing-id', 'email_verified' => true]));
     $this->withSession(oauthSession('google', 'login'))->get(route('oauth.callback', ['provider' => 'google']))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
     $this->assertAuthenticatedAs($user);
 });
 
 it('requires explicit consent before starting OAuth account creation', function (): void {
     $this->post(route('oauth.register', ['provider' => 'google']), [])
         ->assertSessionHasErrors('privacy_consent');
-    $response = $this->post(route('oauth.register', ['provider' => 'google']), ['privacy_consent' => '1', 'terms_consent' => '1']);
+    $response = $this->post(route('oauth.register', ['provider' => 'google']), oauthConsentFields());
     $response->assertRedirect();
     expect(session('oauth_intent'))->toBe('register');
     expect(session('oauth_consent_version'))->toBe('synthetic-test-v1');
+    expect(session('oauth_consent_hash'))->toBe(oauthConsentFields()['privacy_hash']);
     expect(session('oauth_terms_version'))->toBe('synthetic-terms-v1');
+    expect(session('oauth_terms_hash'))->toBe(oauthConsentFields()['terms_hash']);
+});
+
+it('rejects stale legal text at OAuth initiation and callback', function (): void {
+    $fields = oauthConsentFields();
+    $fields['privacy_hash'] = str_repeat('0', 64);
+    $this->post(route('oauth.register', ['provider' => 'google']), $fields)
+        ->assertSessionHasErrors('privacy_hash');
+
+    Socialite::fake('google', SocialiteUser::fake([
+        'id' => 'stale-legal', 'email' => 'stale-legal@example.invalid', 'email_verified' => true,
+    ]));
+    $this->withSession([...oauthSession('google'), 'oauth_terms_hash' => str_repeat('0', 64)])
+        ->get(route('oauth.callback', ['provider' => 'google']))->assertSessionHasErrors('oauth');
+    $this->assertDatabaseCount('users', 0);
 });
 
 it('keeps account creation closed when organizer policy approval is absent', function (): void {

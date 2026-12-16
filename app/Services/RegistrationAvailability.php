@@ -24,6 +24,10 @@ class RegistrationAvailability
         }
         $event = $competition->event;
 
+        if ($event?->officially_closed_at !== null) {
+            return $this->unavailable('Edisi acara telah ditutup secara resmi.', 'Pendaftaran ditutup');
+        }
+
         if ($event === null || $event->status !== EventStatus::Published || $event->published_at === null || $event->published_at->isFuture()) {
             return $this->unavailable('Informasi event belum dipublikasikan.');
         }
@@ -68,7 +72,7 @@ class RegistrationAvailability
             ? $competition->requirements
             : $competition->requirements()->get();
 
-        if ($event->year === 2027 && ! $synthetic) {
+        if ($event->year === 2027) {
             $delegation = $requirements->where('name', 'Surat Delegasi Sekolah');
             $letter = $delegation->first();
             if ($delegation->count() !== 1 || $letter?->type !== RequirementType::Document
@@ -76,6 +80,26 @@ class RegistrationAvailability
                 || $letter->allowed_mime_types !== ['application/pdf']
                 || $letter->maximum_file_size_kb !== 20480 || $letter->group_key !== null) {
                 return $this->unavailable('Surat Delegasi Sekolah wajib berupa PDF dengan batas 20 MiB.');
+            }
+            if ($event->slug === 'plai-collectiva-2027') {
+                $individual = [
+                    ['Pas Foto Peserta', RequirementScope::Participant, ['image/jpeg', 'image/png'], 2048],
+                    ['Kartu Pelajar Peserta', RequirementScope::Participant, ['application/pdf', 'image/jpeg', 'image/png'], 5120],
+                ];
+                if ($competition->slug === 'plai-clash') {
+                    $individual[] = ['Pas Foto Cadangan', RequirementScope::Substitute, ['image/jpeg', 'image/png'], 2048];
+                    $individual[] = ['Kartu Pelajar Cadangan', RequirementScope::Substitute, ['application/pdf', 'image/jpeg', 'image/png'], 5120];
+                }
+                foreach ($individual as [$name, $scope, $mimeTypes, $sizeKb]) {
+                    $matching = $requirements->where('name', $name);
+                    $document = $matching->first();
+                    if ($matching->count() !== 1 || $document?->type !== RequirementType::Document
+                        || $document->applies_to !== $scope || ! $document->is_required
+                        || $document->allowed_mime_types !== $mimeTypes || $document->maximum_file_size_kb !== $sizeKb
+                        || $document->group_key !== null) {
+                        return $this->unavailable('Persyaratan foto dan kartu pelajar per peserta belum lengkap.');
+                    }
+                }
             }
         }
 

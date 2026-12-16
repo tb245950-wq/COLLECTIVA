@@ -140,11 +140,11 @@ onBeforeUnmount(() => motion?.revert());
             <p class="font-bold text-brand-deep-purple" role="status">
                 {{ registration.status }}
             </p>
-            <Link
+            <a
                 v-if="registration.available && registration.startUrl"
                 :href="registration.startUrl"
                 class="public-button public-button--gold"
-                >Daftar Sekarang ↗</Link
+                >Daftar Sekarang ↗</a
             >
         </div>
         <a

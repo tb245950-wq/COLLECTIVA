@@ -48,6 +48,11 @@ class Event extends Model
         return $this->officially_closed_at?->copy()->addDays(30);
     }
 
+    public function retentionPreparationAt(): ?CarbonInterface
+    {
+        return $this->retentionDeadlineAt()?->subDays(7);
+    }
+
     /**
      * @param  Builder<Event>  $query
      * @return Builder<Event>

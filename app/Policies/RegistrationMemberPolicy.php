@@ -13,7 +13,7 @@ class RegistrationMemberPolicy
     public function view(User $user, RegistrationMember $member): bool
     {
         return $user->canAccessAdministration()
-            || ($user->hasRole(UserRole::Participant) && $member->registration()->where('user_id', $user->id)->exists());
+            || ($user->hasRole(UserRole::Participant) && $member->registration()->where('user_id', $user->id)->retentionAccessible()->exists());
     }
 
     public function create(User $user): bool
@@ -24,7 +24,7 @@ class RegistrationMemberPolicy
     public function update(User $user, RegistrationMember $member): bool
     {
         return $user->hasRole(UserRole::Participant)
-            && $member->registration()->where('user_id', $user->id)->where(function ($query): void {
+            && $member->registration()->where('user_id', $user->id)->retentionAccessible()->where(function ($query): void {
                 $query->where('status', RegistrationStatus::Draft->value)
                     ->orWhere(fn ($revision) => $revision->where('status', RegistrationStatus::RevisionRequired->value)
                         ->whereHas('competition', fn ($competition) => $competition->where('revision_deadline_at', '>', now())));

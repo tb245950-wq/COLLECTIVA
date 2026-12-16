@@ -50,8 +50,6 @@ Route::middleware(['auth', 'verified', 'role:participant', 'legal.current'])
             Route::delete('registrations/{registration}/members/{member}', [RegistrationMemberController::class, 'destroy'])->middleware('throttle:20,1')->name('members.destroy');
 
             Route::post('registrations/{registration}/documents', [RegistrationDocumentController::class, 'store'])->middleware('throttle:5,1')->name('documents.store');
-            Route::get('registrations/{registration}/documents/{document}', [RegistrationDocumentController::class, 'download'])->middleware('throttle:30,1')->name('documents.download');
-            Route::delete('registrations/{registration}/documents/{document}', [RegistrationDocumentController::class, 'destroy'])->middleware('throttle:10,1')->name('documents.destroy');
             Route::post('registrations/{registration}/uploads', [RegistrationUploadSessionController::class, 'store'])->middleware('throttle:10,1,registration-uploads')->name('uploads.store');
             Route::get('registrations/{registration}/uploads', [RegistrationUploadSessionController::class, 'index'])->name('uploads.index');
             Route::get('registrations/{registration}/uploads/{uploadSession}', [RegistrationUploadSessionController::class, 'resume'])->name('uploads.show');

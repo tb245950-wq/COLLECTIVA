@@ -1,5 +1,9 @@
 # Docker infrastructure refactor report — 2026-12-14
 
+## 15 December 2026 correction
+
+The historical `172.28.10/20` topology below is superseded by canonical `172.30.10.0/24` and `172.30.20.0/24`, with Nginx and the sole trusted proxy at `172.30.10.10`. An isolated PHANTOM rehearsal subsequently reached seven healthy services with no published ports or production mounts; live ClamAV, web health, and PostgreSQL/Redis/storage persistence passed. See [Docker infrastructure](DOCKER_INFRASTRUCTURE.md) and [Filament migration status](FILAMENT_MIGRATION_STATUS.md) for the corrected health, secret, storage, and Nginx findings. Campus target validation remains open.
+
 Scope: repository source and local PHANTOM checks only. The campus VPS, production credentials, databases, backups, Docker volumes, and participant data were not accessed or changed. Production deployment and real registration remain disabled.
 
 ## 1. Existing infrastructure audit

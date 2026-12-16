@@ -1,5 +1,13 @@
 # Backup and recovery
 
+## Pre-cutover checkpoint — 16 December 2026
+
+- Global feature freeze is in effect; changes required to satisfy the release gates remain in scope.
+- The local PostgreSQL target was verified as `plai_collectiva` on `127.0.0.1`, using role `collectiva`; all 27 listed migrations were applied. The custom archive `/home/partrick/.local/share/collectiva-backups/plai_collectiva_pre_cutover_20261216.dump` has SHA-256 `1d1c724889f82fe8a82370d38c18df4f0f227ed719eaf364d506e8313ab5f8a1` and passed `pg_restore --list`.
+- The private-storage archive `/home/partrick/.local/share/collectiva-backups/private_pre_cutover_20261216.tar.gz` has SHA-256 `3b628b1d5a12b482abf62844bbe07ff17be04fda90df2260af911e157de95362`; its archive listing passed. A mode-0600 local configuration copy is stored in the same private backup directory. These backups were taken while the local application remained running, so cross-resource consistency remains unverified.
+- Full restore rehearsal is pending: the application role cannot create a database, and noninteractive PostgreSQL administrator access was unavailable. The previously restored database is populated and must not be overwritten. An administrator must provision a new empty, isolated database owned by `collectiva` for rehearsal. Do not proceed to cleanup or cutover until a complete restore and document consistency verification succeeds.
+- The operator confirmed both panel UATs, but the actual local 2027 FLAGHUNT and PLAITHON minimums remain 3 and 4. The protected admin actions and two-student UAT remain outstanding. Approved terms still state the earlier counts; no legal text was changed.
+
 On 2026-12-12 a custom-format `pg_dump` of local PostgreSQL database `plai_collectiva` was saved privately to `storage/app/private/backups/plai_collectiva_20261212_phase988.dump` with mode 0600. Size 98138 bytes; SHA-256 `de5112fb60eeeb7f03705b341ed84404a6b026fd3aea2ac1bbaf577e342f1c32`. `pg_restore --list` succeeded. PostgreSQL client and server version 18.7 matched.
 
 Restore rehearsal could not begin: `createdb --no-password -h 127.0.0.1 -U collectiva plai_restore_phase988_20261212` returned `permission denied to create database`. A database administrator must provision a uniquely named isolated rehearsal database owned by the application role or grant appropriately scoped creation permission. Never restore over the existing database. After provisioning, an operator can use `pg_restore --no-password -h 127.0.0.1 -U collectiva -d <isolated-rehearsal-database> <private-backup-file>` and compare schema and aggregate record counts. Do not put credentials in arguments. A readable archive listing is not a verified restore.

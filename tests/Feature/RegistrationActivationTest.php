@@ -10,6 +10,7 @@ use App\Models\CompetitionRequirement;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
+use App\Services\RegistrationAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -117,4 +118,23 @@ it('requires a PDF school delegation letter for real 2027 registration activatio
     $letter->delete();
     $this->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
     $this->assertFalse($competition->fresh()->registration_enabled);
+});
+
+it('requires each approved individual document configuration for the official edition', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create([
+        'year' => 2027, 'slug' => 'plai-collectiva-2027', 'registration_privacy_approved' => true,
+    ]);
+    $competition = activationCompetition($event);
+    $competition->forceFill(['slug' => 'plai-flaghunt'])->save();
+
+    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
+
+    $migration = require base_path('database/migrations/2026_12_16_020000_add_individual_student_document_requirements.php');
+    $migration->up();
+    $this->post(route('admin.competitions.activate-registration', $competition))->assertRedirect();
+
+    $photo = $competition->requirements()->where('name', 'Pas Foto Peserta')->firstOrFail();
+    $photo->forceFill(['maximum_file_size_kb' => 4096])->save();
+    expect(app(RegistrationAvailability::class)->forCompetition($competition->fresh()->load('event'))['available'])->toBeFalse();
 });

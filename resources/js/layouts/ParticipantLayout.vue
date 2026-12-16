@@ -26,6 +26,9 @@ const mobileMenuButton = useTemplateRef<HTMLButtonElement>('mobileMenuButton');
 const notificationButton =
     useTemplateRef<HTMLButtonElement>('notificationButton');
 const user = computed(() => page.props.auth.user);
+const dashboardHref = computed(
+    () => page.props.auth.dashboardUrl ?? '/dashboard',
+);
 const flashStatus = computed(() => page.props.flash?.status);
 const announcements = computed(
     () =>
@@ -35,10 +38,10 @@ const announcements = computed(
             publishedAt: string;
         }[],
 );
-const navigation = [
+const navigation = computed(() => [
     {
         label: 'Beranda',
-        href: '/dashboard',
+        href: dashboardHref.value,
         icon: LayoutDashboard,
         group: 'Utama',
     },
@@ -78,10 +81,10 @@ const navigation = [
         icon: Settings,
         group: 'Akun',
     },
-];
+]);
 const pageTitle = computed(() => {
-    const current = navigation.find((item) =>
-        item.href === '/dashboard'
+    const current = navigation.value.find((item) =>
+        item.href === dashboardHref.value
             ? page.url === item.href
             : page.url.startsWith(item.href),
     );
@@ -89,7 +92,9 @@ const pageTitle = computed(() => {
     return current?.label ?? 'Area Peserta';
 });
 const isActive = (href: string) =>
-    href === '/dashboard' ? page.url === href : page.url.startsWith(href);
+    href === dashboardHref.value
+        ? page.url === href
+        : page.url.startsWith(href);
 const closeMobileMenu = async (): Promise<void> => {
     mobileOpen.value = false;
     await nextTick();
@@ -122,12 +127,12 @@ watch(
         <aside
             class="hidden w-64 shrink-0 bg-white md:flex md:h-full md:flex-col md:overflow-hidden"
         >
-            <Link
-                href="/dashboard"
+            <a
+                :href="dashboardHref"
                 class="flex min-h-20 items-center border-b border-brand-ink/10 px-5"
             >
                 <BrandWordmark />
-            </Link>
+            </a>
 
             <nav
                 aria-label="Navigasi peserta"
@@ -149,7 +154,7 @@ watch(
                             )"
                             :key="item.href"
                         >
-                            <Link
+                            <a
                                 :href="item.href"
                                 :aria-current="
                                     isActive(item.href) ? 'page' : undefined
@@ -167,7 +172,7 @@ watch(
                                     aria-hidden="true"
                                 />
                                 <span>{{ item.label }}</span>
-                            </Link>
+                            </a>
                         </li>
                     </ul>
                 </section>
@@ -314,7 +319,7 @@ watch(
             >
                 <ul class="grid grid-cols-1 gap-1 sm:grid-cols-2">
                     <li v-for="item in navigation" :key="item.href">
-                        <Link
+                        <a
                             :href="item.href"
                             :aria-current="
                                 isActive(item.href) ? 'page' : undefined
@@ -332,7 +337,7 @@ watch(
                                 class="size-4"
                                 aria-hidden="true"
                             />{{ item.label }}
-                        </Link>
+                        </a>
                     </li>
                 </ul>
             </nav>

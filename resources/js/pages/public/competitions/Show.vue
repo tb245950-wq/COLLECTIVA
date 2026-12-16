@@ -382,14 +382,14 @@ onBeforeUnmount(() => motion?.revert());
                                 'Pendaftaran online belum tersedia.'
                             }}
                         </p>
-                        <Link
+                        <a
                             v-if="
                                 competition.registrationAvailable &&
                                 competition.registrationStartUrl
                             "
                             :href="competition.registrationStartUrl"
                             class="public-button public-button--gold mt-5 w-full justify-center"
-                            >Mulai pendaftaran</Link
+                            >Mulai pendaftaran</a
                         >
                         <p
                             v-if="competition.registrationOpensAt"

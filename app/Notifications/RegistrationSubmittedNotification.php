@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Registration;
 use App\Models\User;
+use App\Support\AuthenticatedDestination;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -41,6 +42,6 @@ class RegistrationSubmittedNotification extends Notification implements ShouldQu
             ->subject('Pendaftaran PLAI COLLECTIVA telah diterima')
             ->greeting('Halo '.$name.',')
             ->line('Pendaftaran '.$registration->registration_code.' untuk '.$registration->competition->name.' telah diterima dan menunggu verifikasi penyelenggara.')
-            ->action('Lihat pendaftaran', route('participant.registrations.show', $registration));
+            ->action('Lihat pendaftaran', AuthenticatedDestination::registrationDetailUrl($registration));
     }
 }

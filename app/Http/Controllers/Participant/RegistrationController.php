@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Participant;
 
+use App\Actions\Registrations\SaveRegistrationIdentity;
 use App\Actions\Registrations\StartRegistration;
 use App\Actions\Registrations\SubmitRegistration;
 use App\Enums\RegistrationStatus;
-use App\Enums\RegistrationType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Participant\UpdateRegistrationRequest;
 use App\Models\Competition;
@@ -16,8 +16,6 @@ use App\Models\User;
 use App\Services\RegistrationAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,6 +27,7 @@ class RegistrationController extends Controller
 
         $registrations = Registration::query()
             ->where('user_id', $request->user()->id)
+            ->retentionAccessible()
             ->with([
                 'competition:id,event_id,name,slug,status,registration_type,registration_fee_idr,quota_policy,team_size_configured,minimum_members_configured,eligibility_configured,eligible_school_levels,duplicate_registration_policy,registration_requirements_confirmed,maximum_members_includes_leader,substitute_limit,substitutes_required,substitute_documents_required,teacher_advisor_required,game_id_required,server_zone_id_required,instrument_roles_required,registration_enabled,registration_opens_at,registration_closes_at,quota,minimum_members,maximum_members',
                 'competition.event:id,name,year,status,published_at,end_at,registration_privacy_approved',
@@ -75,7 +74,7 @@ class RegistrationController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
-        $registration = $start->handle($user, $competition);
+        $registration = $start->handle($user, $competition, $request->boolean('school_consent_confirmed'));
 
         return to_route('participant.registrations.edit', $registration)
             ->with('status', 'Draf pendaftaran tersimpan. Lengkapi data peserta sebelum mengirim.');
@@ -130,41 +129,11 @@ class RegistrationController extends Controller
         ]);
     }
 
-    public function update(UpdateRegistrationRequest $request, Registration $registration, RegistrationAvailability $availability): RedirectResponse
+    public function update(UpdateRegistrationRequest $request, Registration $registration, SaveRegistrationIdentity $save): RedirectResponse
     {
-        $data = $request->validated();
-        DB::transaction(function () use ($registration, $data, $request, $availability): void {
-            $competition = Competition::query()->with('event')->lockForUpdate()->findOrFail($registration->competition_id);
-            $locked = Registration::query()->lockForUpdate()->findOrFail($registration->id);
-            if ($locked->user_id !== $request->user()->id || ! $request->user()->can('update', $locked)) {
-                abort(403);
-            }
-            $result = $availability->forCompetition($competition);
-            if (! $result['available']) {
-                throw ValidationException::withMessages(['registration' => $result['reason']]);
-            }
-
-            $leader = $locked->members()->where('member_role', 'leader')->lockForUpdate()->firstOrFail();
-            $leader->update([
-                'full_name' => $data['leader']['fullName'],
-                'nisn' => $data['leader']['nisn'],
-                'school_name' => $data['leader']['schoolName'],
-                'school_level' => $data['leader']['schoolLevel'],
-                'game_id' => $data['leader']['gameId'] ?? null,
-                'game_server_id' => $data['leader']['gameServerId'] ?? null,
-                'instrument_roles' => $data['leader']['instrumentRoles'] ?? null,
-            ]);
-
-            $locked->competition()->associate($competition);
-            $locked->update([
-                'team_name' => $competition->registration_type === RegistrationType::Team ? ($data['teamName'] ?? null) : null,
-                'contact_email' => $request->user()->email,
-                'contact_phone' => $data['contactPhone'],
-                'school_name' => $data['schoolName'],
-                'province' => $data['province'],
-                'regency_city' => $data['regencyCity'],
-            ]);
-        }, attempts: 3);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $save->handle($user, $registration, $request->validated());
 
         return back()->with('status', 'Data pendaftaran tersimpan.');
     }

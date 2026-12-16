@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { ArrowUpRight } from '@lucide/vue';
+import { ArrowUpRight, Trophy } from '@lucide/vue';
 import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
 import ArenaBadge from '@/components/public/home/ArenaBadge.vue';
 import BrutalButton from '@/components/public/BrutalButton.vue';
 import EventGallery from '@/components/public/EventGallery.vue';
-import PartnerShowcase from '@/components/public/PartnerShowcase.vue';
+import PartnerLogoSection from '@/components/public/PartnerLogoSection.vue';
 import PercikPose from '@/components/public/PercikPose.vue';
 import SectionHeading from '@/components/public/SectionHeading.vue';
 import TimelineItem from '@/components/public/TimelineItem.vue';
@@ -14,6 +14,7 @@ import type {
     CategoryPreview,
     GalleryPhoto,
     PartnerGroup,
+    PartnerTile,
     PublicAnnouncement,
     PublicCompetition,
     PublicEvent,
@@ -45,13 +46,15 @@ const allFree = computed(
         props.competitions.length > 0 &&
         props.competitions.every((item) => item.registrationFeeIdr === 0),
 );
-const hasSponsorship = computed(() =>
-    props.partnerGroups.some((group) =>
-        /sponsor|presented by/i.test(group.name),
-    ),
+const sponsoredPartners = computed<PartnerTile[]>(() =>
+    props.partnerGroups
+        .filter((group) => /sponsor|presented by/i.test(group.name))
+        .flatMap((group) => group.partners),
 );
-const hasMediaPartner = computed(() =>
-    props.partnerGroups.some((group) => /media partner/i.test(group.name)),
+const supportedPartners = computed<PartnerTile[]>(() =>
+    props.partnerGroups
+        .filter((group) => !/sponsor|presented by/i.test(group.name))
+        .flatMap((group) => group.partners),
 );
 const eligibility = computed(() =>
     props.competitions.filter((c) => c.eligibleLevels.length),
@@ -149,6 +152,15 @@ const faq = computed(() => [
                             temukan ruang untuk mencoba idemu bersama pelajar
                             lain.
                         </p>
+                        <div class="mt-6 inline-flex items-center gap-4 rounded-2xl border border-brand-deep-purple/15 bg-brand-gold px-5 py-3 text-brand-deep-purple shadow-sm">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/60" aria-hidden="true">
+                                <Trophy :size="24" :stroke-width="2" />
+                            </span>
+                            <p class="flex flex-col gap-0.5">
+                                <span class="text-xs font-bold uppercase tracking-wider">Total prize pool</span>
+                                <strong class="font-display text-2xl leading-tight">Rp100 juta++</strong>
+                            </p>
+                        </div>
                         <div
                             class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"
                         >
@@ -281,60 +293,10 @@ const faq = computed(() => [
                     title="Bersama, perjalanan ini lebih besar."
                     description="Kenali pihak yang mendukung PLAI COLLECTIVA."
                 />
-                <div
-                    class="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
-                >
-                    <div
-                        class="border-2 border-brand-deep-purple bg-white p-6 shadow-brutal sm:p-8"
-                    >
-                        <h3 class="font-display text-xl text-brand-deep-purple">
-                            Supported by
-                        </h3>
-                        <div class="mt-5 flex justify-center">
-                            <img
-                                src="/images/collectiva/partners/smp-budi-mulia-dua.png"
-                                alt="Logo SMP Budi Mulia Dua"
-                                width="757"
-                                height="712"
-                                loading="lazy"
-                                class="h-auto w-52 object-contain sm:w-64"
-                            />
-                        </div>
-                    </div>
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                        <div
-                            v-if="!hasSponsorship"
-                            class="border-t-4 border-brand-gold bg-white p-5"
-                        >
-                            <h3
-                                class="font-display text-lg text-brand-deep-purple"
-                            >
-                                Sponsorship
-                            </h3>
-                            <p class="mt-2 text-sm text-brand-ink/75">
-                                Informasi sponsor menyusul.
-                            </p>
-                        </div>
-                        <div
-                            v-if="!hasMediaPartner"
-                            class="border-t-4 border-brand-purple bg-white p-5"
-                        >
-                            <h3
-                                class="font-display text-lg text-brand-deep-purple"
-                            >
-                                Media partner
-                            </h3>
-                            <p class="mt-2 text-sm text-brand-ink/75">
-                                Informasi media partner menyusul.
-                            </p>
-                        </div>
-                    </div>
+                <div class="mt-10 space-y-14 sm:space-y-16">
+                    <PartnerLogoSection title="Supported By" :partners="supportedPartners" />
+                    <PartnerLogoSection title="Sponsored By" :partners="sponsoredPartners" />
                 </div>
-                <PartnerShowcase
-                    v-if="partnerGroups.length"
-                    class="mt-8"
-                    :groups="partnerGroups"
-                />
             </div>
         </section>
 
@@ -431,11 +393,11 @@ const faq = computed(() => [
                         Untuk pelajar SMA/SMK/MA sesuai ketentuan setiap
                         perlombaan.
                     </p>
-                    <Link
+                    <a
                         v-if="openCompetition"
                         :href="openCompetition.registrationStartUrl!"
                         class="festival-link inline-block"
-                        >Daftar Sekarang ↗</Link
+                        >Daftar Sekarang ↗</a
                     >
                     <p v-else>
                         Pendaftaran belum tersedia. Lihat informasi perlombaan
@@ -458,21 +420,23 @@ const faq = computed(() => [
         <EventGallery :photos="gallery" />
         <section
             v-if="announcements.length"
-            class="public-section bg-brand-blue/35"
+            class="bg-brand-blue/35 py-12 md:py-16"
         >
             <div class="public-container">
                 <div class="section-row">
                     <SectionHeading title="Kabar dari panitia." /><Link
+                        v-if="announcements.length >= 3"
                         href="/announcements"
                         class="festival-link"
                         >Semua pengumuman ↗</Link
                     >
                 </div>
-                <div class="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                <div class="mt-8 flex flex-wrap justify-center gap-5">
                     <AnnouncementCard
                         v-for="item in announcements"
                         :key="item.slug"
                         :announcement="item"
+                        class="w-full max-w-[25rem]"
                     />
                 </div>
             </div>

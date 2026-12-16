@@ -10,6 +10,7 @@ use App\Models\Registration;
 use App\Models\Timeline;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
+use App\Support\AuthenticatedDestination;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -126,7 +127,7 @@ class InformationController extends Controller
                 'email' => $participant->email,
                 'emailVerified' => $participant->email_verified_at !== null,
                 'joinedAt' => $this->isoDate($participant->created_at),
-                'registrationCount' => Registration::query()->where('user_id', $participant->id)->count(),
+                'registrationCount' => Registration::query()->where('user_id', $participant->id)->retentionAccessible()->count(),
             ],
         ]);
     }
@@ -161,7 +162,7 @@ class InformationController extends Controller
             'registrationAvailable' => $state['available'],
             'registrationStatus' => $state['status'],
             'registrationReason' => $state['reason'],
-            'startUrl' => route('participant.registrations.start', $competition),
+            'startUrl' => AuthenticatedDestination::registrationStartUrl($competition),
         ];
     }
 

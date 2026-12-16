@@ -12,6 +12,7 @@ use App\Models\EventPartner;
 use App\Models\PartnershipCategory;
 use App\Models\Timeline;
 use App\Services\RegistrationAvailability;
+use App\Support\AuthenticatedDestination;
 use App\Support\OfficialCompetitionContent;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -555,7 +556,7 @@ class PublicWebsiteController
             'registrationStatus' => $availability['available'] ? 'Pendaftaran dibuka' : $availability['status'],
             'registrationUnavailableReason' => $availability['reason'],
             'registrationAvailable' => $availability['available'],
-            'registrationStartUrl' => $availability['available'] ? route('participant.registrations.start', $competition) : null,
+            'registrationStartUrl' => $availability['available'] ? AuthenticatedDestination::registrationStartUrl($competition) : null,
             'registrationOpensAt' => $this->isoDate($competition->registration_opens_at),
             'registrationClosesAt' => $this->isoDate($competition->registration_closes_at),
             'startsAt' => $this->isoDate($competition->competition_starts_at),

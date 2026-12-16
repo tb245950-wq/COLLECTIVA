@@ -1,9 +1,13 @@
 <?php
 
 return [
-    // Synthetic participant verification on the loopback-only Phantom development site.
-    // The runtime identity check in LocalSyntheticRegistration rejects other targets.
+    'retention' => [
+        'execution_enabled' => (bool) env('RETENTION_EXECUTION_ENABLED', false),
+    ],
+    // Synthetic participant verification is restricted by LocalSyntheticRegistration
+    // to the existing Phantom loopback site or the dedicated isolated UAT runtime.
     'local_synthetic_registration' => (bool) env('LOCAL_SYNTHETIC_REGISTRATION_ENABLED', false),
+    'synthetic_uat_instance_id' => env('COLLECTIVA_UAT_INSTANCE_ID'),
     'logo_max_kb' => (int) env('PARTNER_LOGO_MAX_KB', 2048),
     'logo_max_dimension' => (int) env('PARTNER_LOGO_MAX_DIMENSION', 3000),
 
@@ -38,6 +42,7 @@ return [
         'terms_approved' => (bool) env('REGISTRATION_TERMS_APPROVED', false),
         'participant_consent_approved' => (bool) env('REGISTRATION_PARTICIPANT_CONSENT_APPROVED', false),
         'guardian_consent_procedure_approved' => (bool) env('REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED', false),
+        'child_consent_sop_sha256' => '281e17235483a92dc7ab22f170d2d223e5c09e98af32fa5ff648253e195be88f',
         'retention_policy_approved' => (bool) env('REGISTRATION_RETENTION_POLICY_APPROVED', false),
     ],
 

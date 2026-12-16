@@ -88,7 +88,7 @@ class SecurityTest extends TestCase
         $this->get(route('admin.dashboard'))->assertRedirect(route('security.edit'));
 
         $this->post(route('password.confirm.store'), ['password' => 'password'])
-            ->assertRedirect(route('admin.dashboard', absolute: false));
+            ->assertRedirect(route('filament.admin.pages.admin-dashboard', absolute: false));
 
         $this->post(route('two-factor.enable'))
             ->assertRedirect();

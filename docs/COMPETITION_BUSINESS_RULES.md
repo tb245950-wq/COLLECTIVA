@@ -12,7 +12,7 @@
 ## Registration decisions confirmed on 14 December 2026
 
 - The registration window for all four competitions starts on 10 December 2026 at 00:00 WIB, inclusive, and ends on 10 January 2027 at 00:00 WIB, exclusive. The timezone is `Asia/Jakarta`; the fee is IDR 0.
-- The main roster, including the leader, is exactly 3 for PLAI FLAGHUNT, 4–5 for PLAITHON, exactly 5 for PLAI CLASH, and 3–8 for PLAI SONIC. One teacher advisor is required and is excluded from the student count.
+- The main roster, including the leader, is 2–3 for PLAI FLAGHUNT, 2–5 for PLAITHON, exactly 5 for PLAI CLASH, and 3–8 for PLAI SONIC, as updated by the operator on 16 December 2026. One teacher advisor is required and is excluded from the student count. The approved Terms v1.0 still contains the former values; legal reconciliation remains pending.
 - One account may hold one team registration in one competition in the 2027 edition. The same account may not register for another competition in that edition. `StartRegistration` enforces this across competitions; the existing `one_per_account_per_competition` database setting is a legacy completeness marker and does not weaken the edition-wide rule.
 - Members may attend different schools. Capacity is explicitly unlimited until the organizer approves a numeric limit. Administrative verification is manual. A digital registration number records submission and does not grant finalist status.
 - The operator approved the school delegation letter rules below and ClamAV as the malware scanner. This operational approval does not represent institutional legal approval or production technical readiness.

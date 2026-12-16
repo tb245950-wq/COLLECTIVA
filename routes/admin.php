@@ -42,8 +42,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     Route::post('/registrations/{registration}/approve', [RegistrationController::class, 'approve'])->name('registrations.approve');
     Route::post('/registrations/{registration}/revision', [RegistrationController::class, 'requestRevision'])->name('registrations.revision');
     Route::post('/registrations/{registration}/reject', [RegistrationController::class, 'reject'])->name('registrations.reject');
-    Route::get('/registrations/{registration}/documents/{document}', [RegistrationController::class, 'download'])->name('registrations.documents.download')->middleware('throttle:20,1');
-    Route::get('/registrations/{registration}/documents/{document}/preview', [RegistrationController::class, 'preview'])->name('registrations.documents.preview')->middleware('throttle:60,1');
     Route::patch('/registrations/{registration}/documents/{document}/review', [RegistrationController::class, 'reviewDocument'])->name('registrations.documents.review')->middleware('throttle:20,1');
 
     Route::get('/activity', [RegistrationController::class, 'activity'])->name('activity.index');

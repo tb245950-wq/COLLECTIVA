@@ -2,6 +2,10 @@
 
 This document separates owner-approved rules from unresolved organizer decisions and technical upload defaults. Technical defaults are not public competition rules.
 
+## Roster decision — 16 December 2026
+
+The operator approved FLAGHUNT 2–3 and PLAITHON 2–5 students, including the leader and excluding the required teacher advisor. CLASH remains five main players with at most one optional substitute; SONIC remains 3–8 students. The roster-related pending interpretations in the historical table below are superseded. The approved terms still contain the previous FLAGHUNT and PLAITHON counts and require an authorized legal update; do not silently change the existing legal text or acceptance records.
+
 ## Common owner-approved requirements
 
 - Registration fee is IDR 0. There is no payment or payment-proof step.

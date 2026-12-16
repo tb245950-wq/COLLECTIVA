@@ -5,21 +5,22 @@ namespace App\Http\Controllers\Participant;
 use App\Models\ParticipantConsent;
 use App\Models\TermsAcceptance;
 use App\Support\ApplicableLegalDocuments;
-use Illuminate\Http\RedirectResponse;
+use App\Support\AuthenticatedDestination;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class LegalAcceptanceController
 {
-    public function show(Request $request, ApplicableLegalDocuments $documents): Response|RedirectResponse
+    public function show(Request $request, ApplicableLegalDocuments $documents): Response|SymfonyResponse
     {
         $missing = $documents->missing($request->user());
         if (! $missing['privacy'] && ! $missing['terms']) {
-            return to_route('dashboard');
+            return AuthenticatedDestination::navigate($request, AuthenticatedDestination::pathFor($request->user()));
         }
 
         $current = $documents->current();
@@ -37,12 +38,12 @@ class LegalAcceptanceController
         ]);
     }
 
-    public function store(Request $request, ApplicableLegalDocuments $documents): RedirectResponse
+    public function store(Request $request, ApplicableLegalDocuments $documents): SymfonyResponse
     {
         $user = $request->user();
         $missing = $documents->missing($user);
         if (! $missing['privacy'] && ! $missing['terms']) {
-            return to_route('dashboard');
+            return AuthenticatedDestination::navigate($request, AuthenticatedDestination::pathFor($request->user()));
         }
 
         $current = $documents->current();
@@ -78,6 +79,6 @@ class LegalAcceptanceController
             }
         });
 
-        return to_route('dashboard');
+        return AuthenticatedDestination::navigate($request, AuthenticatedDestination::pathFor($user));
     }
 }

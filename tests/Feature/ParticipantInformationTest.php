@@ -47,7 +47,7 @@ class ParticipantInformationTest extends TestCase
             ->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('participant/competitions/Index')->has('competitions', 1)
             ->where('competitions.0.slug', 'visible-competition')
-            ->where('competitions.0.startUrl', route('participant.registrations.start', $visible)));
+            ->where('competitions.0.startUrl', route('filament.participant.pages.choose-competition', ['competition' => $visible->id])));
         $this->get(route('participant.competitions.show', 'draft-competition'))->assertNotFound();
         $this->get(route('participant.schedule.index'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page

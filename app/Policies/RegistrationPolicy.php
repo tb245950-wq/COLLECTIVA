@@ -18,7 +18,10 @@ class RegistrationPolicy
     public function view(User $user, Registration $registration): bool
     {
         return $user->canAccessAdministration()
-            || ($user->hasRole(UserRole::Participant) && $registration->user_id === $user->id);
+            || ($user->hasRole(UserRole::Participant) && $registration->user_id === $user->id
+                && $registration->processing_restricted_at === null
+                && $registration->competition?->event !== null
+                && $registration->competition->event->officially_closed_at === null);
     }
 
     public function create(User $user): bool
@@ -30,9 +33,12 @@ class RegistrationPolicy
     {
         return $user->hasRole(UserRole::Participant)
             && $registration->user_id === $user->id
+            && $registration->processing_restricted_at === null
+            && $registration->competition?->event !== null
+            && $registration->competition->event->officially_closed_at === null
             && ($registration->status === RegistrationStatus::Draft
                 || ($registration->status === RegistrationStatus::RevisionRequired
-                    && $registration->competition?->revision_deadline_at !== null
+                    && $registration->competition->revision_deadline_at !== null
                     && $registration->competition->revision_deadline_at->isFuture()));
     }
 
@@ -53,6 +59,11 @@ class RegistrationPolicy
     }
 
     public function reject(User $user, Registration $registration): bool
+    {
+        return $user->canAccessAdministration();
+    }
+
+    public function withdraw(User $user, Registration $registration): bool
     {
         return $user->canAccessAdministration();
     }

@@ -12,7 +12,6 @@ use App\Support\ApplicableLegalDocuments;
 use App\Support\AuthenticatedDestination;
 use App\Support\RegistrationLaunchGate;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -32,7 +31,7 @@ class OauthController
 {
     private const array PROVIDERS = ['google'];
 
-    public function redirect(Request $request, string $provider): RedirectResponse
+    public function redirect(Request $request, string $provider): Response
     {
         abort_unless(in_array($provider, self::PROVIDERS, true), 404);
         $this->assertConfigured($request, $provider);
@@ -41,10 +40,10 @@ class OauthController
         $request->session()->put('oauth_provider', $provider);
         $request->session()->put('oauth_user_id', null);
 
-        return redirect()->away($this->driver($provider)->redirect()->getTargetUrl());
+        return Inertia::location($this->driver($provider)->redirect()->getTargetUrl());
     }
 
-    public function linkRedirect(Request $request, string $provider): RedirectResponse
+    public function linkRedirect(Request $request, string $provider): Response
     {
         abort_unless(in_array($provider, self::PROVIDERS, true), 404);
         $this->assertConfigured($request, $provider);
@@ -52,7 +51,7 @@ class OauthController
         $request->session()->put('oauth_provider', $provider);
         $request->session()->put('oauth_user_id', $request->user()->id);
 
-        return redirect()->away($this->driver($provider)->redirect()->getTargetUrl());
+        return Inertia::location($this->driver($provider)->redirect()->getTargetUrl());
     }
 
     public function registerRedirect(StartOauthRegistrationRequest $request, string $provider, RegistrationLaunchGate $launchGate): Response
@@ -64,12 +63,14 @@ class OauthController
         $request->session()->put('oauth_provider', $provider);
         $request->session()->put('oauth_user_id', null);
         $request->session()->put('oauth_consent_version', $launchGate->policyVersion());
+        $request->session()->put('oauth_consent_hash', $launchGate->policyHash());
         $request->session()->put('oauth_terms_version', $launchGate->termsVersion());
+        $request->session()->put('oauth_terms_hash', $launchGate->termsHash());
 
         return Inertia::location($this->driver($provider)->redirect()->getTargetUrl());
     }
 
-    public function callback(Request $request, string $provider): RedirectResponse
+    public function callback(Request $request, string $provider): Response
     {
         abort_unless(in_array($provider, self::PROVIDERS, true), 404);
         $this->assertConfigured($request, $provider);
@@ -77,7 +78,9 @@ class OauthController
         $startedProvider = $request->session()->pull('oauth_provider');
         $startedUserId = $request->session()->pull('oauth_user_id');
         $consentVersion = $request->session()->pull('oauth_consent_version');
+        $consentHash = $request->session()->pull('oauth_consent_hash');
         $termsVersion = $request->session()->pull('oauth_terms_version');
+        $submittedTermsHash = $request->session()->pull('oauth_terms_hash');
         if ($startedProvider !== $provider || ! in_array($intent, ['login', 'link', 'register'], true)
             || (in_array($intent, ['login', 'register'], true) && $request->user() !== null)
             || ($intent === 'link' && ($request->user() === null || $request->user()->id !== $startedUserId))) {
@@ -129,7 +132,9 @@ class OauthController
                     OauthIdentity::create(['user_id' => $user->id, 'provider' => $provider, 'provider_user_id' => $providerId]);
                 });
 
-                return to_route('profile.edit')->with('status', 'Akun penyedia berhasil dihubungkan.');
+                $request->session()->flash('status', 'Akun penyedia berhasil dihubungkan.');
+
+                return AuthenticatedDestination::navigate($request, AuthenticatedDestination::participantAccountSettingsPath());
             }
 
             $identity = OauthIdentity::query()->with('user')->where('provider', $provider)->where('provider_user_id', $providerId)->first();
@@ -141,18 +146,17 @@ class OauthController
                     return to_route('login')->withErrors(['oauth' => 'Penyedia tidak memberikan alamat email terverifikasi. Gunakan email biasa atau perbarui pengaturan penyedia.']);
                 }
                 $launchGate = app(RegistrationLaunchGate::class);
+                $policyHash = $launchGate->policyHash();
+                $termsHash = $launchGate->termsHash();
                 if ($intent !== 'register' || ! $launchGate->accountCreationAllowed()
                     || ! is_string($consentVersion) || ! hash_equals($launchGate->policyVersion(), $consentVersion)
-                    || ! is_string($termsVersion) || ! hash_equals($launchGate->termsVersion(), $termsVersion)) {
+                    || ! is_string($consentHash) || $policyHash === null || ! hash_equals($policyHash, $consentHash)
+                    || ! is_string($termsVersion) || ! hash_equals($launchGate->termsVersion(), $termsVersion)
+                    || ! is_string($submittedTermsHash) || $termsHash === null || ! hash_equals($termsHash, $submittedTermsHash)) {
                     return to_route('login')->withErrors(['oauth' => 'Pembuatan akun belum dibuka.']);
                 }
                 if (User::query()->where('email', $email)->exists()) {
                     return to_route('login')->withErrors(['oauth' => 'Alamat email sudah digunakan. Masuk ke akun tersebut, lalu hubungkan penyedia dari pengaturan akun.']);
-                }
-                $policyHash = $launchGate->policyHash();
-                $termsHash = $launchGate->termsHash();
-                if ($policyHash === null || $termsHash === null) {
-                    return to_route('login')->withErrors(['oauth' => 'Dokumen persetujuan sedang tidak tersedia.']);
                 }
                 $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $consentVersion, $termsVersion, $policyHash, $termsHash): User {
                     $created = User::create([

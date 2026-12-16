@@ -117,14 +117,14 @@ const dateLabel = (value: string | null) =>
                     Anggota tidak perlu membuat akun; data mereka diisi ketua
                     pada formulir tim.
                 </p>
-                <Link
+                <a
                     :href="competition.startUrl"
                     class="public-button public-button--gold mt-5 inline-flex"
                     >{{
                         competition.registrationAvailable
                             ? 'Daftar sebagai ketua tim'
                             : 'Lihat halaman pendaftaran'
-                    }}</Link
+                    }}</a
                 >
                 <Link
                     href="/registrations"

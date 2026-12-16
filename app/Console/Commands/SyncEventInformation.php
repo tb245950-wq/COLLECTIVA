@@ -63,7 +63,7 @@ class SyncEventInformation extends Command
         }
         if ($events->isEmpty() && $this->option('create-missing')) {
             $this->line('Plan: create one draft 2027 event, four draft competitions and 14 timeline records covering ten major activities.');
-            $this->line('Dates: 10 Dec 2026 through 17 Jan 2027. Rosters: FLAGHUNT 3, PLAITHON 4–5, CLASH 5, SONIC 3–8.');
+            $this->line('Dates: 10 Dec 2026 through 17 Jan 2027. Rosters: FLAGHUNT 2–3, PLAITHON 2–5, CLASH 5, SONIC 3–8.');
             $this->line('Proposed fee: free; capacity: explicitly unlimited; finalists: PLAITHON 10 and SONIC 10; target: 15–20 teams, not a quota.');
             $this->line('Registration window: 10 Dec 2026 00:00 WIB inclusive through 10 Jan 2027 00:00 WIB exclusive.');
             $this->line('Pending: guidebooks, meeting links and final FLAGHUNT judging weights. Registration remains disabled; edition 2027 stays draft. Existing editions remain unchanged.');
@@ -84,8 +84,8 @@ class SyncEventInformation extends Command
                 app(OfficialEventInformationSeeder::class)->run();
                 $event = Event::query()->where('year', 2027)->sole();
                 foreach ([
-                    'plai-flaghunt' => [3, 3, null],
-                    'plaithon' => [4, 5, 10],
+                    'plai-flaghunt' => [2, 3, null],
+                    'plaithon' => [2, 5, 10],
                     'plai-clash' => [5, 5, null],
                     'plai-sonic' => [3, 8, 10],
                 ] as $slug => [$minimum, $maximum, $finalists]) {
@@ -106,7 +106,7 @@ class SyncEventInformation extends Command
                         ...($slug === 'plai-clash' ? [
                             'substitute_limit' => 1,
                             'substitutes_required' => false,
-                            'substitute_documents_required' => false,
+                            'substitute_documents_required' => true,
                             'game_id_required' => true,
                             'server_zone_id_required' => true,
                         ] : []),
@@ -132,8 +132,8 @@ class SyncEventInformation extends Command
         }
         $event = $events->sole();
         $definitions = [
-            'plai-flaghunt' => [3, 3, '2027-01-14'],
-            'plaithon' => [4, 5, '2027-01-15'],
+            'plai-flaghunt' => [2, 3, '2027-01-14'],
+            'plaithon' => [2, 5, '2027-01-15'],
             'plai-clash' => [5, 5, '2027-01-16'],
             'plai-sonic' => [3, 8, '2027-01-17'],
         ];
@@ -314,7 +314,7 @@ class SyncEventInformation extends Command
                     ...($locked->slug === 'plai-clash' ? [
                         'substitute_limit' => 1,
                         'substitutes_required' => false,
-                        'substitute_documents_required' => false,
+                        'substitute_documents_required' => true,
                         'game_id_required' => true,
                         'server_zone_id_required' => true,
                     ] : []),

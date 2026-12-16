@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\User;
+use App\Support\AuthenticatedDestination;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -148,7 +149,7 @@ class RoleAuthorizationTest extends TestCase
     {
         $admin = User::factory()->admin()->withTwoFactor()->create();
 
-        $this->actingAs($admin)->get(route('login'))->assertRedirect(route('admin.dashboard'));
+        $this->actingAs($admin)->get(route('login'))->assertRedirect(route('filament.admin.pages.admin-dashboard', absolute: false));
     }
 
     public function test_login_ignores_external_intended_redirects(): void
@@ -157,7 +158,7 @@ class RoleAuthorizationTest extends TestCase
 
         $this->withSession(['url.intended' => 'https://evil.example/phishing'])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
-            ->assertRedirect(route('dashboard', absolute: false));
+            ->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
     }
 
     public function test_login_ignores_admin_intended_destination_for_participants(): void
@@ -166,7 +167,7 @@ class RoleAuthorizationTest extends TestCase
 
         $this->withSession(['url.intended' => route('admin.dashboard', absolute: false)])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
-            ->assertRedirect(route('dashboard', absolute: false));
+            ->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
     }
 
     public function test_login_honors_an_authorized_intended_destination(): void
@@ -176,5 +177,64 @@ class RoleAuthorizationTest extends TestCase
         $this->withSession(['url.intended' => route('profile.edit', absolute: false)])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
             ->assertRedirect(route('profile.edit', absolute: false));
+    }
+
+    public function test_login_honors_own_filament_panel_but_rejects_other_panel(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->withSession(['url.intended' => route('filament.participant.pages.participant-dashboard', absolute: false)])
+            ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
+            ->assertRedirect('/participant-v2');
+
+        auth()->logout();
+
+        $this->withSession(['url.intended' => '/admin-v2'])
+            ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
+            ->assertRedirect('/participant-v2');
+    }
+
+    public function test_login_rejects_unsafe_intended_urls(): void
+    {
+        $participant = User::factory()->create();
+
+        foreach (['//evil.example/dashboard', 'https://evil.example/dashboard', '/admin-v2', '/participant-v2\\evil.example'] as $intended) {
+            $this->withSession(['url.intended' => $intended])
+                ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
+                ->assertRedirect('/participant-v2');
+            auth()->logout();
+        }
+    }
+
+    public function test_production_default_remains_the_legacy_dashboard(): void
+    {
+        config(['app.env' => 'production']);
+
+        $participant = User::factory()->create();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+
+        $this->assertSame('/dashboard', AuthenticatedDestination::pathFor($participant));
+        $this->assertSame('/admin', AuthenticatedDestination::pathFor($admin));
+
+        $this->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
+            ->assertRedirect('/dashboard');
+        $this->actingAs($admin)->get(route('login'))->assertRedirect('/admin');
+    }
+
+    public function test_public_navigation_shares_the_role_destination(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)->get(route('home'))
+            ->assertInertia(fn (Assert $page) => $page->where('auth.dashboardUrl', '/participant-v2'));
+    }
+
+    public function test_default_admin_destination_still_enforces_two_factor_setup(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('login'))->assertRedirect('/admin-v2');
+        $this->get('/admin-v2')->assertRedirect(route('security.edit'));
+        $this->get('/admin')->assertRedirect(route('security.edit'));
     }
 }

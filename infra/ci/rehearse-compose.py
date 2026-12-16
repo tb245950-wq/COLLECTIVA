@@ -42,7 +42,9 @@ env.write_text("\n".join((
 env.chmod(0o600)
 secret = root / "postgres-password"
 secret.write_text("ci-isolated-only\n")
-secret.chmod(0o600)
+# The temporary root is mode 0700 on the CI host; PostgreSQL must be able to
+# read the bind-mounted secret as its non-root container user.
+secret.chmod(0o444)
 text = (source / "compose.yaml").read_text()
 text = text.replace("/srv/collectiva/data", str(data))
 text = text.replace("/srv/collectiva/shared/.env", str(env))

@@ -19,18 +19,18 @@ class CompetitionBusinessRulesSeeder extends Seeder
         }
 
         $definitions = [
-            'plai-flaghunt' => ['minimum_members' => 3, 'maximum_members' => 3],
+            'plai-flaghunt' => ['minimum_members' => 2, 'maximum_members' => 3],
             'plai-clash' => [
                 'minimum_members' => 5,
                 'maximum_members' => 5,
                 'maximum_members_includes_leader' => true,
                 'substitute_limit' => 1,
                 'substitutes_required' => false,
-                'substitute_documents_required' => false,
+                'substitute_documents_required' => true,
                 'game_id_required' => true,
                 'server_zone_id_required' => true,
             ],
-            'plaithon' => ['minimum_members' => 4, 'maximum_members' => 5, 'finalist_limit' => 10],
+            'plaithon' => ['minimum_members' => 2, 'maximum_members' => 5, 'finalist_limit' => 10],
             'plai-sonic' => [
                 'minimum_members' => 3,
                 'maximum_members' => 8,
@@ -60,9 +60,12 @@ class CompetitionBusinessRulesSeeder extends Seeder
 
             $competition->forceFill($settings)->save();
 
-            $this->upsertRequirement($competition, 'Kartu Identitas Siswa', 'participant', ['application/pdf', 'image/jpeg', 'image/png'], 5120, 'Wajib untuk ketua dan peserta utama. Persyaratan untuk pemain cadangan belum dikonfirmasi.');
-            $this->upsertRequirement($competition, 'Pas Foto Peserta', 'participant', ['image/jpeg', 'image/png'], 2048, 'Wajib untuk ketua dan peserta utama. Persyaratan untuk pemain cadangan belum dikonfirmasi.');
-            $this->upsertRequirement($competition, 'Pas Foto Guru Pembimbing', 'advisor', ['image/jpeg', 'image/png'], 2048, 'Wajib untuk satu guru pembimbing.');
+            $this->upsertRequirement($competition, 'Kartu Pelajar Peserta', 'participant', ['application/pdf', 'image/jpeg', 'image/png'], 5120, 'Wajib untuk setiap ketua dan anggota tim.');
+            $this->upsertRequirement($competition, 'Pas Foto Peserta', 'participant', ['image/jpeg', 'image/png'], 2048, 'Wajib untuk setiap ketua dan anggota tim.');
+            if ($slug === 'plai-clash') {
+                $this->upsertRequirement($competition, 'Pas Foto Cadangan', 'substitute', ['image/jpeg', 'image/png'], 2048, 'Wajib untuk setiap pemain cadangan yang didaftarkan.');
+                $this->upsertRequirement($competition, 'Kartu Pelajar Cadangan', 'substitute', ['application/pdf', 'image/jpeg', 'image/png'], 5120, 'Wajib untuk setiap pemain cadangan yang didaftarkan.');
+            }
 
             if ($slug === 'plaithon') {
                 $this->upsertRequirement($competition, 'Proposal Inovasi', 'registration', ['application/pdf'], 20480, 'Berkas proposal inovasi dalam format PDF.');

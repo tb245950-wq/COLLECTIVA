@@ -5,12 +5,23 @@ namespace Tests\Feature\Auth;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function legalDocumentFields(): array
+    {
+        return [
+            'privacy_version' => 'synthetic-test-v1',
+            'privacy_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
+            'terms_version' => 'synthetic-terms-v1',
+            'terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
+        ];
+    }
 
     protected function setUp(): void
     {
@@ -23,7 +34,12 @@ class RegistrationTest extends TestCase
     {
         $response = $this->get(route('register'));
 
-        $response->assertOk();
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('auth/Register')
+            ->where('legalDocuments.privacyVersion', 'synthetic-test-v1')
+            ->where('legalDocuments.privacyHash', $this->legalDocumentFields()['privacy_hash'])
+            ->where('legalDocuments.termsVersion', 'synthetic-terms-v1')
+            ->where('legalDocuments.termsHash', $this->legalDocumentFields()['terms_hash']));
     }
 
     public function test_new_users_can_register()
@@ -37,11 +53,13 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'password',
             'privacy_consent' => '1',
             'terms_consent' => '1',
+            ...$this->legalDocumentFields(),
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
         $this->assertDatabaseHas('users', ['email' => 'test@example.com', 'role' => 'participant', 'email_verified_at' => null]);
+        $this->assertDatabaseHas('users', ['email' => 'test@example.com', 'school_prerequisite_confirmed_at' => null, 'school_prerequisite_sop_sha256' => null]);
         $this->assertDatabaseHas('participant_consents', ['user_id' => auth()->id(), 'privacy_policy_version' => 'synthetic-test-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt'))]);
         $this->assertDatabaseHas('terms_acceptances', ['user_id' => auth()->id(), 'terms_version' => 'synthetic-terms-v1', 'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt'))]);
         Notification::assertSentTo(auth()->user(), VerifyEmail::class);
@@ -56,7 +74,8 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'password',
             'privacy_consent' => '1',
             'terms_consent' => '1',
-        ])->assertRedirect(route('dashboard', absolute: false));
+            ...$this->legalDocumentFields(),
+        ])->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
 
         $this->assertDatabaseHas('users', ['email' => 'participant@example.com', 'role' => 'participant']);
     }
@@ -71,6 +90,21 @@ class RegistrationTest extends TestCase
         ])->assertSessionHasErrors('privacy_consent');
 
         $this->assertDatabaseMissing('users', ['email' => 'consent-missing@example.invalid']);
+    }
+
+    public function test_account_creation_does_not_claim_school_consent_before_competition_registration(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'School Confirmation Pending',
+            'email' => 'school-confirmation-missing@example.invalid',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'privacy_consent' => '1',
+            'terms_consent' => '1',
+            ...$this->legalDocumentFields(),
+        ])->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
+
+        $this->assertDatabaseHas('users', ['email' => 'school-confirmation-missing@example.invalid', 'school_prerequisite_confirmed_at' => null, 'school_prerequisite_sop_sha256' => null]);
     }
 
     public function test_registration_validates_malformed_name_instead_of_throwing(): void
@@ -96,12 +130,31 @@ class RegistrationTest extends TestCase
             'role' => 'admin',
             'privacy_consent' => '1',
             'terms_consent' => '1',
+            ...$this->legalDocumentFields(),
         ]);
 
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
         $this->assertDatabaseHas('users', [
             'email' => 'participant-role@example.com',
             'role' => 'participant',
         ]);
+    }
+
+    public function test_registration_rejects_a_document_changed_after_the_form_was_rendered(): void
+    {
+        $fields = $this->legalDocumentFields();
+        $fields['privacy_hash'] = str_repeat('0', 64);
+
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => 'stale-document@example.invalid',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'privacy_consent' => '1',
+            'terms_consent' => '1',
+            ...$fields,
+        ])->assertSessionHasErrors('privacy_hash');
+
+        $this->assertDatabaseMissing('users', ['email' => 'stale-document@example.invalid']);
     }
 }
