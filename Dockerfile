@@ -3,11 +3,11 @@ FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c
 RUN set -eux; \
     apt-get update; \
     apt-get upgrade -y; \
-    apt-get install -y --no-install-recommends ca-certificates libpq5 libonig5 libicu72 libzip4 poppler-utils libpq-dev libonig-dev libicu-dev libzip-dev; \
+    apt-get install -y --no-install-recommends ca-certificates libcurl4 libpq5 libonig5 libicu72 libzip4 poppler-utils libpq-dev libonig-dev libicu-dev libzip-dev; \
     docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache intl zip; \
     pecl install redis-6.3.0; \
     docker-php-ext-enable redis; \
-    apt-get purge -y --auto-remove $PHPIZE_DEPS linux-libc-dev libpq-dev libonig-dev libicu-dev libzip-dev; \
+    apt-get purge -y --auto-remove $PHPIZE_DEPS curl linux-libc-dev libpq-dev libonig-dev libicu-dev libzip-dev; \
     rm -rf /var/lib/apt/lists/* /tmp/pear
 COPY config/infra/php/php.ini /usr/local/etc/php/conf.d/collectiva.ini
 COPY config/infra/php/fpm.conf /usr/local/etc/php-fpm.d/zz-collectiva.conf

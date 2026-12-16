@@ -59,7 +59,7 @@ jobs:
           --required delivery_evidence,integration_authorization,target_identity,runner_attestation,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_compatibility,previous_release,deployment_lock
       - name: Retain dry-run decision
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: preflight-${{ github.run_id }}
           path: preflight-evidence/
@@ -115,7 +115,7 @@ jobs:
         run: /opt/collectiva/bin/deploy-verified-release deploy "$PWD/release-evidence" "$PWD/preflight-evidence/gate.json"
       - name: Retain deployment evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: deployment-${{ github.run_id }}
           path: preflight-evidence/

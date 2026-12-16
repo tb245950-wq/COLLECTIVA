@@ -166,8 +166,6 @@ jobs:
       - name: Generate image-level SBOM
         run: |
           bash infra/ci/record-check.sh image_sbom bash -c 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --format cyclonedx collectiva-app:ci > ci-evidence/image-sbom.cdx.json && test -s ci-evidence/image-sbom.cdx.json'
-      - name: Scan production image
-        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --quiet --format json --exit-code 1 --severity HIGH,CRITICAL collectiva-app:ci
       - name: Validate production assets
         run: bash infra/ci/record-check.sh assets php infra/deploy/check-vite-assets.php
       - name: Validate diff whitespace
@@ -178,6 +176,8 @@ jobs:
           bash infra/ci/record-check.sh pest vendor/bin/pest --exclude-group=live-scanner --coverage-clover=ci-evidence/coverage.xml
       - name: Measure coverage baseline
         run: bash infra/ci/record-check.sh coverage python3 infra/ci/coverage-baseline.py ci-evidence/coverage.xml ci-evidence/coverage.json
+      - name: Scan production image
+        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --quiet --format json --exit-code 1 --severity HIGH,CRITICAL collectiva-app:ci
       - name: Derive CI gate
         if: always()
         run: >-
@@ -187,7 +187,7 @@ jobs:
           --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,wayfinder,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,redis,live_scanner,routes,views,config,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,image_runtime,image_sbom,image_scan,filament_assets,assets,git_diff
       - name: Retain CI evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: ci-evidence
           path: ci-evidence/
