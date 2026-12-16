@@ -14,6 +14,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  trixie-candidate:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/filament-multi-panel-migration' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Render isolated Trixie candidate Dockerfile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('Dockerfile').read_text()
+          old = 'php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c52ce6aa69c9c5c7cb'
+          new = 'php:8.4-fpm-trixie@sha256:89598ce2b089ebe8dd3772f7188a2d47300145fbcea6578de2db96c8e8f026bb'
+          for before, after in ((old, new), ('libcurl4 libpq5', 'libcurl4t64 libpq5'), ('libicu72 libzip4', 'libicu76 libzip5')):
+              if source.count(before) != 1:
+                  raise SystemExit('Candidate Dockerfile source changed')
+              source = source.replace(before, after)
+          Path('/tmp/Dockerfile.collectiva-trixie').write_text(source)
+          PY
+      - name: Build candidate image
+        id: build
+        run: docker build -f /tmp/Dockerfile.collectiva-trixie -t collectiva-app:candidate .
+      - name: Check candidate runtime and assets
+        run: |
+          docker image inspect collectiva-app:candidate --format '{{.Id}} {{.Size}}' | tee candidate-image.txt
+          docker run --rm --read-only --tmpfs /tmp --entrypoint sh collectiva-app:candidate -c 'test "$(id -u)" = 33 && php -r '\''foreach (["pdo_pgsql", "redis", "intl", "zip", "mbstring", "pcntl", "Zend OPcache"] as $e) { if (!extension_loaded($e)) exit(1); } require "vendor/autoload.php"; exit(is_file("public/build/manifest.json") ? 0 : 1);'\'' && php-fpm -t && command -v pdfinfo && command -v pdfdetach && ! command -v node && ! command -v gcc'
+      - name: Rehearse isolated Compose candidate
+        run: |
+          mkdir -p candidate-tree
+          cp -a config candidate-tree/config
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path('compose.yaml').read_text()
+          old = '  build:\n    context: .\n    dockerfile: Dockerfile\n'
+          if s.count(old) != 1 or s.count('image: collectiva-app:unreleased') != 1:
+              raise SystemExit('Canonical Compose source changed')
+          Path('candidate-tree/compose.yaml').write_text(s.replace(old, '').replace('image: collectiva-app:unreleased', 'image: collectiva-app:candidate'))
+          PY
+          python3 infra/ci/rehearse-compose.py candidate-tree
+      - name: Generate candidate image SBOM
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --format cyclonedx collectiva-app:candidate > candidate-sbom.cdx.json
+      - name: Scan candidate image
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --quiet --format json --exit-code 1 --severity HIGH,CRITICAL collectiva-app:candidate > candidate-scan.json
+      - name: Retain candidate evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: trixie-candidate-${{ github.run_id }}
+          path: |
+            candidate-image.txt
+            candidate-sbom.cdx.json
+            candidate-scan.json
+          if-no-files-found: warn
+          retention-days: 30
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
