@@ -2,15 +2,18 @@ FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates libpq-dev libonig-dev libicu-dev libzip-dev poppler-utils unzip; \
+    apt-get upgrade -y; \
+    apt-get install -y --no-install-recommends ca-certificates libpq5 libonig5 libicu72 libzip4 poppler-utils libpq-dev libonig-dev libicu-dev libzip-dev; \
     docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache intl zip; \
     pecl install redis-6.3.0; \
     docker-php-ext-enable redis; \
+    apt-get purge -y --auto-remove $PHPIZE_DEPS libpq-dev libonig-dev libicu-dev libzip-dev; \
     rm -rf /var/lib/apt/lists/* /tmp/pear
 COPY config/infra/php/php.ini /usr/local/etc/php/conf.d/collectiva.ini
 COPY config/infra/php/fpm.conf /usr/local/etc/php-fpm.d/zz-collectiva.conf
 
 FROM php-base AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2@sha256:8de2184c6de224f4689e8f80ed5f5edaf0030b6b8b7839a22a2bcb6722ac87d0 /usr/bin/composer /usr/local/bin/composer
 COPY --from=node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 /usr/local/bin/node /usr/local/bin/node
 COPY --from=node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 /usr/local/lib/node_modules /usr/local/lib/node_modules

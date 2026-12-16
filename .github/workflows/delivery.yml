@@ -54,7 +54,7 @@ jobs:
           docker buildx build --load --metadata-file release-evidence/image-build.json --label "org.opencontainers.image.revision=$SOURCE_SHA" --tag "$image:$SOURCE_SHA" .
           echo "IMAGE_TAG=$image:$SOURCE_SHA" >> "$GITHUB_ENV"
       - name: Scan image for high and critical vulnerabilities before publication
-        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_TAG"
+        run: bash infra/ci/record-check.sh image_scan docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --quiet --format json --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_TAG"
       - name: Generate image-level SBOM before publication
         run: |
           bash infra/ci/record-check.sh image_sbom bash -c 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --format cyclonedx "$IMAGE_TAG" > release-evidence/image-sbom.cdx.json && test -s release-evidence/image-sbom.cdx.json'
