@@ -28,6 +28,20 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U collectiva -d plai_collectiva_test"
           --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:8.2.13-bookworm@sha256:6958cfe3442d4b115602fcba225504639ce0044f8839dd7f0923220ce9acfc15
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+      clamav:
+        image: clamav/clamav:1.5.5_base-debian13-slim@sha256:8dbaccaf163cccbfc556114c373d5af4a4ea9e9840bbe7780f9a3e46b19bffd4
+        ports: ['13310:3310']
+        env:
+          CLAMAV_NO_MILTERD: 'true'
+        options: >-
+          --health-cmd "clamdcheck.sh"
+          --health-interval 30s --health-timeout 15s --health-retries 60 --health-start-period 30m
     env:
       APP_ENV: testing
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -52,7 +66,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
-          extensions: pgsql, pdo_pgsql, pcov, zip, intl
+          extensions: pgsql, pdo_pgsql, pcov, zip, intl, redis
           coverage: pcov
           ini-values: memory_limit=512M
           tools: composer:v2
@@ -98,6 +112,19 @@ jobs:
         run: bash infra/ci/record-check.sh migration_status php artisan migrate:status --database=pgsql
       - name: Run Pest with line coverage
         run: bash infra/ci/record-check.sh pest vendor/bin/pest --exclude-group=live-scanner --coverage-clover=ci-evidence/coverage.xml
+      - name: Verify Redis connection
+        run: >-
+          bash infra/ci/record-check.sh redis php -r '$r = new Redis(); exit($r->connect("127.0.0.1", 6379) && $r->ping() ? 0 : 1);'
+      - name: Verify live ClamAV scanning
+        run: bash infra/ci/record-check.sh live_scanner vendor/bin/pest tests/Unit/ClamAvDocumentScannerTest.php --group=live-scanner
+      - name: Verify routes and compiled views
+        run: |
+          bash infra/ci/record-check.sh routes php artisan route:list --no-ansi
+          bash infra/ci/record-check.sh views php artisan view:cache
+      - name: Verify configuration cache
+        run: |
+          bash infra/ci/record-check.sh config php artisan config:cache
+          php artisan config:clear
       - name: Measure coverage baseline
         run: bash infra/ci/record-check.sh coverage python3 infra/ci/coverage-baseline.py ci-evidence/coverage.xml ci-evidence/coverage.json
       - name: Audit PHP dependencies
@@ -122,7 +149,7 @@ jobs:
           python3 infra/ci/gate.py evaluate --stage ci
           --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --environment ci
           --directory ci-evidence/checks --output ci-evidence/gate.json
-          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,wayfinder,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,filament_assets,assets,git_diff
+          --required composer_validation,gate_tests,php_dependencies,frontend_dependencies,wayfinder,test_database,phpstan,pint,typescript,frontend_check,eslint,migrations,migration_status,pest,redis,live_scanner,routes,views,config,coverage,composer_audit,npm_audit,secret_scan,production_build,compose_validation,docker_build,filament_assets,assets,git_diff
       - name: Retain CI evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

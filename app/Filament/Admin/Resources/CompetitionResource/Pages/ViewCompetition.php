@@ -8,6 +8,7 @@ use App\Actions\Competitions\SetRegistrationActivation;
 use App\Enums\CompetitionStatus;
 use App\Filament\Admin\Resources\AdminViewRecord;
 use App\Filament\Admin\Resources\CompetitionResource;
+use App\Models\AdminAudit;
 use App\Models\Competition;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -30,13 +31,21 @@ class ViewCompetition extends AdminViewRecord
                     && $this->competition()->minimum_members !== 2)
                 ->action(function (): void {
                     try {
-                        app(ManageCompetition::class)->applyApprovedMinimum2027(auth()->user(), $this->competition());
+                        $auditId = app(ManageCompetition::class)->applyApprovedMinimum2027(auth()->user(), $this->competition());
                     } catch (HttpExceptionInterface $exception) {
                         Notification::make()->title('Perubahan belum dapat diterapkan')->body($exception->getMessage())->danger()->send();
 
                         return;
                     }
                     $this->competition()->refresh();
+                    if ($auditId === null || $this->competition()->minimum_members !== 2 || ! AdminAudit::query()
+                        ->whereKey($auditId)->where('action', 'competition.minimum_roster_revised')
+                        ->where('subject_type', Competition::class)->where('subject_id', $this->competition()->id)
+                        ->where('user_id', auth()->id())->exists()) {
+                        Notification::make()->title('Perubahan belum terverifikasi')->body('Periksa konfigurasi dan riwayat audit sebelum melanjutkan.')->danger()->send();
+
+                        return;
+                    }
                     Notification::make()->title('Minimum 2 peserta diterapkan')->success()->send();
                 }),
             Action::make('editCompetition')

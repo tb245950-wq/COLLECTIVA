@@ -152,13 +152,24 @@ const faq = computed(() => [
                             temukan ruang untuk mencoba idemu bersama pelajar
                             lain.
                         </p>
-                        <div class="mt-6 inline-flex items-center gap-4 rounded-2xl border border-brand-deep-purple/15 bg-brand-gold px-5 py-3 text-brand-deep-purple shadow-sm">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/60" aria-hidden="true">
+                        <div
+                            class="mt-6 inline-flex items-center gap-4 rounded-2xl border border-brand-deep-purple/15 bg-brand-gold px-5 py-3 text-brand-deep-purple shadow-sm"
+                        >
+                            <span
+                                class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/60"
+                                aria-hidden="true"
+                            >
                                 <Trophy :size="24" :stroke-width="2" />
                             </span>
                             <p class="flex flex-col gap-0.5">
-                                <span class="text-xs font-bold uppercase tracking-wider">Total prize pool</span>
-                                <strong class="font-display text-2xl leading-tight">Rp100 juta++</strong>
+                                <span
+                                    class="text-xs font-bold tracking-wider uppercase"
+                                    >Total prize pool</span
+                                >
+                                <strong
+                                    class="font-display text-2xl leading-tight"
+                                    >Rp100 juta++</strong
+                                >
                             </p>
                         </div>
                         <div
@@ -294,8 +305,14 @@ const faq = computed(() => [
                     description="Kenali pihak yang mendukung PLAI COLLECTIVA."
                 />
                 <div class="mt-10 space-y-14 sm:space-y-16">
-                    <PartnerLogoSection title="Supported By" :partners="supportedPartners" />
-                    <PartnerLogoSection title="Sponsored By" :partners="sponsoredPartners" />
+                    <PartnerLogoSection
+                        title="Supported By"
+                        :partners="supportedPartners"
+                    />
+                    <PartnerLogoSection
+                        title="Sponsored By"
+                        :partners="sponsoredPartners"
+                    />
                 </div>
             </div>
         </section>

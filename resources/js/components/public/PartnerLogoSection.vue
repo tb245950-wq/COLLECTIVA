@@ -12,10 +12,15 @@ const failedLogos = ref<Record<string, boolean>>({});
 
 <template>
     <section class="text-center" :aria-label="title">
-        <h3 class="font-display text-2xl uppercase text-brand-deep-purple sm:text-3xl">
+        <h3
+            class="font-display text-2xl text-brand-deep-purple uppercase sm:text-3xl"
+        >
             {{ title }}
         </h3>
-        <p v-if="partners.length === 0" class="mt-8 font-body text-brand-ink/70">
+        <p
+            v-if="partners.length === 0"
+            class="font-body mt-8 text-brand-ink/70"
+        >
             No Image
         </p>
         <ul v-else class="mt-8 flex flex-wrap justify-center gap-6 sm:gap-y-8">
@@ -27,11 +32,21 @@ const failedLogos = ref<Record<string, boolean>>({});
                 <component
                     :is="partner.website ? 'a' : 'span'"
                     :href="partner.website || undefined"
-                    :aria-label="partner.website ? `Situs ${partner.name}` : undefined"
-                    :rel="partner.website ? 'external noopener noreferrer' : undefined"
+                    :aria-label="
+                        partner.website ? `Situs ${partner.name}` : undefined
+                    "
+                    :rel="
+                        partner.website
+                            ? 'external noopener noreferrer'
+                            : undefined
+                    "
                     class="flex h-full w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-deep-purple"
                 >
-                    <span v-if="failedLogos[partner.logo]" class="font-body text-sm text-brand-ink/70">No Image</span>
+                    <span
+                        v-if="failedLogos[partner.logo]"
+                        class="font-body text-sm text-brand-ink/70"
+                        >No Image</span
+                    >
                     <img
                         v-else
                         :src="partner.logo"

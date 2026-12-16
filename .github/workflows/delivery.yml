@@ -21,8 +21,10 @@ jobs:
       ${{ github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_branch == 'main' &&
-          github.event.workflow_run.head_repository.full_name == github.repository }}
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          vars.COLLECTIVA_GHCR_PUBLICATION_APPROVED == 'true' }}
     runs-on: ubuntu-24.04
+    environment: release-publish
     timeout-minutes: 90
     env:
       SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}

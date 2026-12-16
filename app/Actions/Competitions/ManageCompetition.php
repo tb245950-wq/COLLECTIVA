@@ -94,10 +94,11 @@ class ManageCompetition
         }, attempts: 3);
     }
 
-    public function applyApprovedMinimum2027(User $actor, Competition $competition): void
+    public function applyApprovedMinimum2027(User $actor, Competition $competition): ?int
     {
         Gate::forUser($actor)->authorize('update', $competition);
-        DB::transaction(function () use ($actor, $competition): void {
+
+        return DB::transaction(function () use ($actor, $competition): ?int {
             DB::select('select pg_advisory_xact_lock(2027, ?)', [$competition->event_id]);
             $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
             $approved = match ($locked->slug) {
@@ -120,9 +121,14 @@ class ManageCompetition
             }
             $locked->minimum_members = 2;
             if ($locked->isDirty()) {
-                $locked->save();
-                $this->audit($actor, 'competition.minimum_roster_revised', $locked, ['previous_minimum' => $previous, 'minimum' => 2]);
+                abort_unless($locked->saveOrFail() && $locked->fresh()?->minimum_members === 2, 500, 'Perubahan jumlah peserta gagal disimpan.');
+                $audit = AdminAudit::create(['user_id' => $actor->id, 'action' => 'competition.minimum_roster_revised', 'subject_type' => Competition::class, 'subject_id' => $locked->id, 'metadata' => ['previous_minimum' => $previous, 'minimum' => 2]]);
+                abort_unless($audit->exists && $audit->fresh() !== null, 500, 'Audit perubahan gagal disimpan.');
+
+                return $audit->id;
             }
+
+            return null;
         }, attempts: 3);
     }
 

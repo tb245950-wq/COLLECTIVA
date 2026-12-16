@@ -116,7 +116,8 @@ it('applies the approved minimum through the authorized admin action without cha
     Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
 
     Livewire\Livewire::actingAs($admin)->test(ViewCompetition::class, ['record' => $competition->id])
-        ->callAction('applyApprovedMinimum2027')->assertHasNoActionErrors();
+        ->callAction('applyApprovedMinimum2027')->assertHasNoActionErrors()
+        ->assertNotified('Minimum 2 peserta diterapkan');
 
     expect($competition->fresh()->minimum_members)->toBe(2)
         ->and($competition->fresh()->maximum_members)->toBe($maximum)
@@ -159,4 +160,39 @@ it('does not overwrite a description that differs from the reviewed source', fun
         ->toThrow(HttpException::class);
     expect($competition->fresh()->minimum_members)->toBe(4)
         ->and($competition->fresh()->description)->toBe('Deskripsi khusus yang perlu ditinjau.');
+});
+
+it('rolls back the minimum if the audit cannot be saved', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $event = Event::factory()->published()->create(['year' => 2027]);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-flaghunt', 'registration_type' => 'team',
+        'minimum_members' => 3, 'maximum_members' => 3, 'maximum_members_includes_leader' => true,
+        'teacher_advisor_required' => true, 'description' => 'Tiga peserta dalam satu tim mengikuti lomba.']);
+
+    AdminAudit::creating(fn () => throw new RuntimeException('Audit unavailable'));
+    try {
+        expect(fn () => app(ManageCompetition::class)->applyApprovedMinimum2027($admin, $competition))->toThrow(RuntimeException::class, 'Audit unavailable');
+    } finally {
+        AdminAudit::flushEventListeners();
+    }
+
+    expect($competition->fresh()->minimum_members)->toBe(3)
+        ->and(AdminAudit::query()->where('action', 'competition.minimum_roster_revised')->exists())->toBeFalse();
+});
+
+it('does not show success when the action returns without a saved change and audit', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $event = Event::factory()->published()->create(['year' => 2027]);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-flaghunt', 'registration_type' => 'team',
+        'minimum_members' => 3, 'maximum_members' => 3, 'maximum_members_includes_leader' => true,
+        'teacher_advisor_required' => true, 'description' => 'Tiga peserta dalam satu tim mengikuti lomba.']);
+
+    $this->mock(ManageCompetition::class, fn ($mock) => $mock->shouldReceive('applyApprovedMinimum2027')->once()->andReturn(null));
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Livewire\Livewire::actingAs($admin)->test(ViewCompetition::class, ['record' => $competition->id])
+        ->callAction('applyApprovedMinimum2027')
+        ->assertNotified('Perubahan belum terverifikasi')
+        ->assertNotNotified('Minimum 2 peserta diterapkan');
+
+    expect($competition->fresh()->minimum_members)->toBe(3);
 });
