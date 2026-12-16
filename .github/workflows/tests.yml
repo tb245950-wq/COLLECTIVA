@@ -49,7 +49,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s = Path('compose.yaml').read_text()
-          old = '  build:\n    context: .\n    dockerfile: Dockerfile\n'
+          old = '    build:\n        context: .\n        dockerfile: Dockerfile\n'
           if s.count(old) != 1 or s.count('image: collectiva-app:unreleased') != 1:
               raise SystemExit('Canonical Compose source changed')
           Path('candidate-tree/compose.yaml').write_text(s.replace(old, '').replace('image: collectiva-app:unreleased', 'image: collectiva-app:candidate'))
