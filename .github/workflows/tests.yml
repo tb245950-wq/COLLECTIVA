@@ -117,6 +117,8 @@ jobs:
         run: bash infra/ci/record-check.sh frontend_check npm run check
       - name: Check Vue and TypeScript with ESLint
         run: bash infra/ci/record-check.sh eslint npm run lint:eslint
+      - name: Publish Filament assets for release verification
+        run: bash infra/ci/record-check.sh filament_assets php artisan filament:assets
       - name: Build production frontend
         run: bash infra/ci/record-check.sh production_build npm run build
       - name: Test fresh PostgreSQL migrations
@@ -156,8 +158,6 @@ jobs:
         run: bash infra/ci/record-check.sh compose_validation python3 infra/ci/validate-compose.py compose.yaml
       - name: Validate Dockerfile syntax and production image build
         run: bash infra/ci/record-check.sh docker_build docker build --file Dockerfile --tag collectiva-app:ci .
-      - name: Publish Filament assets for release verification
-        run: bash infra/ci/record-check.sh filament_assets php artisan filament:assets
       - name: Validate production assets
         run: bash infra/ci/record-check.sh assets php infra/deploy/check-vite-assets.php
       - name: Validate diff whitespace
