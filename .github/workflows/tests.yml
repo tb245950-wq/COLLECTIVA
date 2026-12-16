@@ -133,10 +133,6 @@ jobs:
           bash infra/ci/record-check.sh migrations php artisan migrate:fresh --force
       - name: Verify migration status
         run: bash infra/ci/record-check.sh migration_status php artisan migrate:status --database=pgsql
-      - name: Run Pest with line coverage
-        run: |
-          python3 infra/ci/assert-test-db.py
-          bash infra/ci/record-check.sh pest vendor/bin/pest --exclude-group=live-scanner --coverage-clover=ci-evidence/coverage.xml
       - name: Verify Redis connection
         run: >-
           bash infra/ci/record-check.sh redis php -r '$r = new Redis(); exit($r->connect("127.0.0.1", 6379) && $r->ping() ? 0 : 1);'
@@ -152,8 +148,6 @@ jobs:
         run: |
           bash infra/ci/record-check.sh config php artisan config:cache
           php artisan config:clear
-      - name: Measure coverage baseline
-        run: bash infra/ci/record-check.sh coverage python3 infra/ci/coverage-baseline.py ci-evidence/coverage.xml ci-evidence/coverage.json
       - name: Audit PHP dependencies
         run: bash infra/ci/record-check.sh composer_audit composer audit --locked
       - name: Audit frontend dependencies
@@ -168,6 +162,12 @@ jobs:
         run: bash infra/ci/record-check.sh assets php infra/deploy/check-vite-assets.php
       - name: Validate diff whitespace
         run: bash infra/ci/record-check.sh git_diff git diff --check HEAD^ HEAD
+      - name: Run Pest with line coverage
+        run: |
+          python3 infra/ci/assert-test-db.py
+          bash infra/ci/record-check.sh pest vendor/bin/pest --exclude-group=live-scanner --coverage-clover=ci-evidence/coverage.xml
+      - name: Measure coverage baseline
+        run: bash infra/ci/record-check.sh coverage python3 infra/ci/coverage-baseline.py ci-evidence/coverage.xml ci-evidence/coverage.json
       - name: Derive CI gate
         if: always()
         run: >-
