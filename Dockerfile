@@ -7,7 +7,7 @@ RUN set -eux; \
     docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache intl zip; \
     pecl install redis-6.3.0; \
     docker-php-ext-enable redis; \
-    apt-get purge -y --auto-remove $PHPIZE_DEPS libpq-dev libonig-dev libicu-dev libzip-dev; \
+    apt-get purge -y --auto-remove $PHPIZE_DEPS linux-libc-dev libpq-dev libonig-dev libicu-dev libzip-dev; \
     rm -rf /var/lib/apt/lists/* /tmp/pear
 COPY config/infra/php/php.ini /usr/local/etc/php/conf.d/collectiva.ini
 COPY config/infra/php/fpm.conf /usr/local/etc/php-fpm.d/zz-collectiva.conf
