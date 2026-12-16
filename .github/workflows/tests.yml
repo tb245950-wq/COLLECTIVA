@@ -109,6 +109,13 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
           POSTGRES_NETWORK: ${{ job.services.postgres.network }}
         run: bash infra/ci/record-check.sh test_database python3 infra/ci/assert-test-db.py
+      - name: Targeted reproduction (temporary; rejects full CI gate)
+        run: |
+          python3 infra/ci/assert-test-db.py
+          mkdir -p ci-evidence/logs
+          vendor/bin/pest tests/Feature/AdminManagementTest.php --filter=test_2027_school_delegation_requires_manual_document_acceptance_before_approval 2>&1 | tee ci-evidence/logs/targeted.log
+          echo 'Targeted reproduction only; full CI gate must not pass.'
+          exit 1
       - name: Align isolated PostgreSQL timezone with Laravel
         run: >-
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d plai_collectiva_test
