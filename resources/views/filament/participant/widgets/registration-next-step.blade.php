@@ -126,4 +126,3 @@
         </section>
     </div>
 </x-filament-widgets::widget>
-

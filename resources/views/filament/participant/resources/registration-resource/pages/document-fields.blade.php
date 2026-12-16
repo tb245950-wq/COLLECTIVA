@@ -95,4 +95,3 @@
     @empty
         <x-filament::section heading="Persyaratan dokumen">Belum ada persyaratan dokumen untuk kompetisi ini.</x-filament::section>
     @endforelse
-
