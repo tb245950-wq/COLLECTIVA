@@ -1,9 +1,8 @@
 name: collectiva
 
-# Release packaging replaces the application image reference with a verified digest.
-# This source file is not a production deployment artifact.
+# Build the same local image for the application, queue, and scheduler.
 x-app: &app
-    image: collectiva-app:unreleased
+    image: collectiva-app:manual
     build:
         context: .
         dockerfile: Dockerfile

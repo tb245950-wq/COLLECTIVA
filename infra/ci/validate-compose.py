@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Fail closed on unsafe production Compose topology and mutable app releases."""
+"""Check production Compose topology and the shared local application image."""
 import argparse
 import ipaddress
 import json
 import pathlib
-import re
 import subprocess
 import sys
 
 parser = argparse.ArgumentParser()
 parser.add_argument("compose", type=pathlib.Path)
-parser.add_argument("--release", action="store_true")
-parser.add_argument("--digest")
 args = parser.parse_args()
 command = ["docker", "compose", "--env-file", "/dev/null", "-f", str(args.compose), "config", "--format", "json"]
 result = subprocess.run(command, text=True, capture_output=True, check=False)
@@ -55,15 +52,8 @@ if any("storage" in volume.get("target", "") for volume in services["web"].get("
     sys.exit("Nginx must not mount application storage")
 for name in ("app", "queue", "scheduler"):
     image = services[name]["image"]
-    if args.release:
-        if not args.digest or not re.fullmatch(r"sha256:[0-9a-f]{64}", args.digest):
-            sys.exit("Release requires verified image digest")
-        if not image.startswith("ghcr.io/") or not image.endswith("@" + args.digest):
-            sys.exit(f"Application image digest mismatch on {name}")
-        if "build" in services[name]:
-            sys.exit("Deployable release must not build on target")
-    elif image != "collectiva-app:unreleased":
-        sys.exit("Canonical source image reference changed unexpectedly")
+    if image != "collectiva-app:manual" or "build" not in services[name]:
+        sys.exit(f"Application image or build configuration mismatch on {name}")
 expected_networks = {"frontend": "172.30.10.0/24", "backend": "172.30.20.0/24"}
 for name, subnet in expected_networks.items():
     actual = configuration["networks"][name]["ipam"]["config"][0]["subnet"]

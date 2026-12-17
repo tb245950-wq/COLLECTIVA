@@ -52,7 +52,7 @@ text = text.replace("/srv/collectiva/shared/secrets/postgres-password", str(secr
 text = text.replace("/srv/collectiva/shared/secrets/app-password", str(secret))
 (root / "compose.yaml").write_text(text)
 subprocess.run(["sudo", "chown", "-R", "33:33", str(data / "storage")], check=True)
-project = "collectiva-ci-" + os.environ.get("GITHUB_RUN_ID", str(os.getpid()))
+project = "collectiva-rehearsal-" + str(os.getpid())
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", str(root / "compose.yaml")]
 try:
     subprocess.run(compose + ["up", "-d", "--wait", "--wait-timeout", "2400"], check=True)

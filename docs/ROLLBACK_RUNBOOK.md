@@ -1,3 +1,3 @@
-# Rollback runbook — authorization pending
+# Rollback runbook
 
-Retain the previous approved package and image digest. Before replacing containers, verify its package checksum, image digest, PostgreSQL schema compatibility, document and data compatibility, current backup plus isolated restore, and ingress impact. A code rollback cannot reverse a migration or recover deleted participant data. Keep persistent data outside the release package and do not remove Docker volumes. Replace only COLLECTIVA containers after owner and impact verification; observe all service healthchecks and smoke tests. See [Docker infrastructure](DOCKER_INFRASTRUCTURE.md).
+Follow the rollback section in [manual production deployment](DEPLOYMENT.md). Preserve the previous image and source, verify database and private-data compatibility, and keep the existing database and storage intact. Database recovery needs a separate reviewed plan and verified backup.
