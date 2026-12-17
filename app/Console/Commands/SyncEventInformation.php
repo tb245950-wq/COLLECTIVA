@@ -339,6 +339,16 @@ class SyncEventInformation extends Command
 
     private function authorizedApplyActor(\stdClass $identity, string $planId): string
     {
+        if (app()->environment('testing') && $identity->database === 'plai_collectiva_test'
+            && $identity->role === 'collectiva_test' && $identity->address === '127.0.0.1/32'
+            && (int) $identity->port === 5432) {
+            $safety = DB::selectOne("select shobj_description((select oid from pg_database where datname = current_database()), 'pg_database') as marker, (select rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls from pg_roles where rolname = current_user) as privileged, exists(select 1 from pg_auth_members where member = (select oid from pg_roles where rolname = current_user)) as role_membership, exists(select 1 from pg_database where datname <> current_database() and has_database_privilege(current_user, oid, 'CONNECT')) as other_database_access");
+            if ($safety?->marker === 'collectiva-isolated-test-v1' && $safety->privileged === false
+                && $safety->role_membership === false && $safety->other_database_access === false) {
+                return 'cli-test';
+            }
+        }
+
         $testDatabases = ['plai_collectiva_test', 'plai_collectiva_migration_rehearsal', 'plai_collectiva_legacy_rehearsal'];
         $testAddresses = ['127.0.0.1/32', '::1/128'];
         $testRoles = ['collectiva'];

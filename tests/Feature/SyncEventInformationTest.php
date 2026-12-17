@@ -11,6 +11,21 @@ use Illuminate\Support\Facades\Artisan;
 
 uses(RefreshDatabase::class);
 
+it('refuses synchronization when the isolated test database marker is missing', function () {
+    if (DB::selectOne('select current_user as role')->role !== 'collectiva_test') {
+        $this->markTestSkipped('This check applies to the dedicated local test role.');
+    }
+
+    $this->seed(OfficialEventInformationSeeder::class);
+    $plan = reviewedPlan();
+    DB::statement('COMMENT ON DATABASE plai_collectiva_test IS NULL');
+    try {
+        $this->artisan('app:sync-event-information', ['--apply' => true, '--plan' => $plan])->assertFailed();
+    } finally {
+        DB::statement("COMMENT ON DATABASE plai_collectiva_test IS 'collectiva-isolated-test-v1'");
+    }
+});
+
 function reviewedPlan(bool $createMissing = false): string
 {
     Artisan::call('app:sync-event-information', ['--dry-run' => true, '--create-missing' => $createMissing]);
