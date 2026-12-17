@@ -101,3 +101,44 @@ it('refuses files larger than the bounded streaming limit without scanning them'
         expect($scanner->inspect($path))->toBe(DocumentSecurityStatus::Failed);
     });
 });
+
+it('interprets scanner signature timestamps only in the configured timezone and rejects invalid or stale timestamps', function (): void {
+    $check = function (string $timestamp, string $timezone): bool {
+        $probe = stream_socket_server('tcp://127.0.0.1:0', $code, $message);
+        $address = stream_socket_get_name($probe, false);
+        $port = (int) substr((string) $address, (int) strrpos((string) $address, ':') + 1);
+        fclose($probe);
+        $server = <<<'PHP'
+$server = stream_socket_server('tcp://127.0.0.1:'.$argv[1], $code, $message);
+if (! $server) exit(1);
+echo "ready\n";
+for ($i = 0; $i < 2; $i++) {
+    $client = stream_socket_accept($server, 5);
+    if (! $client) exit(2);
+    $command = fread($client, 1024);
+    fwrite($client, (str_contains($command, 'PING') ? 'PONG' : 'ClamAV 1.5.5/123/'.$argv[2])."\0");
+    fclose($client);
+}
+PHP;
+        $process = proc_open([PHP_BINARY, '-r', $server, (string) $port, $timestamp], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        expect(is_resource($process))->toBeTrue();
+        try {
+            expect(trim((string) fgets($pipes[1])))->toBe('ready');
+
+            return (new ClamAvDocumentScanner('127.0.0.1', $port, 2, 2, 1024, 172800, $timezone))->isAvailable();
+        } finally {
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+            proc_close($process);
+        }
+    };
+    $jakarta = new DateTimeZone('Asia/Jakarta');
+    $recent = (new DateTimeImmutable('-1 hour', $jakarta))->format('D M j H:i:s Y');
+    expect($check($recent, 'Asia/Jakarta'))->toBeTrue()
+        ->and($check($recent, 'UTC'))->toBeFalse()
+        ->and($check((new DateTimeImmutable('-3 days', $jakarta))->format('D M j H:i:s Y'), 'Asia/Jakarta'))->toBeFalse()
+        ->and($check((new DateTimeImmutable('+1 day', $jakarta))->format('D M j H:i:s Y'), 'Asia/Jakarta'))->toBeFalse()
+        ->and($check('Thu Dec 99 13:29:34 2026', 'Asia/Jakarta'))->toBeFalse()
+        ->and($check($recent, 'Not/A_Timezone'))->toBeFalse();
+});

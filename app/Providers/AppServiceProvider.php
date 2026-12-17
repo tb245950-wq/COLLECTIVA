@@ -68,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
                 (int) config('document_uploads.clamav_timeout_seconds'),
                 (int) config('document_uploads.clamav_maximum_stream_bytes'),
                 (int) config('document_uploads.clamav_signature_max_age_seconds'),
+                (string) config('document_uploads.clamav_signature_timezone'),
             );
         });
     }

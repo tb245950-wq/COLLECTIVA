@@ -30,8 +30,8 @@ class RegistrationController extends Controller
             ->retentionAccessible()
             ->with([
                 'competition:id,event_id,name,slug,status,registration_type,registration_fee_idr,quota_policy,team_size_configured,minimum_members_configured,eligibility_configured,eligible_school_levels,duplicate_registration_policy,registration_requirements_confirmed,maximum_members_includes_leader,substitute_limit,substitutes_required,substitute_documents_required,teacher_advisor_required,game_id_required,server_zone_id_required,instrument_roles_required,registration_enabled,registration_opens_at,registration_closes_at,quota,minimum_members,maximum_members',
-                'competition.event:id,name,year,status,published_at,end_at,registration_privacy_approved',
-                'competition.requirements:id,competition_id,type,is_required,allowed_mime_types,maximum_file_size_kb',
+                'competition.event:id,name,slug,year,status,published_at,officially_closed_at,end_at,registration_privacy_approved',
+                'competition.requirements:id,competition_id,name,type,applies_to,is_required,allowed_mime_types,maximum_file_size_kb,group_key,group_option,group_part',
             ])
             ->latest('updated_at')
             ->get(['id', 'competition_id', 'registration_code', 'team_name', 'status', 'submitted_at', 'created_at', 'updated_at'])

@@ -14,6 +14,7 @@ return [
     'clamav_timeout_seconds' => (int) env('CLAMAV_TIMEOUT_SECONDS', 600),
     'clamav_maximum_stream_bytes' => 629145600,
     'clamav_signature_max_age_seconds' => 172800,
+    'clamav_signature_timezone' => env('CLAMAV_SIGNATURE_TIMEZONE', 'UTC'),
     'pdfinfo_binary' => env('PDFINFO_BINARY', 'pdfinfo'),
     'pdfdetach_binary' => env('PDFDETACH_BINARY', 'pdfdetach'),
     'pdf_validation_timeout_seconds' => 5,

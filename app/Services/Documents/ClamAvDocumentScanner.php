@@ -14,6 +14,7 @@ class ClamAvDocumentScanner implements DocumentScanner
         private readonly int $scanTimeoutSeconds,
         private readonly int $maximumStreamBytes,
         private readonly int $maximumSignatureAgeSeconds,
+        private readonly string $signatureTimeZone = 'UTC',
     ) {}
 
     public function isAvailable(): bool
@@ -29,13 +30,15 @@ class ClamAvDocumentScanner implements DocumentScanner
                 return false;
             }
 
+            $timestamp = preg_replace('/\s+/', ' ', $matches[2]) ?: $matches[2];
             $updatedAt = \DateTimeImmutable::createFromFormat(
                 'D M j H:i:s Y',
-                preg_replace('/\s+/', ' ', $matches[2]) ?: $matches[2],
-                new \DateTimeZone('UTC'),
+                $timestamp,
+                new \DateTimeZone($this->signatureTimeZone),
             );
 
             return $updatedAt !== false
+                && $updatedAt->format('D M j H:i:s Y') === $timestamp
                 && $updatedAt <= new \DateTimeImmutable('now', new \DateTimeZone('UTC'))
                 && (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->getTimestamp() - $updatedAt->getTimestamp() <= $this->maximumSignatureAgeSeconds;
         } catch (Throwable) {
