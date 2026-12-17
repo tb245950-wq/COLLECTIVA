@@ -49,6 +49,7 @@ return [
         'guardian_consent_procedure_approved' => (bool) env('REGISTRATION_GUARDIAN_CONSENT_PROCEDURE_APPROVED', false),
         'child_consent_sop_sha256' => '281e17235483a92dc7ab22f170d2d223e5c09e98af32fa5ff648253e195be88f',
         'retention_policy_approved' => (bool) env('REGISTRATION_RETENTION_POLICY_APPROVED', false),
+        'wizard_data_collection_approved' => (bool) env('REGISTRATION_WIZARD_DATA_COLLECTION_APPROVED', false),
     ],
 
     // Production synchronization is disabled until NETISH target identity and

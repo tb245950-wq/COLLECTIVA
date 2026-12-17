@@ -151,10 +151,10 @@ class RegistrationController extends Controller
         ]);
     }
 
-    public function submit(Registration $registration, SubmitRegistration $submit): RedirectResponse
+    public function submit(Request $request, Registration $registration, SubmitRegistration $submit): RedirectResponse
     {
         $this->authorize('submit', $registration);
-        $submitted = $submit->handle($registration);
+        $submitted = $submit->handle($registration, $request->boolean('competitionAgreement'));
 
         return to_route('participant.registrations.show', $submitted)
             ->with('status', 'Pendaftaran berhasil dikirim dan menunggu verifikasi penyelenggara.');

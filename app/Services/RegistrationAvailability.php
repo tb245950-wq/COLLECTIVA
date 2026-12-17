@@ -24,6 +24,10 @@ class RegistrationAvailability
         }
         $event = $competition->event;
 
+        if ($event?->slug === 'plai-collectiva-2027' && config('collectiva.registration_launch.wizard_data_collection_approved') !== true) {
+            return $this->unavailable('Persetujuan pemrosesan data untuk formulir kompetisi belum tersedia.');
+        }
+
         if ($event?->officially_closed_at !== null) {
             return $this->unavailable('Edisi acara telah ditutup secara resmi.', 'Pendaftaran ditutup');
         }
@@ -85,6 +89,7 @@ class RegistrationAvailability
                 $individual = [
                     ['Pas Foto Peserta', RequirementScope::Participant, ['image/jpeg', 'image/png'], 2048],
                     ['Kartu Pelajar Peserta', RequirementScope::Participant, ['application/pdf', 'image/jpeg', 'image/png'], 5120],
+                    ['Pas Foto Guru Pendamping', RequirementScope::Advisor, ['image/jpeg', 'image/png'], 2048],
                 ];
                 if ($competition->slug === 'plai-clash') {
                     $individual[] = ['Pas Foto Cadangan', RequirementScope::Substitute, ['image/jpeg', 'image/png'], 2048];
@@ -98,6 +103,27 @@ class RegistrationAvailability
                         || $document->allowed_mime_types !== $mimeTypes || $document->maximum_file_size_kb !== $sizeKb
                         || $document->group_key !== null) {
                         return $this->unavailable('Persyaratan foto dan kartu pelajar per peserta belum lengkap.');
+                    }
+                }
+                if ($competition->slug === 'plaithon') {
+                    $proposal = $requirements->where('name', 'Proposal Inovasi');
+                    $document = $proposal->first();
+                    $integrity = $requirements->where('group_key', 'hackathon_integrity')->where('is_required', true);
+                    if ($proposal->count() !== 1 || $document?->type !== RequirementType::Document
+                        || $document->applies_to !== RequirementScope::Registration || ! $document->is_required
+                        || $document->allowed_mime_types !== ['application/pdf'] || $document->maximum_file_size_kb !== 20480
+                        || $integrity->isEmpty()) {
+                        return $this->unavailable('Proposal dan dokumen integritas PLAITHON belum dikonfigurasi.');
+                    }
+                }
+                if ($competition->slug === 'plai-sonic') {
+                    $videos = $requirements->where('name', 'Video Audisi Band');
+                    $video = $videos->first();
+                    if ($videos->count() !== 1 || $video?->type !== RequirementType::Document
+                        || $video->applies_to !== RequirementScope::Registration || $video->is_required
+                        || $video->allowed_mime_types !== ['video/mp4'] || $video->maximum_file_size_kb !== 204800
+                        || $video->group_key !== null) {
+                        return $this->unavailable('Pengaturan unggahan video audisi belum lengkap.');
                     }
                 }
             }

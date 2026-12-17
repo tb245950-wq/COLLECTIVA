@@ -3,6 +3,7 @@
 use App\Models\CompetitionRequirement;
 use App\Services\Documents\DocumentFileInspector;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Process\Process;
 use Tests\Support\SyntheticPdf;
 
 it('checks actual PDF signature, approved extension, size, and calculates SHA-256', function (): void {
@@ -109,4 +110,42 @@ it('rejects content that does not match its declared file type', function (): vo
     expect(fn () => app(DocumentFileInspector::class)->inspectPath($path, 'proposal.pdf', $requirement))
         ->toThrow(ValidationException::class);
     unlink($path);
+});
+
+it('validates the MP4 container and fails closed when the video inspector is unavailable', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'plai-mp4-');
+    $encode = new Process(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=16x16:d=0.1', '-c:v', 'mpeg4', '-f', 'mp4', '-y', $path]);
+    $encode->run();
+    if (! $encode->isSuccessful()) {
+        @unlink($path);
+        $this->markTestSkipped('The native FFmpeg test fixture generator is unavailable.');
+    }
+    $requirement = new CompetitionRequirement(['maximum_file_size_kb' => 204800, 'allowed_mime_types' => ['video/mp4']]);
+    config(['document_uploads.ffprobe_binary' => 'ffprobe']);
+    try {
+        expect(app(DocumentFileInspector::class)->inspectPath($path, 'audisi.mp4', $requirement)['mime'])->toBe('video/mp4');
+        config(['document_uploads.ffprobe_binary' => '/missing/ffprobe']);
+        expect(fn () => app(DocumentFileInspector::class)->inspectPath($path, 'audisi.mp4', $requirement))->toThrow(ValidationException::class);
+        config(['document_uploads.ffprobe_binary' => 'ffprobe']);
+        $handle = fopen($path, 'c+');
+        ftruncate($handle, 24);
+        fclose($handle);
+        expect(fn () => app(DocumentFileInspector::class)->inspectPath($path, 'audisi.mp4', $requirement))->toThrow(ValidationException::class);
+    } finally {
+        @unlink($path);
+    }
+});
+
+it('rejects a video over the exact 200 MiB requirement before inspecting content', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'plai-mp4-size-');
+    $file = fopen($path, 'c+');
+    ftruncate($file, 209715201);
+    fclose($file);
+    $requirement = new CompetitionRequirement(['maximum_file_size_kb' => 204800, 'allowed_mime_types' => ['video/mp4']]);
+    try {
+        expect(fn () => app(DocumentFileInspector::class)->inspectPath($path, 'audisi.mp4', $requirement))
+            ->toThrow(ValidationException::class, 'Ukuran berkas melebihi batas persyaratan.');
+    } finally {
+        @unlink($path);
+    }
 });

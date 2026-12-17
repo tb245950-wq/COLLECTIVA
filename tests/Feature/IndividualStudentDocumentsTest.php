@@ -66,8 +66,8 @@ it('blocks submission until the individual photo and student card are present', 
     $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
     $competition = Competition::factory()->create([
         'event_id' => $event->id, 'slug' => 'plai-flaghunt', 'registration_type' => 'team',
-        'minimum_members' => 1, 'maximum_members' => 1, 'maximum_members_includes_leader' => true,
-        'teacher_advisor_required' => true,
+        'minimum_members' => 2, 'maximum_members' => 2, 'maximum_members_includes_leader' => true,
+        'teacher_advisor_required' => true, 'substitute_limit' => 0, 'substitutes_required' => false,
     ]);
     $migration = require base_path('database/migrations/2026_12_16_020000_add_individual_student_document_requirements.php');
     $migration->up();
@@ -78,19 +78,26 @@ it('blocks submission until the individual photo and student card are present', 
     $user = User::factory()->create();
     $registration = Registration::factory()->create([
         'competition_id' => $competition->id, 'user_id' => $user->id,
-        'team_name' => 'Tim Uji', 'school_name' => 'Sekolah Contoh', 'province' => 'DIY',
-        'regency_city' => 'Sleman', 'contact_phone' => '081234567890',
+        'team_name' => 'Tim Uji', 'school_name' => 'Sekolah Contoh', 'province' => 'Daerah Istimewa Yogyakarta',
+        'regency_city' => 'Kota Yogyakarta', 'contact_phone' => '081234567890',
         'school_consent_declared_at' => now(), 'school_consent_declared_by' => $user->id,
         'school_consent_sop_sha256' => VerifySchoolConsent::sopHash(),
     ]);
+    $registration->forceFill(['province_code' => '34', 'regency_code' => '3471', 'school_address' => 'Alamat uji'])->save();
     $leader = RegistrationMember::factory()->create([
         'registration_id' => $registration->id, 'member_role' => MemberRole::Leader,
         'nisn' => '0000000001', 'school_name' => 'Sekolah Contoh', 'school_level' => 'sma',
     ]);
-    RegistrationMember::factory()->create([
+    $advisor = RegistrationMember::factory()->create([
         'registration_id' => $registration->id, 'member_role' => MemberRole::Advisor,
-        'nip' => '1980010100000001', 'school_name' => 'Sekolah Contoh',
+        'nip' => '1980010100000001', 'school_name' => 'Sekolah Contoh', 'advisor_school_status' => 'negeri', 'advisor_phone' => '081234567890',
     ]);
+    $second = RegistrationMember::factory()->create(['registration_id' => $registration->id, 'member_role' => MemberRole::Member,
+        'nisn' => '0000000002', 'school_name' => 'Sekolah Contoh', 'school_level' => 'sma']);
+    $advisorPhoto = $competition->requirements()->create(['name' => 'Pas Foto Guru Pendamping', 'type' => 'document', 'applies_to' => 'advisor',
+        'is_required' => true, 'allowed_mime_types' => ['image/jpeg', 'image/png'], 'maximum_file_size_kb' => 2048]);
+    RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id,
+        'competition_requirement_id' => $advisorPhoto->id, 'registration_member_id' => $advisor->id]);
     foreach ([$delegation, $competition->requirements()->where('name', 'Pas Foto Peserta')->firstOrFail()] as $requirement) {
         RegistrationDocument::factory()->create([
             'registration_id' => $registration->id, 'competition_id' => $competition->id,
@@ -98,8 +105,13 @@ it('blocks submission until the individual photo and student card are present', 
             'registration_member_id' => $requirement->applies_to->value === 'registration' ? null : $leader->id,
         ]);
     }
+    foreach (['Pas Foto Peserta', 'Kartu Pelajar Peserta'] as $name) {
+        $requirement = $competition->requirements()->where('name', $name)->firstOrFail();
+        RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id,
+            'competition_requirement_id' => $requirement->id, 'registration_member_id' => $second->id]);
+    }
 
-    expect(fn () => app(SubmitRegistration::class)->handle($registration))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitRegistration::class)->handle($registration, true))->toThrow(ValidationException::class);
     expect($registration->fresh()->status)->toBe(RegistrationStatus::Draft);
 
     $card = $competition->requirements()->where('name', 'Kartu Pelajar Peserta')->firstOrFail();
@@ -107,7 +119,7 @@ it('blocks submission until the individual photo and student card are present', 
         'registration_id' => $registration->id, 'competition_id' => $competition->id,
         'competition_requirement_id' => $card->id, 'registration_member_id' => $leader->id,
     ]);
-    expect(app(SubmitRegistration::class)->handle($registration)->status)->toBe(RegistrationStatus::Submitted);
+    expect(app(SubmitRegistration::class)->handle($registration, true)->status)->toBe(RegistrationStatus::Submitted);
 });
 
 it('tracks clean photo and student card separately for each participant and substitute', function (): void {

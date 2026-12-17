@@ -3,12 +3,14 @@
 namespace App\Actions\Competitions;
 
 use App\Enums\CompetitionStatus;
+use App\Enums\MemberRole;
 use App\Enums\RegistrationStatus;
 use App\Enums\RegistrationType;
 use App\Models\AdminAudit;
 use App\Models\Competition;
 use App\Models\Event;
 use App\Models\User;
+use App\Support\CompetitionWizardRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +20,42 @@ use Illuminate\Validation\Rule;
 
 class ManageCompetition
 {
+    /** @return array{audit_id: int, incompatible_registrations: int} */
+    public function applyWizardRoster2027(User $actor, Competition $competition): array
+    {
+        Gate::forUser($actor)->authorize('update', $competition);
+
+        return DB::transaction(function () use ($actor, $competition): array {
+            DB::select('select pg_advisory_xact_lock(2027, ?)', [$competition->event_id]);
+            $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
+            Gate::forUser($actor)->authorize('update', $locked);
+            $expected = CompetitionWizardRules::expected($locked->slug);
+            abort_unless($locked->event?->slug === 'plai-collectiva-2027' && $locked->event->year === 2027
+                && $locked->event->officially_closed_at === null && $expected !== null
+                && $locked->registration_type === RegistrationType::Team, 422, 'Kompetisi bukan edisi 2027 yang dapat diperbarui.');
+            [$minimum, $maximum, $substituteLimit] = $expected;
+            $incompatible = 0;
+            foreach ($locked->registrations()->with('members')->lockForUpdate()->get() as $registration) {
+                $main = $registration->members->whereIn('member_role', [MemberRole::Leader, MemberRole::Member])->count();
+                $substitutes = $registration->members->where('member_role', MemberRole::Substitute)->count();
+                if ($main < $minimum || $main > $maximum || $substitutes > $substituteLimit) {
+                    $incompatible++;
+                }
+            }
+            $previous = $locked->only(['minimum_members', 'maximum_members', 'substitute_limit', 'maximum_members_includes_leader', 'teacher_advisor_required']);
+            $locked->forceFill(['minimum_members' => $minimum, 'maximum_members' => $maximum,
+                'minimum_members_configured' => true, 'team_size_configured' => true, 'maximum_members_includes_leader' => true,
+                'substitute_limit' => $substituteLimit, 'substitutes_required' => false,
+                'substitute_documents_required' => $substituteLimit > 0, 'teacher_advisor_required' => true])->save();
+            $audit = AdminAudit::create(['user_id' => $actor->id, 'action' => 'competition.wizard_roster_revised',
+                'subject_type' => Competition::class, 'subject_id' => $locked->id,
+                'metadata' => ['previous' => $previous, 'minimum' => $minimum, 'maximum' => $maximum,
+                    'substitute_limit' => $substituteLimit, 'incompatible_registrations' => $incompatible]]);
+
+            return ['audit_id' => $audit->id, 'incompatible_registrations' => $incompatible];
+        }, attempts: 3);
+    }
+
     /** @param array<string, mixed> $input */
     public function create(User $actor, array $input): Competition
     {
@@ -101,6 +139,7 @@ class ManageCompetition
         return DB::transaction(function () use ($actor, $competition): ?int {
             DB::select('select pg_advisory_xact_lock(2027, ?)', [$competition->event_id]);
             $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
+            abort_if($locked->event?->slug === 'plai-collectiva-2027', 422, 'Gunakan tindakan batas tim 2027 yang berlaku.');
             $approved = match ($locked->slug) {
                 'plai-flaghunt' => [3, 3, 'Tiga peserta dalam satu tim', 'Tim beranggotakan 2–3 peserta'],
                 'plaithon' => [4, 5, 'Tim beranggotakan 4–5 peserta', 'Tim beranggotakan 2–5 peserta'],

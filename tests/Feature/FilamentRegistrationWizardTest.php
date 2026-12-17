@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Registrations\SaveRegistrationIdentity;
+use App\Actions\Registrations\SubmitRegistration;
 use App\Enums\CompetitionStatus;
 use App\Enums\RegistrationType;
 use App\Filament\Participant\Resources\RegistrationResource\Pages\EditRegistration;
@@ -88,9 +90,41 @@ it('places member management and private document uploads in the owned wizard', 
 
     $this->actingAs($participant)->get('/participant-v2/registrations/'.$registration->id.'/edit')
         ->assertOk()->assertSeeLivewire(MembersRelationManager::class)->assertSee('Dokumen uji wizard')
-        ->assertSee('data-collectiva-upload', false)->assertDontSee('Buka unggah dokumen aman');
+        ->assertSee('data-collectiva-upload', false)->assertSee('Tinjau dan kirim')->assertDontSee('Buka unggah dokumen aman');
 
     $other = User::factory()->create(['email_verified_at' => now()]);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
     Livewire::actingAs($other)->test(MembersRelationManager::class, ['ownerRecord' => $registration, 'pageClass' => EditRegistration::class])->assertForbidden();
+});
+
+it('forwards the wizard agreement to the authorized submission action', function (): void {
+    $participant = User::factory()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-flaghunt']);
+    $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id, 'status' => 'draft']);
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Dibuka', 'reason' => null]);
+    $this->mock(SaveRegistrationIdentity::class)->shouldReceive('handle')->once()->andReturn($registration);
+    $this->mock(SubmitRegistration::class)->shouldReceive('handle')->once()
+        ->with(Mockery::on(fn (Registration $record): bool => $record->is($registration)), true)->andReturn($registration);
+    Filament::setCurrentPanel(Filament::getPanel('participant'));
+    Livewire::actingAs($participant)->test(EditRegistration::class, ['record' => $registration->id])
+        ->call('submitWizard', ['competitionAgreement' => true])->assertRedirect();
+});
+
+it('saves the 2027 regional selection and restores it when the draft is reopened', function (): void {
+    $participant = User::factory()->create();
+    $event = Event::factory()->published()->create(['year' => 2027]);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-flaghunt', 'registration_type' => RegistrationType::Team, 'eligible_school_levels' => ['sma']]);
+    $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
+    RegistrationMember::factory()->leader()->create(['registration_id' => $registration->id]);
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Dibuka', 'reason' => null]);
+    Filament::setCurrentPanel(Filament::getPanel('participant'));
+    Livewire::actingAs($participant)->test(EditRegistration::class, ['record' => $registration->id])
+        ->fillForm(['teamName' => 'Tim Uji', 'contactPhone' => '081234567890', 'schoolName' => 'SMA Uji',
+            'provinceCode' => '34', 'regencyCode' => '3471', 'schoolAddress' => 'Alamat uji',
+            'leader' => ['fullName' => 'Ketua', 'nisn' => '1234567890', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma']])
+        ->goToNextWizardStep()->assertHasNoFormErrors();
+    expect($registration->fresh()->province_code)->toBe('34')->and($registration->fresh()->regency_code)->toBe('3471');
+    Livewire::actingAs($participant)->test(EditRegistration::class, ['record' => $registration->id])
+        ->assertFormSet(['provinceCode' => '34', 'regencyCode' => '3471', 'schoolAddress' => 'Alamat uji']);
 });

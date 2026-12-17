@@ -24,12 +24,12 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(RefreshDatabase::class);
 
-it('enforces the approved roster boundaries with required documents and advisor', function (string $slug, int $maximum, int $count, bool $accepted, ?string $missing = null): void {
+it('preserves configured roster behavior for other event editions', function (string $slug, int $maximum, int $count, bool $accepted, ?string $missing = null): void {
     Notification::fake();
     $scanner = Mockery::mock(DocumentScanner::class);
     $scanner->shouldReceive('isAvailable')->andReturn($missing !== 'scanner');
     $this->app->instance(DocumentScanner::class, $scanner);
-    $event = Event::factory()->published()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027', 'registration_privacy_approved' => true]);
+    $event = Event::factory()->published()->create(['year' => 2027, 'slug' => 'other-edition-roster-test', 'registration_privacy_approved' => true]);
     $competition = Competition::factory()->create([
         'event_id' => $event->id, 'slug' => $slug, 'status' => CompetitionStatus::Published,
         'registration_type' => 'team', 'registration_fee_idr' => 0, 'quota_policy' => 'unlimited', 'quota' => null,

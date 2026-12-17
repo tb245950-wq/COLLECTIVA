@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $submitted_at
  * @property Carbon|null $reviewed_at
  */
-#[Fillable(['competition_id', 'team_name', 'contact_email', 'contact_phone', 'school_name', 'province', 'regency_city'])]
+#[Fillable(['competition_id', 'team_name', 'contact_email', 'contact_phone', 'school_name', 'province', 'regency_city', 'school_address', 'province_code', 'regency_code', 'audition_drive_url'])]
 class Registration extends Model
 {
     /** @use HasFactory<RegistrationFactory> */
@@ -47,6 +47,8 @@ class Registration extends Model
             'school_consent_declared_at' => 'datetime',
             'processing_restricted_at' => 'datetime',
             'legal_hold_until' => 'datetime',
+            'audition_drive_reviewed_at' => 'datetime',
+            'participation_agreed_at' => 'datetime',
         ];
     }
 

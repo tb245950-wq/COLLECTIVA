@@ -81,7 +81,13 @@ class ManageRegistrationMember
             $this->assertAvailable($locked);
             $target = $locked->members()->lockForUpdate()->findOrFail($member->id);
             Gate::forUser($actor)->authorize('update', $target);
-            $target->update($this->attributes($data));
+            $attributes = $this->attributes($data);
+            foreach (['gameNickname' => 'game_nickname', 'advisorSchoolStatus' => 'advisor_school_status', 'advisorPhone' => 'advisor_phone'] as $inputKey => $column) {
+                if (! array_key_exists($inputKey, $data)) {
+                    unset($attributes[$column]);
+                }
+            }
+            $target->update($attributes);
         }, attempts: 3);
     }
 
@@ -116,6 +122,9 @@ class ManageRegistrationMember
             'school_level' => $data['schoolLevel'] ?? null,
             'game_id' => $data['gameId'] ?? null,
             'game_server_id' => $data['gameServerId'] ?? null,
+            'game_nickname' => $data['gameNickname'] ?? null,
+            'advisor_school_status' => $data['advisorSchoolStatus'] ?? null,
+            'advisor_phone' => $data['advisorPhone'] ?? null,
             'instrument_roles' => $data['instrumentRoles'] ?? null,
         ];
     }

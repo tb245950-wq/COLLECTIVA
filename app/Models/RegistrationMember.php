@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property SchoolLevel|null $school_level
  * @property MemberRole $member_role
  */
-#[Fillable(['full_name', 'school_name', 'school_level', 'member_role', 'nisn', 'nip', 'game_id', 'game_server_id', 'instrument_roles', 'sort_order'])]
+#[Fillable(['full_name', 'school_name', 'school_level', 'member_role', 'nisn', 'nip', 'game_id', 'game_server_id', 'game_nickname', 'advisor_school_status', 'advisor_phone', 'instrument_roles', 'sort_order'])]
 class RegistrationMember extends Model
 {
     /** @use HasFactory<RegistrationMemberFactory> */
