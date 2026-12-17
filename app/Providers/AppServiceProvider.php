@@ -15,12 +15,15 @@ use App\Services\Documents\DocumentScanner;
 use App\Services\Documents\UnavailableDocumentScanner;
 use App\Support\ProductionVite;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -84,6 +87,18 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->isProduction()) {
             URL::forceRootUrl(config('app.url'));
             URL::forceScheme('https');
+
+            // Wayfinder otherwise embeds the build environment's forced root in every route.
+            Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+                if ($event->command === 'wayfinder:generate') {
+                    URL::forceRootUrl(null);
+                }
+            });
+            Event::listen(CommandFinished::class, function (CommandFinished $event): void {
+                if ($event->command === 'wayfinder:generate') {
+                    URL::forceRootUrl(config('app.url'));
+                }
+            });
         }
 
         $trustedProxies = config('app.trusted_proxies', []);

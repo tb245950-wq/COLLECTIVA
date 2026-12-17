@@ -23,8 +23,8 @@ class AuthenticatedDestination
     public static function registrationStartUrl(Competition $competition): string
     {
         return self::usesFilament()
-            ? route('filament.participant.pages.choose-competition', ['competition' => $competition->id])
-            : route('participant.registrations.start', $competition);
+            ? route('filament.participant.pages.choose-competition', ['competition' => $competition->id], absolute: false)
+            : route('participant.registrations.start', $competition, absolute: false);
     }
 
     public static function registrationDetailUrl(Registration $registration): string

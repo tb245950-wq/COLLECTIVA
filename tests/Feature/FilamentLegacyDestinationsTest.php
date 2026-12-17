@@ -27,7 +27,7 @@ it('sends the public competition CTA to the selected Filament competition withou
     $availability->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Pendaftaran dibuka', 'reason' => null]);
     app()->instance(RegistrationAvailability::class, $availability);
 
-    $expected = route('filament.participant.pages.choose-competition', ['competition' => $competition->id]);
+    $expected = route('filament.participant.pages.choose-competition', ['competition' => $competition->id], absolute: false);
     $this->get(route('competitions.show', $competition->slug))
         ->assertInertia(fn (Assert $page) => $page
             ->where('competition.registrationStartUrl', $expected)
@@ -41,7 +41,7 @@ it('sends the public competition CTA to the selected Filament competition withou
 
     config(['app.env' => 'production']);
     expect(AuthenticatedDestination::registrationStartUrl($competition))
-        ->toBe(route('participant.registrations.start', $competition));
+        ->toBe(route('participant.registrations.start', $competition, absolute: false));
 });
 
 it('uses configured application URL and the owned record in both notification destinations without sending mail', function (): void {
