@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\RegistrationAvailability;
 use App\Support\RegistrationChecklist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -59,6 +60,7 @@ it('retires legacy teacher photo and generic identity requirements without delet
 });
 
 it('blocks submission until the individual photo and student card are present', function (): void {
+    Storage::fake('participant-private');
     $availability = Mockery::mock(RegistrationAvailability::class);
     $availability->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'open', 'reason' => null]);
     app()->instance(RegistrationAvailability::class, $availability);
@@ -111,14 +113,18 @@ it('blocks submission until the individual photo and student card are present', 
             'competition_requirement_id' => $requirement->id, 'registration_member_id' => $second->id]);
     }
 
+    foreach ($registration->documents as $document) {
+        Storage::disk('participant-private')->put($document->file_path, 'test document');
+    }
     expect(fn () => app(SubmitRegistration::class)->handle($registration, true))->toThrow(ValidationException::class);
     expect($registration->fresh()->status)->toBe(RegistrationStatus::Draft);
 
     $card = $competition->requirements()->where('name', 'Kartu Pelajar Peserta')->firstOrFail();
-    RegistrationDocument::factory()->create([
+    $document = RegistrationDocument::factory()->create([
         'registration_id' => $registration->id, 'competition_id' => $competition->id,
         'competition_requirement_id' => $card->id, 'registration_member_id' => $leader->id,
     ]);
+    Storage::disk('participant-private')->put($document->file_path, 'test document');
     expect(app(SubmitRegistration::class)->handle($registration, true)->status)->toBe(RegistrationStatus::Submitted);
 });
 

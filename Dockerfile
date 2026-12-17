@@ -3,7 +3,7 @@ FROM php:8.4-fpm@sha256:89598ce2b089ebe8dd3772f7188a2d47300145fbcea6578de2db96c8
 RUN set -eux; \
     apt-get update; \
     apt-get upgrade -y; \
-    apt-get install -y --no-install-recommends ca-certificates libcurl4t64 libpq5 libonig5 libicu76 libzip5 poppler-utils libpq-dev libonig-dev libicu-dev libzip-dev; \
+    apt-get install -y --no-install-recommends ca-certificates ffmpeg libcurl4t64 libpq5 libonig5 libicu76 libzip5 poppler-utils libpq-dev libonig-dev libicu-dev libzip-dev; \
     docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache intl zip; \
     pecl install redis-6.3.0; \
     docker-php-ext-enable redis; \

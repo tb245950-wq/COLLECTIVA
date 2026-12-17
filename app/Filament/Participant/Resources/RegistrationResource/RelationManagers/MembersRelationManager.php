@@ -61,7 +61,7 @@ class MembersRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('addMultipleMembers')
-                    ->label('Tambah beberapa anggota')
+                    ->label(fn (): string => $this->registration()->competition->slug === 'plai-clash' ? 'Tambah pemain inti' : 'Tambah anggota')
                     ->schema([
                         Repeater::make('members')->label('Anggota tim')->schema($this->fields(true, MemberRole::Member))
                             ->defaultItems(1)->minItems(1)
@@ -81,18 +81,6 @@ class MembersRelationManager extends RelationManager
                                 app(ManageRegistrationMember::class)->create(auth()->user(), $this->registration(), $member);
                             }
                         });
-                        Notification::make()->title('Anggota tersimpan')->success()->send();
-                    }),
-                Action::make('addCoreMember')
-                    ->label(fn (): string => $this->registration()->competition->slug === 'plai-clash' ? 'Tambah pemain inti' : 'Tambah anggota')
-                    ->schema($this->fields(true, MemberRole::Member))
-                    ->authorize(fn (): bool => $this->canManage())
-                    ->visible(fn (): bool => $this->scope === 'participants' && $this->canManage()
-                        && $this->registration()->competition->maximum_members !== null
-                        && $this->registration()->members()->whereIn('member_role', [MemberRole::Leader->value, MemberRole::Member->value])->count()
-                            < $this->registration()->competition->maximum_members)
-                    ->action(function (array $data): void {
-                        app(ManageRegistrationMember::class)->create(auth()->user(), $this->registration(), $data);
                         Notification::make()->title('Anggota tersimpan')->success()->send();
                     }),
                 Action::make('addSubstitute')

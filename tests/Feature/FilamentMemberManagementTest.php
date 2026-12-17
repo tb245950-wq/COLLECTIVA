@@ -97,10 +97,10 @@ it('separates core and substitute actions and enforces their configured limits',
     Filament::setCurrentPanel(Filament::getPanel('participant'));
     $component = Livewire::actingAs($participant)->test(MembersRelationManager::class,
         ['ownerRecord' => $registration, 'pageClass' => ViewRegistration::class, 'scope' => 'participants']);
-    $component->callTableAction('addCoreMember', data: ['fullName' => 'Anggota Uji', 'nisn' => '1234567890', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma'])
+    $component->callTableAction('addMultipleMembers', data: ['members' => [['fullName' => 'Anggota Uji', 'nisn' => '1234567890', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma']]])
         ->assertHasNoTableActionErrors();
     expect($registration->members()->where('member_role', 'member')->count())->toBe(1);
-    $component->assertTableActionHidden('addCoreMember');
+    $component->assertTableActionHidden('addMultipleMembers');
     $component->callTableAction('addSubstitute', data: ['fullName' => 'Cadangan Uji', 'nisn' => '1234567891', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma'])
         ->assertHasNoTableActionErrors();
     expect($registration->members()->where('member_role', 'substitute')->count())->toBe(1);

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\RegistrationAvailability;
 use App\Support\CompetitionWizardRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -20,6 +21,7 @@ uses(RefreshDatabase::class);
 /** @return array{Registration, RegistrationDocument} */
 function wizardSubmissionFixture(string $slug, int $mainCount, int $substitutes = 0): array
 {
+    Storage::fake('participant-private');
     $expected = CompetitionWizardRules::expected($slug);
     $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
     $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => $slug, 'registration_type' => 'team',
@@ -65,12 +67,24 @@ function wizardSubmissionFixture(string $slug, int $mainCount, int $substitutes 
         foreach ($memberIds as $memberId) {
             $document = RegistrationDocument::factory()->create(['registration_id' => $registration->id,
                 'competition_id' => $competition->id, 'competition_requirement_id' => $requirement->id, 'registration_member_id' => $memberId]);
+            Storage::disk('participant-private')->put($document->file_path, 'test document');
             $firstDocument ??= $document;
         }
     }
 
     return [$registration, $firstDocument];
 }
+
+it('rejects submission and approval validation when a required private file is missing', function (): void {
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Dibuka', 'reason' => null]);
+    [$registration, $document] = wizardSubmissionFixture('plai-flaghunt', 2);
+    Storage::disk('participant-private')->delete($document->file_path);
+    expect(fn () => app(SubmitRegistration::class)->handle($registration, true))->toThrow(ValidationException::class);
+    $registration->forceFill(['participation_agreed_at' => now()])->save();
+    expect(fn () => app(SubmitRegistration::class)->assertReviewComplete($registration, $registration->competition->load('event')))
+        ->toThrow(ValidationException::class);
+    expect($registration->fresh()->status)->toBe(RegistrationStatus::Draft);
+});
 
 it('submits each competition only after clean mandatory documents and an explicit agreement', function (string $slug, int $main, int $substitutes): void {
     $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Dibuka', 'reason' => null]);

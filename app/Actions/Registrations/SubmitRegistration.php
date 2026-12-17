@@ -13,6 +13,7 @@ use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Models\RegistrationStatusHistory;
 use App\Notifications\RegistrationSubmittedNotification;
+use App\Services\Documents\PrivateDocumentStorage;
 use App\Services\RegistrationAvailability;
 use App\Support\CompetitionWizardRules;
 use App\Support\GoogleDriveVideoLink;
@@ -23,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 
 class SubmitRegistration
 {
-    public function __construct(private readonly RegistrationAvailability $availability) {}
+    public function __construct(private readonly RegistrationAvailability $availability, private readonly PrivateDocumentStorage $privateStorage) {}
 
     public function assertReviewComplete(Registration $registration, Competition $competition): void
     {
@@ -229,6 +230,10 @@ class SubmitRegistration
 
     private function validateRequiredDocuments(Registration $registration): void
     {
+        $disk = $this->privateStorage->disk();
+        $registration->setRelation('documents', $registration->documents->filter(
+            fn ($document): bool => $document->disk === $this->privateStorage->name() && $disk->exists($document->file_path)
+        ));
         if ($registration->competition->event?->slug === 'plai-collectiva-2027' && $registration->competition->slug === 'plai-sonic') {
             $url = $registration->audition_drive_url;
             if ($url !== null && ! GoogleDriveVideoLink::valid($url)) {
