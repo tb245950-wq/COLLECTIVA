@@ -44,6 +44,7 @@ class ParticipantPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::TOPBAR_LOGO_AFTER, fn (): string => '<span class="collectiva-portal-name">Portal Peserta</span>')
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('components.synthetic-uat-banner')->render())
             ->renderHook(PanelsRenderHook::HEAD_START, fn (): string => view('filament.participant.appearance-bridge')->render())
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('components.favicon')->render())
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): string => view('filament.panel-theme')->render())
             ->unsavedChangesAlerts()
             ->colors(['primary' => Color::hex('#5B4B9A')])
