@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Support\LocalSyntheticRegistration;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -10,8 +11,18 @@ require '/var/www/html/vendor/autoload.php';
 $app = require '/var/www/html/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
+$trustedProxies = config('app.trusted_proxies');
+$expectedProxy = getenv('COLLECTIVA_WEB_IP');
+$dedicatedProxy = is_string($expectedProxy)
+    && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+    && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false
+    && is_array($trustedProxies)
+    && $trustedProxies === [$expectedProxy];
+$production = $app->environment('production');
+$uat = $app->environment('uat');
+
 $checks = [
-    'production environment' => $app->environment('production'),
+    'recognized runtime profile' => $production || $uat,
     'debug disabled' => config('app.debug') === false,
     'HTTPS origin' => str_starts_with((string) config('app.url'), 'https://'),
     'application key' => is_string(config('app.key')) && config('app.key') !== '',
@@ -20,9 +31,13 @@ $checks = [
         && filled(config('database.connections.pgsql.database'))
         && filled(config('database.connections.pgsql.username')),
     'PostgreSQL extension' => extension_loaded('pdo_pgsql'),
-    'dedicated proxy' => config('app.trusted_proxies') === ['172.28.10.10'],
+    'dedicated proxy' => $dedicatedProxy,
     'Redis queue' => config('queue.default') === 'redis',
-    'synthetic registration disabled' => config('collectiva.local_synthetic_registration') === false,
+    'production synthetic registration disabled' => ! $production || (
+        config('collectiva.local_synthetic_registration') === false
+        && config('collectiva.synthetic_uat_instance_id') === null
+    ),
+    'isolated UAT runtime identity' => ! $uat || app(LocalSyntheticRegistration::class)->uatRuntimeEligible(),
     'secure cookies' => config('session.secure') === true,
 ];
 

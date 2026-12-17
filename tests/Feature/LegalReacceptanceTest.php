@@ -58,7 +58,7 @@ it('redirects participants with outdated records and protects direct mutations',
     $this->assertDatabaseCount('participant_consents', 1);
     $this->assertDatabaseCount('terms_acceptances', 1);
 
-    $this->post('/legal/acceptance', legalFields())->assertRedirect('/dashboard');
+    $this->post('/legal/acceptance', legalFields())->assertRedirect('/participant-v2');
     $this->get('/dashboard')->assertOk();
     $this->assertDatabaseCount('participant_consents', 2);
     $this->assertDatabaseCount('terms_acceptances', 2);
@@ -72,7 +72,7 @@ it('redirects participants with outdated records and protects direct mutations',
         'terms_version' => 'synthetic-terms-v1',
         'content_sha256' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
     ]);
-    $this->get('/legal/acceptance')->assertRedirect('/dashboard');
+    $this->get('/legal/acceptance')->assertRedirect('/participant-v2');
 });
 
 it('requires only a newly applicable document and never overwrites old evidence', function (): void {
@@ -85,21 +85,24 @@ it('requires only a newly applicable document and never overwrites old evidence'
         ->where('missing.privacy', false)->where('missing.terms', true));
     $this->post('/legal/acceptance', legalFields())
         ->assertSessionHasErrors('privacy_acknowledged');
-    $this->post('/legal/acceptance', legalFields(privacy: false))->assertRedirect('/dashboard');
+    $this->post('/legal/acceptance', legalFields(privacy: false))->assertRedirect('/participant-v2');
     $this->assertDatabaseCount('participant_consents', 1);
     $this->assertDatabaseCount('terms_acceptances', 1);
 });
 
-it('does not request renewed acceptance for the same approved version', function (): void {
+it('preserves old evidence and requires renewed acceptance when approved text changes within a version', function (): void {
     $user = User::factory()->create();
     ParticipantConsent::create(['user_id' => $user->id, 'privacy_policy_version' => 'synthetic-test-v1',
         'content_sha256' => str_repeat('a', 64), 'accepted_at' => now()->subDay()]);
     TermsAcceptance::create(['user_id' => $user->id, 'terms_version' => 'synthetic-terms-v1',
         'content_sha256' => str_repeat('b', 64), 'accepted_at' => now()->subDay()]);
 
-    $this->actingAs($user)->get('/dashboard')->assertOk();
-    $this->assertDatabaseCount('participant_consents', 1);
-    $this->assertDatabaseCount('terms_acceptances', 1);
+    $this->actingAs($user)->get('/dashboard')->assertRedirect('/legal/acceptance');
+    $this->post('/legal/acceptance', legalFields())->assertRedirect('/participant-v2');
+    $this->assertDatabaseCount('participant_consents', 2);
+    $this->assertDatabaseCount('terms_acceptances', 2);
+    $this->assertDatabaseHas('participant_consents', ['user_id' => $user->id, 'content_sha256' => str_repeat('a', 64)]);
+    $this->assertDatabaseHas('terms_acceptances', ['user_id' => $user->id, 'content_sha256' => str_repeat('b', 64)]);
 });
 
 it('rejects a stale or manipulated document hash before recording acceptance', function (): void {
@@ -118,7 +121,7 @@ it('does not demand acceptance of drafts or silently accept them', function (): 
     $user = User::factory()->create();
 
     $this->actingAs($user)->get('/dashboard')->assertOk();
-    $this->get('/legal/acceptance')->assertRedirect('/dashboard');
+    $this->get('/legal/acceptance')->assertRedirect('/participant-v2');
     $this->assertDatabaseCount('participant_consents', 0);
     $this->assertDatabaseCount('terms_acceptances', 0);
 });
@@ -150,7 +153,7 @@ it('requires the same updated acceptance after an existing Google OAuth login', 
     Socialite::fake('google', SocialiteUser::fake(['id' => 'returning-google-user', 'email_verified' => true]));
 
     $this->withSession(['oauth_intent' => 'login', 'oauth_provider' => 'google', 'oauth_user_id' => null])
-        ->get(route('oauth.callback', ['provider' => 'google']))->assertRedirect(route('dashboard'));
+        ->get(route('oauth.callback', ['provider' => 'google']))->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
     $this->assertAuthenticatedAs($user);
     $this->get('/dashboard')->assertRedirect('/legal/acceptance');
 });

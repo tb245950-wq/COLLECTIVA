@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EventStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $start_at
  * @property Carbon|null $end_at
  * @property Carbon|null $published_at
+ * @property Carbon|null $officially_closed_at
  */
 #[Fillable(['name', 'slug', 'year', 'organizer', 'description', 'venue', 'start_at', 'end_at', 'status', 'published_at', 'registration_privacy_approved'])]
 class Event extends Model
@@ -36,8 +38,19 @@ class Event extends Model
             'start_at' => 'datetime',
             'end_at' => 'datetime',
             'published_at' => 'datetime',
+            'officially_closed_at' => 'datetime',
             'registration_privacy_approved' => 'boolean',
         ];
+    }
+
+    public function retentionDeadlineAt(): ?CarbonInterface
+    {
+        return $this->officially_closed_at?->copy()->addDays(30);
+    }
+
+    public function retentionPreparationAt(): ?CarbonInterface
+    {
+        return $this->retentionDeadlineAt()?->subDays(7);
     }
 
     /**

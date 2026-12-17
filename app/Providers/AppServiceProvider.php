@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Responses\RoleAwareEmailVerificationNotificationSentResponse;
 use App\Http\Responses\RoleAwareLoginResponse;
 use App\Http\Responses\RoleAwarePasswordConfirmedResponse;
+use App\Http\Responses\RoleAwareRedirectAsIntended;
 use App\Http\Responses\RoleAwareRegisterResponse;
 use App\Http\Responses\RoleAwareTwoFactorLoginResponse;
 use App\Http\Responses\RoleAwareVerifyEmailResponse;
@@ -14,11 +15,15 @@ use App\Services\Documents\DocumentScanner;
 use App\Services\Documents\UnavailableDocumentScanner;
 use App\Support\ProductionVite;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -30,6 +35,7 @@ use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\VerifyEmailResponse;
+use Laravel\Fortify\Http\Responses\RedirectAsIntended;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -47,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(EmailVerificationNotificationSentResponse::class, RoleAwareEmailVerificationNotificationSentResponse::class);
         $this->app->singleton(TwoFactorLoginResponse::class, RoleAwareTwoFactorLoginResponse::class);
         $this->app->singleton(VerifyEmailResponse::class, RoleAwareVerifyEmailResponse::class);
+        $this->app->bind(RedirectAsIntended::class, RoleAwareRedirectAsIntended::class);
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, SafePasswordResetLinkRequestResponse::class);
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, SafePasswordResetLinkRequestResponse::class);
         $this->app->singleton(DocumentScanner::class, function (): DocumentScanner {
@@ -70,9 +77,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->isLocal() && $this->app->runningInConsole()
+            && (! extension_loaded('intl') || (config('database.redis.client') === 'phpredis' && ! extension_loaded('redis')))) {
+            $localPhp = 'PHP_INI_SCAN_DIR='.escapeshellarg(':'.base_path('infra/dev/php')).' php artisan ';
+            DevCommands::register($localPhp.'serve', 'server');
+            DevCommands::register($localPhp.'queue:listen --tries=1 --timeout=0', 'queue');
+        }
+
         if ($this->app->isProduction()) {
             URL::forceRootUrl(config('app.url'));
             URL::forceScheme('https');
+
+            // Wayfinder otherwise embeds the build environment's forced root in every route.
+            Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+                if ($event->command === 'wayfinder:generate') {
+                    URL::forceRootUrl(null);
+                }
+            });
+            Event::listen(CommandFinished::class, function (CommandFinished $event): void {
+                if ($event->command === 'wayfinder:generate') {
+                    URL::forceRootUrl(config('app.url'));
+                }
+            });
         }
 
         $trustedProxies = config('app.trusted_proxies', []);

@@ -63,7 +63,7 @@ class SyncEventInformation extends Command
         }
         if ($events->isEmpty() && $this->option('create-missing')) {
             $this->line('Plan: create one draft 2027 event, four draft competitions and 14 timeline records covering ten major activities.');
-            $this->line('Dates: 10 Dec 2026 through 17 Jan 2027. Rosters: FLAGHUNT 3, PLAITHON 4–5, CLASH 5, SONIC 3–8.');
+            $this->line('Dates: 10 Dec 2026 through 17 Jan 2027. Rosters: FLAGHUNT 2–3, PLAITHON 2–5, CLASH 5, SONIC 3–8.');
             $this->line('Proposed fee: free; capacity: explicitly unlimited; finalists: PLAITHON 10 and SONIC 10; target: 15–20 teams, not a quota.');
             $this->line('Registration window: 10 Dec 2026 00:00 WIB inclusive through 10 Jan 2027 00:00 WIB exclusive.');
             $this->line('Pending: guidebooks, meeting links and final FLAGHUNT judging weights. Registration remains disabled; edition 2027 stays draft. Existing editions remain unchanged.');
@@ -84,8 +84,8 @@ class SyncEventInformation extends Command
                 app(OfficialEventInformationSeeder::class)->run();
                 $event = Event::query()->where('year', 2027)->sole();
                 foreach ([
-                    'plai-flaghunt' => [3, 3, null],
-                    'plaithon' => [4, 5, 10],
+                    'plai-flaghunt' => [2, 3, null],
+                    'plaithon' => [2, 5, 10],
                     'plai-clash' => [5, 5, null],
                     'plai-sonic' => [3, 8, 10],
                 ] as $slug => [$minimum, $maximum, $finalists]) {
@@ -102,6 +102,14 @@ class SyncEventInformation extends Command
                         'quota' => null,
                         'finalist_limit' => $finalists,
                         'registration_enabled' => false,
+                        'revision_deadline_at' => '2027-01-10 00:00:00+07:00',
+                        ...($slug === 'plai-clash' ? [
+                            'substitute_limit' => 1,
+                            'substitutes_required' => false,
+                            'substitute_documents_required' => true,
+                            'game_id_required' => true,
+                            'server_zone_id_required' => true,
+                        ] : []),
                     ])->save();
                 }
                 AdminAudit::create([
@@ -124,8 +132,8 @@ class SyncEventInformation extends Command
         }
         $event = $events->sole();
         $definitions = [
-            'plai-flaghunt' => [3, 3, '2027-01-14'],
-            'plaithon' => [4, 5, '2027-01-15'],
+            'plai-flaghunt' => [2, 3, '2027-01-14'],
+            'plaithon' => [2, 5, '2027-01-15'],
             'plai-clash' => [5, 5, '2027-01-16'],
             'plai-sonic' => [3, 8, '2027-01-17'],
         ];
@@ -156,6 +164,11 @@ class SyncEventInformation extends Command
                     $this->warn("{$slug}: existing {$field} differs from the approved registration window.");
                     $conflicts++;
                 }
+            }
+            $revisionDeadline = $competition->revision_deadline_at?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:sP');
+            if ($revisionDeadline !== null && $revisionDeadline !== $official[$slug]['registration_closes_at']) {
+                $this->warn("{$slug}: existing revision deadline differs from the approved registration close.");
+                $conflicts++;
             }
             if (filled($competition->description) && $competition->description !== $description) {
                 $this->warn("{$slug}: existing description differs and requires administrator review.");
@@ -297,6 +310,14 @@ class SyncEventInformation extends Command
                     'competition_ends_at' => $date.' 00:00:00+07:00',
                     'registration_opens_at' => $locked->registration_opens_at ?? $official[$locked->slug]['registration_opens_at'],
                     'registration_closes_at' => $locked->registration_closes_at ?? $official[$locked->slug]['registration_closes_at'],
+                    'revision_deadline_at' => $locked->revision_deadline_at ?? $official[$locked->slug]['registration_closes_at'],
+                    ...($locked->slug === 'plai-clash' ? [
+                        'substitute_limit' => 1,
+                        'substitutes_required' => false,
+                        'substitute_documents_required' => true,
+                        'game_id_required' => true,
+                        'server_zone_id_required' => true,
+                    ] : []),
                 ]);
                 if ($locked->isDirty()) {
                     $locked->save();
@@ -318,11 +339,31 @@ class SyncEventInformation extends Command
 
     private function authorizedApplyActor(\stdClass $identity, string $planId): string
     {
+        $testDatabases = ['plai_collectiva_test', 'plai_collectiva_migration_rehearsal', 'plai_collectiva_legacy_rehearsal'];
+        $testAddresses = ['127.0.0.1/32', '::1/128'];
+        $testRoles = ['collectiva'];
+        if (getenv('GITHUB_ACTIONS') === 'true') {
+            $testDatabases = ['plai_collectiva_test'];
+            $runId = getenv('GITHUB_RUN_ID') ?: '';
+            $testRoles = ctype_digit($runId) ? ['collectiva_ci_'.$runId] : [];
+            $ciAddress = getenv('CI_POSTGRES_SERVER_IP');
+            if (is_string($ciAddress) && filter_var($ciAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+                $testAddresses[] = $ciAddress.'/32';
+            }
+        }
+        $ephemeralDirectory = getenv('PLAI_TEST_EPHEMERAL_DATA_DIR') ?: '';
+        $testPort = 5432;
+        if (app()->environment('testing') && str_starts_with($ephemeralDirectory, '/tmp/plai-collectiva-test-') && is_dir($ephemeralDirectory)) {
+            $dataDirectory = DB::selectOne("select current_setting('data_directory') as path");
+            if ($dataDirectory?->path === $ephemeralDirectory) {
+                $testPort = 55432;
+            }
+        }
         if (app()->environment('testing')
-            && in_array($identity->database, ['plai_collectiva_test', 'plai_collectiva_migration_rehearsal', 'plai_collectiva_legacy_rehearsal'], true)
-            && in_array($identity->address, ['127.0.0.1/32', '::1/128'], true)
-            && (int) $identity->port === 5432
-            && $identity->role === 'collectiva') {
+            && in_array($identity->database, $testDatabases, true)
+            && in_array($identity->address, $testAddresses, true)
+            && (int) $identity->port === $testPort
+            && in_array($identity->role, $testRoles, true)) {
             return 'cli-test';
         }
 

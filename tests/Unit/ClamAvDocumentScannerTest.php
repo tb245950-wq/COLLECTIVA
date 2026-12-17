@@ -34,7 +34,7 @@ it('accepts a clean synthetic file only when the private scanner is healthy with
     expect($scanner->isAvailable())->toBeTrue()
         ->and(withTemporaryScannerFile('Synthetic clean PLAI test payload', fn (string $path) => $scanner->inspect($path)))
         ->toBe(DocumentSecurityStatus::Clean);
-});
+})->group('live-scanner');
 
 it('detects the standard EICAR test pattern and returns a quarantined result', function (): void {
     $scanner = liveClamAvScanner();
@@ -42,7 +42,7 @@ it('detects the standard EICAR test pattern and returns a quarantined result', f
 
     expect(withTemporaryScannerFile($eicar, fn (string $path) => $scanner->inspect($path)))
         ->toBe(DocumentSecurityStatus::Quarantined);
-});
+})->group('live-scanner');
 
 it('records the EICAR PDF attachment limitation and rejects attachments before scanning', function (): void {
     $scanner = liveClamAvScanner();
@@ -57,7 +57,7 @@ it('records the EICAR PDF attachment limitation and rejects attachments before s
         expect(fn () => app(DocumentFileInspector::class)->inspectPath($path, 'eicar-attachment.pdf', $requirement))
             ->toThrow(ValidationException::class);
     });
-});
+})->group('live-scanner');
 
 it('fails closed when the scanner service is unavailable', function (): void {
     $server = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);

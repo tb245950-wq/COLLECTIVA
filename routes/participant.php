@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Participant\DashboardController;
+use App\Http\Controllers\Participant\InformationController;
 use App\Http\Controllers\Participant\LegalAcceptanceController;
 use App\Http\Controllers\Participant\RegistrationController;
 use App\Http\Controllers\Participant\RegistrationDocumentController;
@@ -11,6 +12,19 @@ use Illuminate\Support\Facades\Route;
 Route::get('dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'role:participant', 'legal.current'])
     ->name('dashboard');
+
+Route::middleware(['auth', 'verified', 'role:participant', 'legal.current'])
+    ->prefix('participant')
+    ->name('participant.')
+    ->controller(InformationController::class)
+    ->group(function (): void {
+        Route::get('competitions', 'competitions')->name('competitions.index');
+        Route::get('competitions/{slug}', 'competition')->name('competitions.show');
+        Route::get('schedule', 'schedule')->name('schedule.index');
+        Route::get('announcements', 'announcements')->name('announcements.index');
+        Route::get('announcements/{slug}', 'announcement')->name('announcements.show');
+        Route::get('profile', 'profile')->name('profile.show');
+    });
 
 Route::middleware(['auth', 'verified', 'role:participant'])->group(function (): void {
     Route::get('legal/acceptance', [LegalAcceptanceController::class, 'show'])->name('legal.acceptance.show');
@@ -36,8 +50,6 @@ Route::middleware(['auth', 'verified', 'role:participant', 'legal.current'])
             Route::delete('registrations/{registration}/members/{member}', [RegistrationMemberController::class, 'destroy'])->middleware('throttle:20,1')->name('members.destroy');
 
             Route::post('registrations/{registration}/documents', [RegistrationDocumentController::class, 'store'])->middleware('throttle:5,1')->name('documents.store');
-            Route::get('registrations/{registration}/documents/{document}', [RegistrationDocumentController::class, 'download'])->middleware('throttle:30,1')->name('documents.download');
-            Route::delete('registrations/{registration}/documents/{document}', [RegistrationDocumentController::class, 'destroy'])->middleware('throttle:10,1')->name('documents.destroy');
             Route::post('registrations/{registration}/uploads', [RegistrationUploadSessionController::class, 'store'])->middleware('throttle:10,1,registration-uploads')->name('uploads.store');
             Route::get('registrations/{registration}/uploads', [RegistrationUploadSessionController::class, 'index'])->name('uploads.index');
             Route::get('registrations/{registration}/uploads/{uploadSession}', [RegistrationUploadSessionController::class, 'resume'])->name('uploads.show');

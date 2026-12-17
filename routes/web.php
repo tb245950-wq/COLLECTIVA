@@ -9,6 +9,7 @@ use Inertia\Inertia;
 
 require __DIR__.'/participant.php';
 require __DIR__.'/admin.php';
+require __DIR__.'/private_documents.php';
 
 Route::get('/auth/{provider}/redirect', [OauthController::class, 'redirect'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.redirect');
 Route::get('/settings/oauth/{provider}/link', [OauthController::class, 'linkRedirect'])->where('provider', 'google')->middleware(['auth', 'verified', 'role:participant', 'legal.current', 'password.confirm', 'throttle:oauth'])->name('oauth.link');

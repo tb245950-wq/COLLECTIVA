@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\DocumentReviewStatus;
+use App\Actions\Registrations\ReviewDocument;
+use App\Actions\ReviewRegistration;
 use App\Enums\MemberRole;
 use App\Enums\RegistrationStatus;
 use App\Enums\RequirementScope;
@@ -14,20 +15,12 @@ use App\Models\CompetitionRequirement;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
-use App\Models\RegistrationStatusHistory;
-use App\Notifications\RegistrationStatusChangedNotification;
-use App\Services\Documents\PrivateDocumentStorage;
 use App\Services\RegistrationAvailability;
+use App\Services\RegistrationDuplicateIndicator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class RegistrationController extends Controller
 {
@@ -94,15 +87,22 @@ class RegistrationController extends Controller
                 'submittedAt' => $registration->submitted_at?->toISOString(), 'reviewedAt' => $registration->reviewed_at?->toISOString(),
                 'reviewNotes' => $registration->review_notes, 'event' => ['name' => $registration->competition->event->name, 'year' => $registration->competition->event->year],
                 'competition' => ['id' => $registration->competition->id, 'name' => $registration->competition->name],
-                'members' => $registration->members->map(fn ($member) => ['id' => $member->id, 'name' => $member->full_name, 'school' => $member->school_name, 'level' => $member->school_level?->value, 'role' => $member->member_role->value]),
+                'revisionDeadlineAt' => $registration->competition->revision_deadline_at?->format(DATE_ATOM),
+                'members' => $registration->members->map(fn ($member) => [
+                    'id' => $member->id, 'name' => $member->full_name, 'school' => $member->school_name,
+                    'level' => $member->school_level?->value, 'role' => $member->member_role->value,
+                    'gameId' => $member->game_id, 'zoneId' => $member->game_server_id,
+                    'possibleDuplicate' => app(RegistrationDuplicateIndicator::class)
+                        ->hasPossibleDuplicate($member, $registration->competition->event_id),
+                ]),
                 'documents' => $registration->documents->map(fn (RegistrationDocument $document): array => [
                     'id' => $document->id, 'requirement' => $document->requirement->name, 'filename' => $document->original_filename,
                     'size' => $document->file_size, 'mime' => $document->mime_type, 'sha256' => $document->sha256,
                     'securityStatus' => $document->security_status, 'uploadStatus' => $document->upload_status,
                     'reviewStatus' => $document->review_status, 'reviewNotes' => $document->review_notes,
                     'member' => $document->member?->full_name, 'uploadedAt' => $document->uploaded_at?->toISOString(),
-                    'previewUrl' => $document->security_status === 'clean' && $document->upload_status === 'uploaded' ? route('admin.registrations.documents.preview', [$registration, $document]) : null,
-                    'downloadUrl' => $document->security_status === 'clean' && $document->upload_status === 'uploaded' ? route('admin.registrations.documents.download', [$registration, $document]) : null,
+                    'previewUrl' => $document->security_status === 'clean' && $document->upload_status === 'uploaded' ? route('admin.registrations.documents.preview', [$registration, $document], false) : null,
+                    'downloadUrl' => $document->security_status === 'clean' && $document->upload_status === 'uploaded' ? route('admin.registrations.documents.download', [$registration, $document], false) : null,
                 ]),
             ],
             'documentCompleteness' => $this->documentCompleteness($registration),
@@ -120,9 +120,9 @@ class RegistrationController extends Controller
         ]);
     }
 
-    public function approve(Request $request, Registration $registration, PrivateDocumentStorage $privateStorage): RedirectResponse
+    public function approve(Request $request, Registration $registration): RedirectResponse
     {
-        $this->review($request, $registration, RegistrationStatus::Approved, null, $privateStorage);
+        app(ReviewRegistration::class)->execute($request->user(), $registration, RegistrationStatus::Approved);
 
         return back()->with('status', 'Pendaftaran disetujui.');
     }
@@ -130,7 +130,7 @@ class RegistrationController extends Controller
     public function requestRevision(Request $request, Registration $registration): RedirectResponse
     {
         $data = $request->validate(['instructions' => ['required', 'string', 'min:10', 'max:3000']]);
-        $this->review($request, $registration, RegistrationStatus::RevisionRequired, $data['instructions']);
+        app(ReviewRegistration::class)->execute($request->user(), $registration, RegistrationStatus::RevisionRequired, $data['instructions']);
 
         return back()->with('status', 'Instruksi revisi dikirim kepada peserta.');
     }
@@ -138,71 +138,18 @@ class RegistrationController extends Controller
     public function reject(Request $request, Registration $registration): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:3000']]);
-        $this->review($request, $registration, RegistrationStatus::Rejected, $data['reason']);
+        app(ReviewRegistration::class)->execute($request->user(), $registration, RegistrationStatus::Rejected, $data['reason']);
 
         return back()->with('status', 'Pendaftaran ditolak. Alasan tersimpan sebagai catatan internal.');
     }
 
-    public function download(Request $request, Registration $registration, RegistrationDocument $document, PrivateDocumentStorage $privateStorage): BinaryFileResponse
-    {
-        abort_unless($document->registration_id === $registration->id, 404);
-        $this->authorize('view', $registration);
-        $this->authorize('view', $document);
-        abort_unless($document->security_status === 'clean' && $document->upload_status === 'uploaded', 423, 'Berkas belum lolos pemeriksaan keamanan.');
-        abort_unless($document->disk === $privateStorage->name() && $privateStorage->disk()->exists($document->file_path), 404);
-        AdminAudit::create(['user_id' => $request->user()->id, 'action' => 'registration.document_downloaded', 'subject_type' => RegistrationDocument::class, 'subject_id' => $document->id]);
-
-        return response()->download($privateStorage->disk()->path($document->file_path), $document->original_filename, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
-    }
-
-    public function preview(Request $request, Registration $registration, RegistrationDocument $document, PrivateDocumentStorage $privateStorage): BinaryFileResponse|HttpResponse
-    {
-        abort_unless($document->registration_id === $registration->id, 404);
-        $this->authorize('view', $registration);
-        $this->authorize('view', $document);
-        abort_unless($document->security_status === 'clean' && $document->upload_status === 'uploaded', 423, 'Berkas belum lolos pemeriksaan keamanan.');
-        abort_unless($document->disk === $privateStorage->name() && $privateStorage->disk()->exists($document->file_path), 404);
-        $storage = $privateStorage->disk();
-        $path = $storage->path($document->file_path);
-        $size = filesize($path);
-        abort_unless(is_int($size) && $size > 0 && $size === $document->file_size, 404);
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path) ?: 'application/octet-stream';
-        abort_unless($mime === $document->mime_type && in_array($mime, array_keys(config('document_uploads.mime_extensions', [])), true), 404);
-
-        AdminAudit::create(['user_id' => $request->user()->id, 'action' => 'registration.document_previewed', 'subject_type' => RegistrationDocument::class, 'subject_id' => $document->id]);
-        $headers = [
-            'Content-Type' => $mime, 'Accept-Ranges' => 'bytes',
-            'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache',
-            'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer',
-            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-        ];
-        $response = response()->file($path, $headers);
-        $fallbackName = Str::ascii($document->original_filename) ?: 'document';
-        $response->setContentDisposition('inline', $document->original_filename, $fallbackName);
-
-        return $response;
-    }
-
     public function reviewDocument(Request $request, Registration $registration, RegistrationDocument $document): RedirectResponse
     {
-        abort_unless($document->registration_id === $registration->id, 404);
-        $this->authorize('view', $registration);
         $data = $request->validate([
             'status' => ['required', 'string', 'in:accepted,rejected'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
-        abort_unless($document->security_status === 'clean' && $document->upload_status === 'uploaded', 423, 'Berkas harus lolos pemeriksaan keamanan sebelum ditinjau.');
-        DB::transaction(function () use ($request, $registration, $document, $data): void {
-            $lockedRegistration = Registration::query()->lockForUpdate()->findOrFail($registration->id);
-            $lockedDocument = $lockedRegistration->documents()->lockForUpdate()->findOrFail($document->id);
-            $lockedDocument->forceFill([
-                'review_status' => DocumentReviewStatus::from($data['status']),
-                'reviewed_by' => $request->user()->id,
-                'reviewed_at' => now(),
-                'review_notes' => $data['notes'] ?? null,
-            ])->save();
-            AdminAudit::create(['user_id' => $request->user()->id, 'action' => 'registration.document_review_'.($data['status'] === 'accepted' ? 'accepted' : 'rejected'), 'subject_type' => RegistrationDocument::class, 'subject_id' => $document->id]);
-        }, attempts: 3);
+        app(ReviewDocument::class)->execute($request->user(), $registration, $document, $data['status'], $data['notes'] ?? null);
 
         return back()->with('status', 'Tinjauan dokumen tersimpan.');
     }
@@ -212,73 +159,6 @@ class RegistrationController extends Controller
         return Inertia::render('admin/activity/Index', ['activity' => AdminAudit::query()->with('user:id,name')->latest('created_at')->paginate(30)->withQueryString()->through(fn (AdminAudit $item) => [
             'id' => $item->id, 'action' => $item->action, 'actor' => $item->user_id === null ? 'Akun dihapus' : $item->user->name, 'subject' => class_basename($item->subject_type), 'subjectId' => $item->subject_id, 'createdAt' => $item->created_at->toISOString(),
         ])]);
-    }
-
-    private function review(Request $request, Registration $registration, RegistrationStatus $status, ?string $note = null, ?PrivateDocumentStorage $privateStorage = null): void
-    {
-        $this->authorize($status === RegistrationStatus::Approved ? 'approve' : 'reject', $registration);
-        DB::transaction(function () use ($registration, $request, $status, $note, $privateStorage): void {
-            $competition = Competition::query()->with('event')->lockForUpdate()->findOrFail($registration->competition_id);
-            $locked = Registration::query()->lockForUpdate()->findOrFail($registration->id);
-            if ($locked->status !== RegistrationStatus::Submitted) {
-                throw ValidationException::withMessages(['registration' => 'Pendaftaran ini sudah ditinjau atau tidak berada dalam antrean verifikasi.']);
-            }
-            if ($competition->quota_policy !== 'unlimited' || $competition->quota !== null) {
-                throw ValidationException::withMessages(['registration' => 'Tinjauan memerlukan kebijakan kapasitas tidak terbatas yang telah disetujui.']);
-            }
-            if ($status === RegistrationStatus::Approved) {
-                $documents = $locked->documents()->get(['id', 'disk', 'file_path', 'upload_status', 'security_status']);
-                $privateDisk = $privateStorage?->disk();
-                if ($documents->isEmpty() || $privateDisk === null || $documents->contains(fn (RegistrationDocument $document): bool => $document->disk !== $privateStorage->name() || $document->upload_status !== 'uploaded' || $document->security_status !== 'clean' || ! $privateDisk->exists($document->file_path))) {
-                    throw ValidationException::withMessages(['registration' => 'Persetujuan ditahan sampai dokumen yang dikirim memiliki status pemeriksaan keamanan aman.']);
-                }
-                if ($competition->event?->year === 2027) {
-                    $delegation = $competition->requirements()->where('name', 'Surat Delegasi Sekolah')->first();
-                    $letter = $delegation === null ? null : $locked->documents()
-                        ->where('competition_requirement_id', $delegation->id)
-                        ->whereNull('registration_member_id')
-                        ->first();
-                    if ($letter?->review_status !== DocumentReviewStatus::Accepted->value) {
-                        throw ValidationException::withMessages(['registration' => 'Surat Delegasi Sekolah harus diverifikasi dan diterima panitia sebelum pendaftaran disetujui.']);
-                    }
-                }
-            }
-            if ($status === RegistrationStatus::RevisionRequired && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->isPast())) {
-                throw ValidationException::withMessages(['registration' => 'Batas waktu revisi belum dikonfirmasi atau telah lewat.']);
-            }
-
-            RegistrationStatusHistory::query()->create([
-                'registration_id' => $locked->id,
-                'from_status' => $locked->status->value,
-                'to_status' => $status->value,
-                'actor_user_id' => $request->user()->id,
-                'participant_visible_note' => $status === RegistrationStatus::RevisionRequired ? $note : null,
-            ]);
-            $locked->forceFill([
-                'status' => $status,
-                'reviewed_by' => $request->user()->id,
-                'reviewed_at' => now(),
-                'review_notes' => $status === RegistrationStatus::Approved ? null : $note,
-            ])->save();
-            AdminAudit::create([
-                'user_id' => $request->user()->id,
-                'action' => 'registration.'.match ($status) {
-                    RegistrationStatus::Approved => 'approved',
-                    RegistrationStatus::RevisionRequired => 'revision_requested',
-                    RegistrationStatus::Rejected => 'rejected',
-                    default => 'reviewed',
-                },
-                'subject_type' => Registration::class,
-                'subject_id' => $locked->id,
-            ]);
-            DB::afterCommit(function () use ($locked, $status): void {
-                try {
-                    $locked->user->notify(new RegistrationStatusChangedNotification($locked->id, $status));
-                } catch (\Throwable) {
-                    Log::warning('Registration status notification could not be queued.');
-                }
-            });
-        }, attempts: 3);
     }
 
     /** @return array{complete: int, total: int} */

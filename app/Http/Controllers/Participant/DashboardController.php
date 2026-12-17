@@ -26,6 +26,7 @@ class DashboardController extends Controller
 
         $rawCounts = Registration::query()
             ->where('user_id', $userId)
+            ->retentionAccessible()
             ->selectRaw('status, COUNT(*) AS aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status');
@@ -37,6 +38,7 @@ class DashboardController extends Controller
 
         $recentRegistrations = Registration::query()
             ->where('user_id', $userId)
+            ->retentionAccessible()
             ->with([
                 'competition:id,event_id,name,slug,status,registration_type,registration_fee_idr,quota_policy,team_size_configured,minimum_members_configured,eligibility_configured,eligible_school_levels,duplicate_registration_policy,registration_requirements_confirmed,maximum_members_includes_leader,substitute_limit,substitutes_required,substitute_documents_required,teacher_advisor_required,game_id_required,server_zone_id_required,instrument_roles_required,registration_enabled,registration_opens_at,registration_closes_at,quota,minimum_members,maximum_members',
                 'competition.event:id,name,year,status,published_at,end_at,registration_privacy_approved',
@@ -52,6 +54,7 @@ class DashboardController extends Controller
 
         $actionRequired = Registration::query()
             ->where('user_id', $userId)
+            ->retentionAccessible()
             ->whereIn('status', [RegistrationStatus::Draft->value, RegistrationStatus::RevisionRequired->value])
             ->with([
                 'competition:id,event_id,name,slug,status,registration_type,registration_fee_idr,quota_policy,team_size_configured,minimum_members_configured,eligibility_configured,eligible_school_levels,duplicate_registration_policy,registration_requirements_confirmed,maximum_members_includes_leader,substitute_limit,substitutes_required,substitute_documents_required,teacher_advisor_required,game_id_required,server_zone_id_required,instrument_roles_required,registration_enabled,registration_opens_at,registration_closes_at,quota,minimum_members,maximum_members',

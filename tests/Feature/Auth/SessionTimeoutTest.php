@@ -49,7 +49,7 @@ it('does not create a persistent remember login for a participant', function ():
         'remember' => true,
     ]);
 
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
     $this->assertAuthenticatedAs($user);
     $response->assertCookieMissing(Auth::guard('web')->getRecallerName());
 });

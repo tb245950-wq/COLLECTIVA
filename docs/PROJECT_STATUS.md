@@ -1,5 +1,9 @@
 # Current release closure — 2026-12-13
 
+## Final release preparation — 15 December 2026
+
+The operator confirmed manual Firefox **PASS** for usable Filament Admin and Participant panels and authentication redirect. The production image, isolated Docker rehearsal with live ClamAV, full 345-test/2,575-assertion regression, PHP and frontend checks, and 104-entry production asset build passed locally. A source-only recovery archive was prepared without a commit. Legacy cleanup and `/admin`/`/dashboard` Filament consolidation remain gated by a live browser document upload and operator review of that archive; production activation remains NO-GO. See [Filament migration status](FILAMENT_MIGRATION_STATUS.md) and [production readiness](PRODUCTION_READINESS.md).
+
 For the latest source, test and production-gate evidence, see `docs/PRODUCTION_READINESS_AUDIT.md`. The dated sections below are historical snapshots.
 
 The campus VPS is now the sole production target; NETISH inventory and commands are historical. The operator reports real PHANTOM Google Workspace SMTP authentication and inbox delivery, and real Google OAuth login through loopback. These do not verify VPS SMTP, the production OAuth callback, OAuth onboarding or transactional mail workflows. The supplied Privacy Policy and Terms remain Draft v1.0. Real registration remains closed pending legal, child-data, target-service and separate activation checks. Source release review is authorized; production deployment and database operations are not.

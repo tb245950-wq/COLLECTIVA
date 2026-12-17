@@ -16,7 +16,7 @@ const props = defineProps<{
     existingRegistration: { id: number; sameCompetition: boolean } | null;
 }>();
 
-const form = useForm({ registration: '' });
+const form = useForm({ registration: '', school_consent_confirmed: false });
 const start = () =>
     form.post(`/competitions/${props.competition.id}/registrations`);
 </script>
@@ -35,6 +35,10 @@ const start = () =>
         <p class="mt-4 leading-7">
             Pendaftaran dimulai setelah kamu menekan tombol di bawah. Kamu bisa
             menyimpan data sedikit demi sedikit selama periode pendaftaran.
+        </p>
+        <p class="mt-3 leading-7">
+            Cukup ketua tim yang membuat akun dan mengisi pendaftaran. Anggota
+            tidak perlu membuat akun; data anggota diisi pada formulir tim.
         </p>
         <div
             v-if="existingRegistration"
@@ -65,6 +69,29 @@ const start = () =>
                 }}
             </p>
         </div>
+        <label
+            v-if="availability.available && !existingRegistration"
+            class="mt-6 flex items-start gap-3 text-sm"
+        >
+            <input
+                v-model="form.school_consent_confirmed"
+                type="checkbox"
+                class="mt-1"
+            />
+            <span
+                >Saya memastikan sekolah telah memfasilitasi persetujuan wali
+                yang sah bagi peserta di bawah 18 tahun, dan peserta dewasa
+                telah menyetujui pemrosesan datanya, sebelum saya memasukkan
+                data peserta.</span
+            >
+        </label>
+        <p
+            v-if="form.errors.school_consent_confirmed"
+            class="mt-2 text-sm text-red-800"
+            role="alert"
+        >
+            {{ form.errors.school_consent_confirmed }}
+        </p>
         <button
             v-else
             type="button"
@@ -81,7 +108,9 @@ const start = () =>
         >
             {{ form.errors.registration }}
         </p>
-        <Link href="/competitions" class="mt-6 inline-flex font-bold underline"
+        <Link
+            href="/participant/competitions"
+            class="mt-6 inline-flex font-bold underline"
             >Kembali ke perlombaan</Link
         >
     </section>

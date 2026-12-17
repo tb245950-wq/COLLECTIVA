@@ -64,7 +64,7 @@ for name in ("app", "queue", "scheduler"):
             sys.exit("Deployable release must not build on target")
     elif image != "collectiva-app:unreleased":
         sys.exit("Canonical source image reference changed unexpectedly")
-expected_networks = {"frontend": "172.28.10.0/24", "backend": "172.28.20.0/24"}
+expected_networks = {"frontend": "172.30.10.0/24", "backend": "172.30.20.0/24"}
 for name, subnet in expected_networks.items():
     actual = configuration["networks"][name]["ipam"]["config"][0]["subnet"]
     if ipaddress.ip_network(actual) != ipaddress.ip_network(subnet):
@@ -75,6 +75,12 @@ if set(services["web"]["networks"]) != {"frontend"}:
     sys.exit("Nginx network membership changed")
 if set(services["database"]["networks"]) != {"backend"}:
     sys.exit("Database network membership changed")
-if any(token in args.compose.read_text() for token in ("COLLECTIVA_RELEASE_REVISION", "DOCKER_SUBNET", "APP_IMAGE_TAG", "${")):
+web_address = services["web"]["networks"]["frontend"]["ipv4_address"]
+app_environment = services["app"]["environment"]
+if web_address != "172.30.10.10" or app_environment.get("TRUSTED_PROXIES") != web_address or app_environment.get("COLLECTIVA_WEB_IP") != web_address:
+    sys.exit("Dedicated Nginx address and trusted proxy must match exactly")
+if services["web"].get("user") != "101:101" or services["web"].get("privileged"):
+    sys.exit("Nginx must use its non-root user")
+if any(token in args.compose.read_text() for token in ("DOCKER_SUBNET", "APP_IMAGE_TAG", "${")):
     sys.exit("Obsolete Compose environment variable")
 print("Compose topology, subnet, port isolation and application image strategy validated")

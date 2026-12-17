@@ -44,7 +44,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('filament.participant.pages.participant-dashboard', absolute: false));
     }
 
     public function test_administrator_login_redirects_to_admin_dashboard(): void
@@ -57,7 +57,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticatedAs($user);
-        $response->assertRedirect(route('admin.dashboard', absolute: false));
+        $response->assertRedirect(route('filament.admin.pages.admin-dashboard', absolute: false));
     }
 
     public function test_administrator_login_requires_and_completes_two_factor_before_admin_redirect(): void
@@ -75,7 +75,7 @@ class AuthenticationTest extends TestCase
         $code = app(Google2FA::class)->getCurrentOtp($secret);
 
         $this->post(route('two-factor.login.store'), ['code' => $code])
-            ->assertRedirect(route('admin.dashboard', absolute: false));
+            ->assertRedirect(route('filament.admin.pages.admin-dashboard', absolute: false));
 
         $this->assertAuthenticatedAs($admin);
     }

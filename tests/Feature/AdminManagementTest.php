@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Registrations\VerifySchoolConsent;
 use App\Enums\EventStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\AdminAudit;
@@ -114,8 +115,11 @@ class AdminManagementTest extends TestCase
         Notification::fake();
         Storage::fake('participant-private');
         $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
-        $event = Event::factory()->create(['year' => 2027]);
-        $competition = Competition::factory()->create(['event_id' => $event->id, 'quota_policy' => 'unlimited', 'quota' => null]);
+        $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
+        $competition = Competition::factory()->create([
+            'event_id' => $event->id, 'quota_policy' => 'unlimited', 'quota' => null,
+            'registration_type' => 'individual', 'teacher_advisor_required' => true,
+        ]);
         $requirement = CompetitionRequirement::factory()->create([
             'competition_id' => $competition->id,
             'name' => 'Surat Delegasi Sekolah',
@@ -130,13 +134,44 @@ class AdminManagementTest extends TestCase
             'status' => RegistrationStatus::Submitted,
             'submitted_at' => now(),
         ]);
+        $registration->forceFill([
+            'school_consent_declared_at' => now(),
+            'school_consent_declared_by' => $registration->user_id,
+            'school_consent_sop_sha256' => VerifySchoolConsent::sopHash(),
+        ])->save();
+        $leader = $registration->members()->create([
+            'full_name' => 'Siswa Contoh', 'nisn' => '0000000001', 'school_name' => 'Sekolah Contoh',
+            'school_level' => 'sma', 'member_role' => 'leader', 'sort_order' => 0,
+        ]);
+        $registration->members()->create([
+            'full_name' => 'Guru Contoh', 'nip' => '123456789', 'school_name' => 'Sekolah Contoh',
+            'member_role' => 'advisor', 'sort_order' => 1,
+        ]);
+        $identityBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true);
+        foreach (['Pas Foto Peserta', 'Kartu Pelajar Peserta'] as $name) {
+            $identityRequirement = CompetitionRequirement::factory()->create([
+                'competition_id' => $competition->id, 'name' => $name, 'type' => 'document',
+                'applies_to' => 'participant', 'is_required' => true, 'allowed_mime_types' => ['image/png'],
+            ]);
+            $path = 'registrations/'.$registration->id.'/'.str_replace(' ', '-', $name).'.png';
+            Storage::disk('participant-private')->put($path, $identityBytes);
+            RegistrationDocument::factory()->create([
+                'registration_id' => $registration->id, 'competition_id' => $competition->id,
+                'competition_requirement_id' => $identityRequirement->id, 'registration_member_id' => $leader->id,
+                'file_path' => $path, 'mime_type' => 'image/png', 'original_filename' => basename($path),
+                'sha256' => hash('sha256', $identityBytes), 'file_size' => strlen($identityBytes),
+                'review_status' => 'accepted', 'reviewed_by' => $admin->id, 'reviewed_at' => now(),
+            ]);
+        }
+        $bytes = "%PDF-1.7\nSynthetic delegation test file\n%%EOF";
         $letter = RegistrationDocument::factory()->create([
             'registration_id' => $registration->id,
             'competition_id' => $competition->id,
             'competition_requirement_id' => $requirement->id,
             'file_path' => 'registrations/'.$registration->id.'/delegation.pdf',
+            'sha256' => hash('sha256', $bytes), 'file_size' => strlen($bytes),
         ]);
-        Storage::disk('participant-private')->put($letter->file_path, "%PDF-1.7\nSynthetic delegation test file\n%%EOF");
+        Storage::disk('participant-private')->put($letter->file_path, $bytes);
 
         $this->actingAs($admin)->post(route('admin.registrations.approve', $registration))
             ->assertSessionHasErrors('registration');
@@ -144,9 +179,19 @@ class AdminManagementTest extends TestCase
 
         $this->patch(route('admin.registrations.documents.review', [$registration, $letter]), ['status' => 'accepted'])
             ->assertRedirect();
-        $this->post(route('admin.registrations.approve', $registration))->assertRedirect();
+        $this->post(route('admin.registrations.approve', $registration))->assertSessionHasErrors('registration');
+        $this->assertSame(RegistrationStatus::Submitted, $registration->fresh()->status);
+        app(VerifySchoolConsent::class)->review($admin, $registration, [
+            'status' => 'verified', 'schools_covered' => true, 'guardian_evidence_at_school' => true,
+            'adult_self_consent_checked' => true, 'privacy_information_provided' => true,
+        ]);
+        $this->post(route('admin.registrations.approve', $registration))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(RegistrationStatus::Approved, $registration->fresh()->status);
         $this->assertDatabaseHas('admin_audits', ['action' => 'registration.document_review_accepted', 'subject_id' => $letter->id]);
+        $this->assertDatabaseHas('admin_audits', ['action' => 'registration.approved', 'subject_id' => $registration->id, 'user_id' => $admin->id]);
+        $this->assertDatabaseHas('registration_status_histories', [
+            'registration_id' => $registration->id, 'from_status' => 'submitted', 'to_status' => 'approved', 'actor_user_id' => $admin->id,
+        ]);
     }
 
     public function test_admin_registration_list_serializes_only_fields_needed_for_the_queue(): void

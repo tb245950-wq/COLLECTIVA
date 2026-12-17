@@ -126,7 +126,7 @@ const dateLabel = (value: string | null) =>
                 akan mengumumkan saat pendaftaran tersedia.
             </p>
             <Link
-                href="/competitions"
+                href="/participant/competitions"
                 class="mt-5 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
                 >Jelajahi perlombaan</Link
             >

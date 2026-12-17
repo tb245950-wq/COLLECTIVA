@@ -71,6 +71,7 @@ class UnlimitedCapacityPolicyTest extends TestCase
     {
         $event = Event::factory()->published()->create([
             'year' => 2027,
+            'published_at' => now()->subMinute(),
             'registration_privacy_approved' => true,
         ]);
         $competition = Competition::factory()->create([

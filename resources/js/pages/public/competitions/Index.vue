@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import CompetitionCard from '@/components/public/CompetitionCard.vue';
 import EmptyState from '@/components/public/EmptyState.vue';
 import SectionHeading from '@/components/public/SectionHeading.vue';
@@ -65,8 +65,5 @@ defineProps<{
             title="Lomba segera hadir di sini."
             description="Pantau terus kabar dari panitia. Halaman ini menampilkan lomba yang informasinya sudah resmi dibagikan."
         />
-        <Link href="/" class="public-inline-link mt-8 inline-flex"
-            >← Kembali ke beranda</Link
-        >
     </section>
 </template>

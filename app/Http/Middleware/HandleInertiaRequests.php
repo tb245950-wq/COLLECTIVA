@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\UserRole;
 use App\Models\Announcement;
 use App\Models\Event;
+use App\Support\AuthenticatedDestination;
 use App\Support\RegistrationLaunchGate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'canRegister' => app(RegistrationLaunchGate::class)->accountCreationAllowed(),
+                'dashboardUrl' => $user === null ? null : AuthenticatedDestination::pathFor($user),
                 'user' => $user === null ? null : [
                     'id' => $user->id,
                     'name' => $user->name,

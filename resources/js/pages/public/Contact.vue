@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import SectionHeading from '@/components/public/SectionHeading.vue';
+import WhatsAppIcon from '@/components/public/WhatsAppIcon.vue';
 import type { PublicEvent, PublicMeta } from '@/types/public';
 
 const props = defineProps<{
@@ -78,7 +79,7 @@ const props = defineProps<{
                     :href="`https://wa.me/${person.whatsapp}`"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="contact-person"
+                    class="public-button public-button--gold justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
                 >
                     <span
                         ><span class="block text-xs tracking-wider uppercase"
@@ -87,7 +88,7 @@ const props = defineProps<{
                         }}<span class="block text-sm font-normal">{{
                             person.phone
                         }}</span></span
-                    ><span aria-hidden="true" class="text-xl">↗</span>
+                    ><WhatsAppIcon class="h-7 w-7 shrink-0" />
                 </a>
             </div>
             <p
@@ -117,30 +118,3 @@ const props = defineProps<{
         </aside>
     </section>
 </template>
-
-<style scoped>
-.contact-person {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1.1rem 1.2rem;
-    gap: 1rem;
-    color: var(--color-brand-deep-purple);
-    border-block-start: 3px solid var(--color-brand-purple);
-    background: var(--color-brand-lavender);
-    font-weight: 800;
-    line-height: 1.8;
-}
-.contact-person:nth-child(even) {
-    background: var(--color-brand-blue);
-}
-.contact-person:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
-.contact-person:focus-visible {
-    outline: 3px solid var(--color-brand-purple);
-    outline-offset: 3px;
-}
-</style>

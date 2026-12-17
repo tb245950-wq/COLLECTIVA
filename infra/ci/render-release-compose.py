@@ -15,7 +15,7 @@ if not re.fullmatch(r"ghcr\.io(?:/[a-z0-9_.-]+){2,}@sha256:[0-9a-f]{64}", args.i
 source = args.source.read_text()
 if source.count("image: collectiva-app:unreleased") != 1:
     sys.exit("Canonical application image marker missing or duplicated")
-build = "  build:\n    context: .\n    dockerfile: Dockerfile\n"
+build = "    build:\n        context: .\n        dockerfile: Dockerfile\n"
 if source.count(build) != 1:
     sys.exit("Canonical build declaration changed")
 rendered = source.replace("image: collectiva-app:unreleased", "image: " + args.image).replace(build, "")

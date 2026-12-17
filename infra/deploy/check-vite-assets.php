@@ -12,7 +12,7 @@ if (file_exists($public.'/hot') || is_link($public.'/hot')) {
 }
 
 $manifest = json_decode(file_get_contents($build.'/manifest.json'), true, flags: JSON_THROW_ON_ERROR);
-foreach (['resources/css/app.css', 'resources/js/app.ts', 'resources/js/pages/public/Home.vue', 'resources/js/pages/admin/partners/Index.vue'] as $entry) {
+foreach (['resources/css/app.css', 'resources/js/app.ts', 'resources/js/filament/document-upload.ts', 'resources/js/pages/public/Home.vue', 'resources/js/pages/admin/partners/Index.vue'] as $entry) {
     if (! isset($manifest[$entry]['file'])) {
         throw new RuntimeException('Missing Vite entry: '.$entry);
     }
@@ -30,6 +30,11 @@ foreach ($manifest as $chunk) {
         if (! isset($manifest[$import])) {
             throw new RuntimeException('Missing Vite import: '.$import);
         }
+    }
+}
+foreach (['css/filament/filament/app.css', 'js/filament/filament/app.js', 'js/filament/actions/actions.js', 'js/filament/schemas/schemas.js', 'js/filament/tables/tables.js'] as $asset) {
+    if (! is_file($public.'/'.$asset)) {
+        throw new RuntimeException('Missing Filament asset: '.$asset);
     }
 }
 $fonts = json_decode(file_get_contents($build.'/fonts-manifest.json'), true, flags: JSON_THROW_ON_ERROR);

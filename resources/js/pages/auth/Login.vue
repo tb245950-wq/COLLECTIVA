@@ -114,7 +114,7 @@ defineProps<{
             v-if="oauthProviders.includes('google')"
             href="/auth/google/redirect"
             class="flex min-h-11 items-center justify-center rounded-md border border-input px-4 font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
-            >Lanjutkan dengan Google</a
+            >Masuk dengan Google</a
         >
     </div>
     <p class="mt-6 text-center text-xs text-muted-foreground">

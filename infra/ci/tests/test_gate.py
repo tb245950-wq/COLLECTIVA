@@ -76,6 +76,16 @@ class GateTests(unittest.TestCase):
         self.assertEqual(first.returncode, 0)
         self.assertNotEqual(second.returncode, 0)
 
+    def test_check_wrapper_propagates_failure_after_recording_it(self):
+        env = {**os.environ, "GATE_RUN_ID": "42", "SOURCE_SHA": SHA,
+               "GATE_ENV": "ci", "GATE_EVIDENCE_ROOT": str(self.root),
+               "GATE_DIRECTORY": str(self.checks)}
+        result = subprocess.run(["bash", "infra/ci/record-check.sh", "failing",
+                                 "bash", "-c", "exit 7"], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 7)
+        evidence = json.loads((self.checks / "failing.json").read_text())
+        self.assertEqual(evidence["check_result"], "FAIL")
+
 
 if __name__ == "__main__":
     unittest.main()

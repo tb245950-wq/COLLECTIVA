@@ -31,7 +31,7 @@ it('previews without writes and synchronizes only the selected edition idempoten
     expect($competition->fresh()->minimum_members)->toBeNull();
     $this->artisan('app:sync-event-information', ['--edition' => '2027', '--apply' => true, '--plan' => reviewedPlan()])->assertSuccessful();
     $this->artisan('app:sync-event-information', ['--edition' => '2027', '--apply' => true, '--plan' => reviewedPlan()])->assertSuccessful();
-    expect($competition->fresh()->minimum_members)->toBe(4)
+    expect($competition->fresh()->minimum_members)->toBe(2)
         ->and($competition->fresh()->maximum_members)->toBe(5)
         ->and($competition->fresh()->registration_enabled)->toBeFalse()
         ->and($old->fresh()->maximum_members)->toBe(2);

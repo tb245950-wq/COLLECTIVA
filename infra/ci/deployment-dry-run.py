@@ -24,6 +24,16 @@ if any((manifest.get("source_sha") != sha,
         gate.get("workflow_run_id") != delivery_run,
         gate.get("target_environment") != "delivery")):
     sys.exit("Delivery approval does not match exact source, run, and artifact")
+required_delivery = {"upstream_ci", "image_digest", "image_scan", "image_sbom", "release_compose", "rehearsal", "release_manifest"}
+if set(gate.get("required_checks", [])) != required_delivery:
+    sys.exit("Delivery gate has an unexpected required-check set")
+checks_by_name = {check.get("check_name"): check for check in gate.get("checks", []) if isinstance(check, dict)}
+for name in required_delivery:
+    check = checks_by_name.get(name, {})
+    if any((check.get("check_result") != "PASS", check.get("commit_sha") != sha,
+            check.get("workflow_run_id") != delivery_run, check.get("target_environment") != "delivery",
+            check.get("artifact_sha256") != checksum)):
+        sys.exit(f"Delivery check is missing or mismatched: {name}")
 archive_name = manifest.get("artifact")
 if not isinstance(archive_name, str) or pathlib.Path(archive_name).name != archive_name:
     sys.exit("Invalid release archive name")
@@ -43,10 +53,10 @@ with tarfile.open(archive, "r:gz") as package:
     if compose.count("image: " + image) != 1 or "  build:" in compose:
         sys.exit("Release Compose digest mismatch")
 
-checks = ["delivery_evidence", "production_authorization", "target_identity",
-          "ssh_host_identity", "resource_capacity", "container_runtime", "network_conflicts", "postgresql_health",
+checks = ["delivery_evidence", "integration_authorization", "target_identity",
+          "runner_attestation", "resource_capacity", "container_runtime", "network_conflicts", "postgresql_health",
           "nginx_health", "clamav_health", "queue_health", "production_env",
-          "backup_restore", "migration_approval", "previous_release", "deployment_lock"]
+          "backup_restore", "migration_compatibility", "previous_release", "deployment_lock"]
 directory = pathlib.Path("preflight-evidence/checks")
 directory.mkdir(parents=True, exist_ok=True)
 for name in checks:

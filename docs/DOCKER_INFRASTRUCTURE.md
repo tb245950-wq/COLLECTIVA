@@ -2,23 +2,31 @@
 
 Status: source refactor only. No campus VPS change, production deployment, production migration, registration activation, or ingress installation is authorized by this document.
 
+## 15 December 2026 rehearsal findings
+
+The canonical frontend/backend subnets are now `172.30.10.0/24` and `172.30.20.0/24` after the previous `172.28.10/20` plan overlapped another PHANTOM Docker network. Nginx is fixed at `172.30.10.10`; the app trusts exactly that private address and preflight rejects wildcard or mismatched proxy settings. The campus VPS still needs its own network and route conflict check.
+
+In the isolated rehearsal, PostgreSQL's non-root init process could not read a mode-0600 bind-mounted secret. It created an application role without a password because the previous script continued after `cat` failed. Initialization now stops on unreadable or empty secrets, and PostgreSQL health uses authenticated access over the service network instead of local `trust`. The operator must provision the host secret so the container's PostgreSQL user can read it while host access remains restricted, then verify a real authenticated application query. CI places its synthetic readable secret inside a mode-0700 temporary root.
+
+The application now initializes directories inside a fresh private storage bind mount; public assets in the image are readable by the PHP user. Nginx runs as UID/GID 101 with writable tmpfs owned by that user, a read-only root filesystem, and the existing capability restrictions. All seven isolated services reached healthy state; `/up`, live ClamAV clean/EICAR/fail-closed checks, and PostgreSQL/Redis/storage persistence passed. No host port or production mount was used.
+
 ## Architecture
 
 The only canonical source is `compose.yaml`. Delivery renders exactly one `compose.yaml` per release with the approved GHCR application image digest; the deployable package contains no Dockerfile and never builds on the VPS. ClamAV, PostgreSQL, Redis, and Nginx use official versioned images. PHP-FPM, queue, and scheduler reuse one multi-stage Laravel image. Node and Composer run only in the image build. No production Node development server exists.
 
 The startup graph is ClamAV healthy → PostgreSQL healthy → Redis healthy → PHP-FPM healthy → queue and scheduler healthy → Nginx healthy. Compose conditions only order initial startup. Restart policies handle process exits; they do not replay dependency checks after runtime failures. Operators must observe health and application behavior after replacement. Production migrations are separate approved operations.
 
-| Service | Networks | Published host port | Persistent state |
-| --- | --- | --- | --- |
-| ClamAV | frontend, backend | none | `/srv/collectiva/data/clamav` |
-| PostgreSQL | backend | none | `/srv/collectiva/data/postgres` |
-| Redis | backend | none | `/srv/collectiva/data/redis` |
-| PHP-FPM | frontend, backend | none | `/srv/collectiva/data/storage` |
-| Queue | frontend, backend | none | same application storage |
-| Scheduler | frontend, backend | none | same application storage |
-| Nginx | frontend | none; listens on container port 80 | generated public assets volume only |
+| Service    | Networks          | Published host port                | Persistent state                    |
+| ---------- | ----------------- | ---------------------------------- | ----------------------------------- |
+| ClamAV     | frontend, backend | none                               | `/srv/collectiva/data/clamav`       |
+| PostgreSQL | backend           | none                               | `/srv/collectiva/data/postgres`     |
+| Redis      | backend           | none                               | `/srv/collectiva/data/redis`        |
+| PHP-FPM    | frontend, backend | none                               | `/srv/collectiva/data/storage`      |
+| Queue      | frontend, backend | none                               | same application storage            |
+| Scheduler  | frontend, backend | none                               | same application storage            |
+| Nginx      | frontend          | none; listens on container port 80 | generated public assets volume only |
 
-The frontend subnet is `172.28.10.0/24`; the backend subnet is `172.28.20.0/24` and is internal. Nginx has `172.28.10.10` solely so PHP can trust one proxy. Other connections use Docker DNS service names. The campus external allocation `119.0.1.0` is separate and is not assigned to any Docker service. Nginx publishes no port. DevOps must choose and validate a campus ingress path to its private Docker address; install and TLS configuration are outside this package. The ingress must supply the reviewed Host, client address, HTTPS scheme, and port semantics before public exposure. Do not expose the Docker bridge to an untrusted network.
+The frontend subnet is `172.30.10.0/24`; the backend subnet is `172.30.20.0/24` and is internal. Nginx has `172.30.10.10` solely so PHP can trust one proxy. Other connections use Docker DNS service names. The campus external allocation `119.0.1.0` is separate and is not assigned to any Docker service. Nginx publishes no port. DevOps must choose and validate a campus ingress path to its private Docker address; install and TLS configuration are outside this package. The ingress must supply the reviewed Host, client address, HTTPS scheme, and port semantics before public exposure. Do not expose the Docker bridge to an untrusted network.
 
 Nginx mounts only `/srv/collectiva/public` from a Docker volume. On PHP-FPM startup, that exact application image copies its `public/` files into the volume. Nginx cannot mount Laravel source, `.env`, logs, or participant documents. A controlled release must check that volume asset hashes match the approved image, and must prevent mixed old/new assets during replacement. Private documents stay under the host storage bind mount and are served only by authorized Laravel responses.
 
@@ -34,7 +42,7 @@ The protected production `.env` must at least set `APP_ENV=production`, `APP_DEB
 
 ## Quality and release procedure
 
-CI must pass PHPStan, Pint, TypeScript, frontend checks, Pest on isolated `plai_collectiva_test`, dependency and secret scans, Compose topology validation, and a production Docker build. Delivery checks the exact upstream CI run, builds and pushes one image, verifies its digest, scans it for high and critical vulnerabilities, renders one release Compose file, rehearses an isolated Compose startup using synthetic data, and validates the SBOM and artifact checksum. Failure or missing evidence rejects the gate. The rehearsal has a 2 GiB available-memory floor. It never mounts development or production data and runs no production migrations.
+CI must pass PHPStan, Pint, TypeScript, frontend checks, Pest on isolated `plai_collectiva_test`, dependency and secret scans, Compose topology validation, and a production Docker build and image scan. Delivery checks the exact upstream CI run, verifies and publishes the same image, verifies its digest, renders one release Compose file, rehearses an isolated Compose startup using synthetic data, and validates the SBOM and artifact checksum. Failure or missing evidence rejects the gate. The rehearsal has a 2 GiB available-memory floor. It never mounts development or production data and runs no production migrations.
 
 The deployment dry run remains fail closed. Before any production authorization, DevOps must record the exact target identity, Docker version, free capacity, approved ingress design, subnet conflict check (`python3 scripts/deployment/check-network-conflicts.py` on the authorized target), image digest, protected environment, existing database identity or approved restore, isolated backup/restore evidence, migration plan, and rollback compatibility. The current workflow does not connect to the campus VPS and marks these checks pending. It is not a production deployment mechanism.
 

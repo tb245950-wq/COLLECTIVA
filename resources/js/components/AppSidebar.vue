@@ -4,11 +4,10 @@ import {
     BookOpen,
     CalendarDays,
     ClipboardList,
-    ExternalLink,
     FolderGit2,
     LayoutGrid,
     Megaphone,
-    ShieldCheck,
+    Settings,
     Trophy,
     UserRound,
 } from '@lucide/vue';
@@ -26,35 +25,47 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
-import { dashboard as adminDashboard } from '@/routes/admin';
 import type { NavItem } from '@/types';
 
 const page = usePage();
-const dashboardHref = computed(() =>
-    page.props.auth.user?.role === 'admin' ? adminDashboard() : dashboard(),
-);
+const dashboardHref = computed(() => page.props.auth.dashboardUrl ?? '/');
 const mainNavItems = computed<NavItem[]>(() =>
     page.props.auth.user?.role === 'participant'
         ? [
-              { title: 'Dashboard', href: '/dashboard', icon: LayoutGrid },
+              {
+                  title: 'Dashboard',
+                  href: dashboardHref.value,
+                  icon: LayoutGrid,
+              },
               {
                   title: 'Pendaftaran Saya',
                   href: '/registrations',
                   icon: ClipboardList,
               },
-              { title: 'Perlombaan', href: '/competitions', icon: Trophy },
+              {
+                  title: 'Perlombaan',
+                  href: '/participant/competitions',
+                  icon: Trophy,
+              },
               {
                   title: 'Jadwal Kegiatan',
-                  href: '/timeline',
+                  href: '/participant/schedule',
                   icon: CalendarDays,
               },
-              { title: 'Pengumuman', href: '/announcements', icon: Megaphone },
-              { title: 'Profil', href: '/settings/profile', icon: UserRound },
               {
-                  title: 'Keamanan',
-                  href: '/settings/security',
-                  icon: ShieldCheck,
+                  title: 'Pengumuman',
+                  href: '/participant/announcements',
+                  icon: Megaphone,
+              },
+              {
+                  title: 'Profil',
+                  href: '/participant/profile',
+                  icon: UserRound,
+              },
+              {
+                  title: 'Pengaturan',
+                  href: '/settings/profile',
+                  icon: Settings,
               },
           ]
         : [
@@ -68,7 +79,7 @@ const mainNavItems = computed<NavItem[]>(() =>
 
 const footerNavItems = computed<NavItem[]>(() =>
     page.props.auth.user?.role === 'participant'
-        ? [{ title: 'Kembali ke website', href: '/', icon: ExternalLink }]
+        ? []
         : [
               {
                   title: 'Repository',
@@ -90,9 +101,9 @@ const footerNavItems = computed<NavItem[]>(() =>
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboardHref">
+                        <a :href="dashboardHref">
                             <AppLogo />
-                        </Link>
+                        </a>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>

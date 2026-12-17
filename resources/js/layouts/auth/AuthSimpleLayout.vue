@@ -3,7 +3,6 @@ import { Head, Link } from '@inertiajs/vue3';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
 import FestivalPrint from '@/components/FestivalPrint.vue';
 import PercikPose from '@/components/public/PercikPose.vue';
-import { ArrowLeft } from '@lucide/vue';
 import '../../../css/auth.css';
 import { home } from '@/routes';
 
@@ -24,10 +23,6 @@ defineProps<{
         :class="{ 'festival-auth--split-scroll': posterTopAligned }"
     >
         <header class="auth-masthead">
-            <Link :href="home()" class="auth-home"
-                ><ArrowLeft :size="16" aria-hidden="true" /> Kembali ke
-                beranda</Link
-            >
             <Link :href="home()" aria-label="PLAI COLLECTIVA, beranda"
                 ><BrandWordmark
             /></Link>

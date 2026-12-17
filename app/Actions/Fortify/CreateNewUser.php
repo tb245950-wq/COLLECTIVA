@@ -12,6 +12,7 @@ use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
@@ -35,16 +36,20 @@ class CreateNewUser implements CreatesNewUsers
             $input['email'] = Str::lower(trim($input['email']));
         }
 
+        $policyHash = $launchGate->policyHash();
+        $termsHash = $launchGate->termsHash();
+        abort_unless($policyHash !== null && $termsHash !== null, 404);
+
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'privacy_consent' => ['accepted'],
             'terms_consent' => ['accepted'],
+            'privacy_version' => ['required', Rule::in([$launchGate->policyVersion()])],
+            'privacy_hash' => ['required', Rule::in([$policyHash])],
+            'terms_version' => ['required', Rule::in([$launchGate->termsVersion()])],
+            'terms_hash' => ['required', Rule::in([$termsHash])],
         ])->validate();
-
-        $policyHash = $launchGate->policyHash();
-        $termsHash = $launchGate->termsHash();
-        abort_unless($policyHash !== null && $termsHash !== null, 404);
 
         return DB::transaction(function () use ($input, $launchGate, $policyHash, $termsHash): User {
             $user = User::create([

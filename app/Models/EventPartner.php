@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -15,6 +16,12 @@ class EventPartner extends Model
     protected function casts(): array
     {
         return ['is_published' => 'boolean'];
+    }
+
+    /** @return BelongsTo<PartnershipCategory, $this> */
+    public function partnershipCategory(): BelongsTo
+    {
+        return $this->belongsTo(PartnershipCategory::class);
     }
 
     public function logoResponse(): StreamedResponse

@@ -10,6 +10,17 @@ use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
+it('keeps school consent at competition registration even when account creation has only legal acceptance', function (): void {
+    $availability = Mockery::mock(RegistrationAvailability::class);
+    $availability->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Pendaftaran dibuka', 'reason' => null]);
+    $start = new StartRegistration($availability);
+    $user = User::factory()->create(['school_prerequisite_confirmed_at' => null, 'school_prerequisite_sop_sha256' => null]);
+    $competition = Competition::factory()->create();
+
+    expect(fn () => $start->handle($user, $competition))->toThrow(ValidationException::class);
+    expect($start->handle($user, $competition, true)->school_consent_declared_at)->not->toBeNull();
+});
+
 it('allows one registration per edition and keeps the same draft accessible', function (): void {
     $availability = Mockery::mock(RegistrationAvailability::class);
     $availability->shouldReceive('forCompetition')->andReturn([
@@ -29,13 +40,13 @@ it('allows one registration per edition and keeps the same draft accessible', fu
         'duplicate_registration_policy' => 'multiple_per_account_per_competition',
     ]);
 
-    $registration = $start->handle($user, $firstCompetition);
-    expect($start->handle($user, $firstCompetition)->id)->toBe($registration->id);
+    $registration = $start->handle($user, $firstCompetition, true);
+    expect($start->handle($user, $firstCompetition, true)->id)->toBe($registration->id);
 
-    expect(fn () => $start->handle($user, $secondCompetition))
+    expect(fn () => $start->handle($user, $secondCompetition, true))
         ->toThrow(ValidationException::class);
 
     $nextEdition = Event::factory()->create();
     $nextCompetition = Competition::factory()->create(['event_id' => $nextEdition->id]);
-    expect($start->handle($user, $nextCompetition)->id)->not->toBe($registration->id);
+    expect($start->handle($user, $nextCompetition, true)->id)->not->toBe($registration->id);
 });

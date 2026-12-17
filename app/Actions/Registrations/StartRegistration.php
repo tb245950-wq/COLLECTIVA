@@ -16,12 +16,16 @@ class StartRegistration
 {
     public function __construct(private readonly RegistrationAvailability $availability) {}
 
-    public function handle(User $user, Competition $competition): Registration
+    public function handle(User $user, Competition $competition, bool $schoolConsentConfirmed = false): Registration
     {
-        return DB::transaction(function () use ($user, $competition): Registration {
+        return DB::transaction(function () use ($user, $competition, $schoolConsentConfirmed): Registration {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
             $this->ensureAvailable($locked);
+            if (! $schoolConsentConfirmed) {
+                throw ValidationException::withMessages(['school_consent' => 'Pastikan persetujuan peserta dewasa dan persetujuan wali untuk peserta anak telah difasilitasi sekolah sebelum memasukkan data.']);
+            }
+            $sopHash = VerifySchoolConsent::sopHash();
 
             $draft = Registration::query()
                 ->where('competition_id', $locked->id)
@@ -31,6 +35,14 @@ class StartRegistration
                 ->first();
 
             if ($draft !== null) {
+                if ($draft->processing_restricted_at !== null) {
+                    throw ValidationException::withMessages(['registration' => 'Pemrosesan pendaftaran dibatasi. Hubungi panitia melalui kanal resmi.']);
+                }
+                if ($draft->school_consent_sop_sha256 !== $sopHash) {
+                    $draft->forceFill(['school_consent_declared_at' => now(), 'school_consent_declared_by' => $user->id,
+                        'school_consent_sop_sha256' => $sopHash])->save();
+                }
+
                 return $draft;
             }
 
@@ -44,6 +56,8 @@ class StartRegistration
             $registration->competition()->associate($locked);
             $registration->user()->associate($user);
             $registration->contact_email = $user->email;
+            $registration->forceFill(['school_consent_declared_at' => now(),
+                'school_consent_declared_by' => $user->id, 'school_consent_sop_sha256' => $sopHash]);
             $registration->save();
 
             $registration->members()->create([

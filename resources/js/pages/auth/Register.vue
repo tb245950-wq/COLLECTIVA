@@ -17,13 +17,19 @@ const termsConsent = ref(false);
 defineProps<{
     passwordRules: string;
     oauthProviders: string[];
+    legalDocuments: {
+        privacyVersion: string;
+        privacyHash: string;
+        termsVersion: string;
+        termsHash: string;
+    };
 }>();
 
 defineOptions({
     layout: {
         title: 'Perjalananmu dimulai di sini.',
         description:
-            'Buat akun peserta untuk mengelola informasi dan pendaftaranmu.',
+            'Pendaftaran hanya untuk ketua tim, bukan anggota tim. Seluruh pengelolaan dashboard dilakukan oleh ketua tim.',
         mascotPose: 'thinking',
         posterTopAligned: true,
     },
@@ -40,6 +46,26 @@ defineOptions({
         v-slot="{ errors, processing }"
         class="flex flex-col gap-6"
     >
+        <input
+            type="hidden"
+            name="privacy_version"
+            :value="legalDocuments.privacyVersion"
+        />
+        <input
+            type="hidden"
+            name="privacy_hash"
+            :value="legalDocuments.privacyHash"
+        />
+        <input
+            type="hidden"
+            name="terms_version"
+            :value="legalDocuments.termsVersion"
+        />
+        <input
+            type="hidden"
+            name="terms_hash"
+            :value="legalDocuments.termsHash"
+        />
         <div class="grid gap-6">
             <div class="grid gap-2">
                 <Label for="name">Nama lengkap</Label>
@@ -134,6 +160,9 @@ defineOptions({
                 >
             </label>
             <InputError :message="errors.privacy_consent" />
+            <InputError
+                :message="errors.privacy_version ?? errors.privacy_hash"
+            />
             <label class="flex items-start gap-3 text-sm">
                 <input
                     type="checkbox"
@@ -151,7 +180,7 @@ defineOptions({
                 >
             </label>
             <InputError :message="errors.terms_consent" />
-
+            <InputError :message="errors.terms_version ?? errors.terms_hash" />
             <p
                 v-if="oauthProviders.length"
                 class="text-sm text-muted-foreground"
@@ -184,12 +213,35 @@ defineOptions({
             class="grid gap-2"
         >
             <input
+                type="hidden"
+                name="privacy_version"
+                :value="legalDocuments.privacyVersion"
+            />
+            <input
+                type="hidden"
+                name="privacy_hash"
+                :value="legalDocuments.privacyHash"
+            />
+            <input
+                type="hidden"
+                name="terms_version"
+                :value="legalDocuments.termsVersion"
+            />
+            <input
+                type="hidden"
+                name="terms_hash"
+                :value="legalDocuments.termsHash"
+            />
+            <input
                 v-if="privacyConsent"
                 type="hidden"
                 name="privacy_consent"
                 value="1"
             />
             <InputError :message="errors.privacy_consent" />
+            <InputError
+                :message="errors.privacy_version ?? errors.privacy_hash"
+            />
             <input
                 v-if="termsConsent"
                 type="hidden"
@@ -197,6 +249,7 @@ defineOptions({
                 value="1"
             />
             <InputError :message="errors.terms_consent" />
+            <InputError :message="errors.terms_version ?? errors.terms_hash" />
             <Button
                 type="submit"
                 variant="outline"

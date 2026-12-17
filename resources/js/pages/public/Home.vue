@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { ArrowUpRight } from '@lucide/vue';
+import { ArrowUpRight, Trophy } from '@lucide/vue';
 import AnnouncementCard from '@/components/public/AnnouncementCard.vue';
 import ArenaBadge from '@/components/public/home/ArenaBadge.vue';
 import BrutalButton from '@/components/public/BrutalButton.vue';
 import EventGallery from '@/components/public/EventGallery.vue';
-import PartnerShowcase from '@/components/public/PartnerShowcase.vue';
+import PartnerLogoSection from '@/components/public/PartnerLogoSection.vue';
 import PercikPose from '@/components/public/PercikPose.vue';
 import SectionHeading from '@/components/public/SectionHeading.vue';
 import TimelineItem from '@/components/public/TimelineItem.vue';
@@ -14,6 +14,7 @@ import type {
     CategoryPreview,
     GalleryPhoto,
     PartnerGroup,
+    PartnerTile,
     PublicAnnouncement,
     PublicCompetition,
     PublicEvent,
@@ -44,6 +45,16 @@ const allFree = computed(
     () =>
         props.competitions.length > 0 &&
         props.competitions.every((item) => item.registrationFeeIdr === 0),
+);
+const sponsoredPartners = computed<PartnerTile[]>(() =>
+    props.partnerGroups
+        .filter((group) => /sponsor|presented by/i.test(group.name))
+        .flatMap((group) => group.partners),
+);
+const supportedPartners = computed<PartnerTile[]>(() =>
+    props.partnerGroups
+        .filter((group) => !/sponsor|presented by/i.test(group.name))
+        .flatMap((group) => group.partners),
 );
 const eligibility = computed(() =>
     props.competitions.filter((c) => c.eligibleLevels.length),
@@ -141,6 +152,26 @@ const faq = computed(() => [
                             temukan ruang untuk mencoba idemu bersama pelajar
                             lain.
                         </p>
+                        <div
+                            class="mt-6 inline-flex items-center gap-4 rounded-2xl border border-brand-deep-purple/15 bg-brand-gold px-5 py-3 text-brand-deep-purple shadow-sm"
+                        >
+                            <span
+                                class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/60"
+                                aria-hidden="true"
+                            >
+                                <Trophy :size="24" :stroke-width="2" />
+                            </span>
+                            <p class="flex flex-col gap-0.5">
+                                <span
+                                    class="text-xs font-bold tracking-wider uppercase"
+                                    >Total prize pool</span
+                                >
+                                <strong
+                                    class="font-display text-2xl leading-tight"
+                                    >Rp100 juta++</strong
+                                >
+                            </p>
+                        </div>
                         <div
                             class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"
                         >
@@ -268,27 +299,15 @@ const faq = computed(() => [
         </section>
         <section id="partner" class="public-section bg-brand-lavender/55">
             <div class="public-container">
-                <SectionHeading
-                    eyebrow="Sponsor, pendukung &amp; mitra"
-                    title="Bersama, perjalanan ini lebih besar."
-                    description="Kenali pihak yang mendukung PLAI COLLECTIVA."
-                />
-                <PartnerShowcase
-                    v-if="partnerGroups.length"
-                    class="mt-8"
-                    :groups="partnerGroups"
-                />
-                <div
-                    v-else
-                    class="mt-8 border-2 border-brand-purple/30 bg-white px-6 py-8 sm:px-9 sm:py-11"
-                >
-                    <p class="font-display text-xl text-brand-deep-purple">
-                        Informasi pendukung sedang disiapkan.
-                    </p>
-                    <p class="mt-3 max-w-xl leading-7 text-brand-ink/80">
-                        Logo sponsor dan mitra akan tampil di sini setelah
-                        diumumkan panitia.
-                    </p>
+                <div class="space-y-14 sm:space-y-16">
+                    <PartnerLogoSection
+                        title="Supported By"
+                        :partners="supportedPartners"
+                    />
+                    <PartnerLogoSection
+                        title="Sponsored By"
+                        :partners="sponsoredPartners"
+                    />
                 </div>
             </div>
         </section>
@@ -369,26 +388,28 @@ const faq = computed(() => [
                 />
             </div>
         </section>
-        <section class="public-container public-section festival-columns">
-            <div>
+        <section
+            class="public-container public-section festival-columns festival-guide-columns"
+        >
+            <div class="md:order-2">
                 <SectionHeading
                     eyebrow="Panduan peserta"
                     title="Cara Ikutan COLLECTIVA"
                 />
                 <PercikPose pose="helpful" class="mt-7 w-full max-w-96" />
             </div>
-            <div>
+            <div class="md:order-1">
                 <div class="space-y-4">
                     <p v-if="allFree">Pendaftaran gratis.</p>
                     <p v-if="eligibility.length">
                         Untuk pelajar SMA/SMK/MA sesuai ketentuan setiap
                         perlombaan.
                     </p>
-                    <Link
+                    <a
                         v-if="openCompetition"
                         :href="openCompetition.registrationStartUrl!"
                         class="festival-link inline-block"
-                        >Daftar Sekarang ↗</Link
+                        >Daftar Sekarang ↗</a
                     >
                     <p v-else>
                         Pendaftaran belum tersedia. Lihat informasi perlombaan
@@ -411,21 +432,23 @@ const faq = computed(() => [
         <EventGallery :photos="gallery" />
         <section
             v-if="announcements.length"
-            class="public-section bg-brand-blue/35"
+            class="bg-brand-blue/35 py-12 md:py-16"
         >
             <div class="public-container">
                 <div class="section-row">
                     <SectionHeading title="Kabar dari panitia." /><Link
+                        v-if="announcements.length >= 3"
                         href="/announcements"
                         class="festival-link"
                         >Semua pengumuman ↗</Link
                     >
                 </div>
-                <div class="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                <div class="mt-8 flex flex-wrap justify-center gap-5">
                     <AnnouncementCard
                         v-for="item in announcements"
                         :key="item.slug"
                         :announcement="item"
+                        class="w-full max-w-[25rem]"
                     />
                 </div>
             </div>

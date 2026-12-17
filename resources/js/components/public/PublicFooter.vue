@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
+import WhatsAppIcon from '@/components/public/WhatsAppIcon.vue';
 import type { CompetitionNavigation } from '@/types/public';
 import { show } from '@/routes/competitions';
 
@@ -132,8 +133,9 @@ const contactPersons = computed(
                         :href="`https://wa.me/${person.whatsapp}`"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="footer-link text-brand-gold"
-                        >WhatsApp {{ person.name }} ↗</a
+                        class="footer-link inline-flex w-fit items-center gap-2 text-sm text-brand-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        ><WhatsAppIcon class="h-4 w-4 shrink-0" />
+                        {{ person.name }}</a
                     >
                 </div>
             </div>

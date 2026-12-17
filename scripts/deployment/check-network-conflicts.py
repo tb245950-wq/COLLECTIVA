@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 
-planned = [ipaddress.ip_network("172.28.10.0/24"), ipaddress.ip_network("172.28.20.0/24")]
+planned = [ipaddress.ip_network("172.30.10.0/24"), ipaddress.ip_network("172.30.20.0/24")]
 
 def run(*command):
     result = subprocess.run(command, capture_output=True, text=True, check=False)

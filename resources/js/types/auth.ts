@@ -9,6 +9,7 @@ export type User = {
 export type Auth = {
     user: User | null;
     canRegister: boolean;
+    dashboardUrl: string | null;
 };
 
 export type TwoFactorConfigContent = {

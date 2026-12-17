@@ -1,20 +1,11 @@
-name: Deployment dry run
+name: Deployment
 
 on:
+  workflow_run:
+    workflows: [Delivery]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      delivery_run_id:
-        description: Approved Delivery workflow run ID
-        required: true
-        type: string
-      source_sha:
-        description: Full immutable source SHA
-        required: true
-        type: string
-      artifact_sha256:
-        description: Expected release archive SHA-256
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -26,37 +17,111 @@ concurrency:
 
 jobs:
   preflight-only:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      SOURCE_SHA: ${{ inputs.source_sha }}
-      DELIVERY_RUN_ID: ${{ inputs.delivery_run_id }}
-      ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Resolve latest successful Delivery for current main
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/delivery.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          name=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" --jq '.artifacts | map(select(.expired == false and (.name | test("^release-[0-9a-f]{40}$")))) | if length == 1 then .[0].name else empty end')
+          [[ "$name" =~ ^release-([0-9a-f]{40})$ ]]
+          sha="${BASH_REMATCH[1]}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$sha"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "DELIVERY_RUN_ID=$run_id" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: release-${{ inputs.source_sha }}
+          name: ${{ steps.release.outputs.name }}
           path: release-evidence
-          run-id: ${{ inputs.delivery_run_id }}
+          run-id: ${{ steps.release.outputs.run_id }}
           github-token: ${{ github.token }}
       - name: Inspect immutable release evidence
-        run: python3 infra/ci/deployment-dry-run.py
+        run: |
+          set -euo pipefail
+          export ARTIFACT_SHA256="$(python3 -c 'import json; print(json.load(open("release-evidence/manifest.json"))["artifact_sha256"])')"
+          [[ "$ARTIFACT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          python3 infra/ci/deployment-dry-run.py
+          echo "ARTIFACT_SHA256=$ARTIFACT_SHA256" >> "$GITHUB_ENV"
       - name: Derive fail-closed pre-deployment decision
         if: always()
         run: >-
           python3 infra/ci/gate.py evaluate --stage pre_deployment
-          --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment campus-vps
-          --artifact-sha256 "$ARTIFACT_SHA256"
+          --run-id "$GITHUB_RUN_ID" --sha "${SOURCE_SHA:-}" --environment campus-vps
+          --artifact-sha256 "${ARTIFACT_SHA256:-}"
           --directory preflight-evidence/checks --output preflight-evidence/gate.json
-          --required delivery_evidence,production_authorization,target_identity,ssh_host_identity,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_approval,previous_release,deployment_lock
+          --required delivery_evidence,integration_authorization,target_identity,runner_attestation,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_compatibility,previous_release,deployment_lock
       - name: Retain dry-run decision
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: preflight-${{ github.run_id }}
           path: preflight-evidence/
           if-no-files-found: error
           retention-days: 30
+
+  automated-deployment:
+    if: >-
+      ${{ github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          vars.COLLECTIVA_AUTOMATION_ENABLED == 'true' }}
+    runs-on: [self-hosted, linux, collectiva-production]
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      DELIVERY_RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-${{ github.event.workflow_run.head_sha }}
+          path: release-evidence
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify delivery evidence and initialize fail-closed checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
+          export ARTIFACT_SHA256="$(python3 -c 'import json; print(json.load(open("release-evidence/manifest.json"))["artifact_sha256"])')"
+          python3 infra/ci/deployment-dry-run.py
+          echo "ARTIFACT_SHA256=$ARTIFACT_SHA256" >> "$GITHUB_ENV"
+      - name: Run host-managed integration preflight
+        run: |
+          set -euo pipefail
+          adapter=/opt/collectiva/bin/deploy-verified-release
+          test -f "$adapter" && test -x "$adapter" && test ! -L "$adapter"
+          test "$(stat -c %u "$adapter")" = 0
+          test "$(stat -c %a "$adapter")" = 755
+          "$adapter" preflight "$PWD/release-evidence" "$PWD/preflight-evidence/checks"
+          python3 infra/ci/gate.py evaluate --stage pre_deployment \
+            --run-id "$GITHUB_RUN_ID" --sha "$SOURCE_SHA" --environment campus-vps \
+            --artifact-sha256 "$ARTIFACT_SHA256" --directory preflight-evidence/checks \
+            --output preflight-evidence/gate.json \
+            --required delivery_evidence,integration_authorization,target_identity,runner_attestation,resource_capacity,container_runtime,network_conflicts,postgresql_health,nginx_health,clamav_health,queue_health,production_env,backup_restore,migration_compatibility,previous_release,deployment_lock
+      - name: Deploy verified immutable release
+        run: /opt/collectiva/bin/deploy-verified-release deploy "$PWD/release-evidence" "$PWD/preflight-evidence/gate.json"
+      - name: Retain deployment evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: deployment-${{ github.run_id }}
+          path: preflight-evidence/
+          if-no-files-found: error
+          retention-days: 90

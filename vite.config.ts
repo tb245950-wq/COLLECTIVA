@@ -9,7 +9,11 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.ts'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.ts',
+                'resources/js/filament/document-upload.ts',
+            ],
             refresh: true,
             fonts: [
                 bunny('Archivo Black'),
@@ -71,6 +75,9 @@ export default defineConfig({
             '.github/**',
             'composer.json',
             'resources/legal/**',
+            // Approved institutional documents are hash-bound and must not be reformatted.
+            'SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md',
+            'SOP-RETENSI-PLAI-COLLECTIVA.md',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],

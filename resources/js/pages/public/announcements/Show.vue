@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import type { PublicEvent, PublicMeta } from '@/types/public';
 
 defineProps<{
@@ -41,10 +41,7 @@ const formatDate = (value: string | null): string =>
     </Head>
     <section class="public-page-hero public-page-hero--lavender">
         <div class="public-container relative z-10">
-            <Link href="/announcements" class="public-back-link"
-                >← Kembali ke kabar terbaru</Link
-            >
-            <p class="public-eyebrow mt-8">
+            <p class="public-eyebrow">
                 {{ formatDate(announcement.publishedAt) }}
                 <span v-if="announcement.competition"
                     >· {{ announcement.competition.name }}</span
@@ -64,8 +61,5 @@ const formatDate = (value: string | null): string =>
         >
             {{ announcement.content }}
         </div>
-        <Link href="/announcements" class="public-inline-link mt-10 inline-flex"
-            >← Kembali ke kabar terbaru</Link
-        >
     </article>
 </template>

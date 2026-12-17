@@ -57,6 +57,9 @@ const props = defineProps<{
         province: string | null;
         regencyCity: string | null;
         status: string;
+        registrationClosesAt: string | null;
+        revisionDeadlineAt: string | null;
+        reviewNotes: string | null;
         members: Member[];
         documents: Document[];
         competition: {
@@ -65,6 +68,7 @@ const props = defineProps<{
             registrationType: string | null;
             minimumMembers: number | null;
             maximumMembers: number | null;
+            substituteLimit: number | null;
             gameIdRequired: boolean;
             serverZoneIdRequired: boolean | null;
             instrumentRolesRequired: boolean;
@@ -131,6 +135,31 @@ const savedMemberCount = computed(
         props.registration.members.filter((member) => member.role !== 'advisor')
             .length,
 );
+const mainCount = computed(
+    () =>
+        props.registration.members.filter(
+            (member) => member.role === 'leader' || member.role === 'member',
+        ).length,
+);
+const substituteCount = computed(
+    () =>
+        props.registration.members.filter(
+            (member) => member.role === 'substitute',
+        ).length,
+);
+const isClash = computed(
+    () => props.registration.competition.slug === 'plai-clash',
+);
+const rosterComplete = computed(
+    () =>
+        mainCount.value >=
+            (props.registration.competition.minimumMembers ?? 0) &&
+        mainCount.value <=
+            (props.registration.competition.maximumMembers ??
+                Number.MAX_SAFE_INTEGER) &&
+        substituteCount.value <=
+            (props.registration.competition.substituteLimit ?? 0),
+);
 const cleanDocumentCount = computed(
     () =>
         props.registration.documents.filter(
@@ -193,15 +222,26 @@ function setDocumentDialogOpen(open: boolean): void {
 </script>
 
 <template>
-    <Head :title="`Draf ${registration.competition.name}`" />
+    <Head
+        :title="`${registration.status === 'revision_required' ? 'Perlu revisi' : 'Draf'} ${registration.competition.name}`"
+    />
     <section class="mx-auto max-w-5xl space-y-6">
         <header class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-sm font-bold text-brand-purple uppercase">
-                    DRAF {{ registration.code }}
+                    {{
+                        registration.status === 'revision_required'
+                            ? 'PERLU REVISI'
+                            : 'DRAF'
+                    }}
+                    {{ registration.code }}
                 </p>
                 <h1 class="mt-2 font-display text-3xl text-brand-deep-purple">
-                    Lengkapi pendaftaran
+                    {{
+                        registration.status === 'revision_required'
+                            ? 'Perbaiki pendaftaran'
+                            : 'Lengkapi pendaftaran'
+                    }}
                 </h1>
                 <p class="mt-2">{{ registration.competition.name }}</p>
             </div>
@@ -237,6 +277,21 @@ function setDocumentDialogOpen(open: boolean): void {
         <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm" role="status">
             <span>{{ savedMemberCount }} peserta tercatat</span>
             <span
+                >Pemain utama {{ mainCount }}/{{
+                    registration.competition.maximumMembers ?? '—'
+                }}</span
+            >
+            <span v-if="registration.competition.substituteLimit"
+                >Cadangan {{ substituteCount }}/{{
+                    registration.competition.substituteLimit
+                }}</span
+            >
+            <span>{{
+                rosterComplete
+                    ? 'Jumlah roster sesuai'
+                    : 'Jumlah roster belum sesuai'
+            }}</span>
+            <span
                 >{{ cleanDocumentCount }} berkas lolos pemeriksaan
                 keamanan</span
             >
@@ -244,6 +299,31 @@ function setDocumentDialogOpen(open: boolean): void {
                 >Ada perubahan yang belum disimpan.</span
             >
         </div>
+        <p class="text-sm">
+            Pendaftaran dan revisi ditutup 10 Januari 2027 pukul 00.00 WIB.
+            Batas ini tidak termasuk pukul 00.00.
+        </p>
+        <p class="text-sm">
+            Setelah dikirim, data anggota hanya dapat diubah jika panitia
+            meminta revisi sebelum batas tersebut. Satu NISN tidak dapat
+            digunakan pada lebih dari satu tim atau lomba dalam edisi ini.
+        </p>
+        <p
+            v-if="
+                registration.status === 'revision_required' &&
+                registration.reviewNotes
+            "
+            class="border-2 border-brand-ink bg-brand-lavender p-3 text-sm"
+            role="status"
+        >
+            Arahan revisi admin: {{ registration.reviewNotes }}
+        </p>
+        <p v-if="isClash" class="text-sm">
+            PLAI CLASH memerlukan 5 pemain inti, termasuk ketua, dan boleh
+            menambah 1 pemain cadangan. Isi User ID dan Zone ID Mobile Legends
+            untuk setiap pemain, misalnya 123456789 dan 1234. Jangan masukkan
+            kata sandi akun game.
+        </p>
 
         <div
             v-if="!availability.available"
@@ -283,10 +363,11 @@ function setDocumentDialogOpen(open: boolean): void {
                 <label
                     v-if="registration.competition.gameIdRequired"
                     class="grid gap-1 text-sm font-semibold"
-                    >Game ID ketua<input
+                    >User ID Mobile Legends ketua<input
                         v-model="form.leader.gameId"
                         :disabled="!availability.available || form.processing"
                         required
+                        inputmode="numeric"
                         maxlength="100"
                         class="registration-input"
                 /></label>
@@ -295,10 +376,11 @@ function setDocumentDialogOpen(open: boolean): void {
                         registration.competition.serverZoneIdRequired === true
                     "
                     class="grid gap-1 text-sm font-semibold"
-                    >ID server/zona ketua<input
+                    >Zone ID Mobile Legends ketua<input
                         v-model="form.leader.gameServerId"
                         :disabled="!availability.available || form.processing"
                         required
+                        inputmode="numeric"
                         maxlength="100"
                         class="registration-input"
                 /></label>
@@ -458,7 +540,12 @@ function setDocumentDialogOpen(open: boolean): void {
                         class="registration-input"
                     >
                         <option value="member">Peserta utama</option>
-                        <option value="substitute">Pemain cadangan</option>
+                        <option
+                            v-if="registration.competition.substituteLimit"
+                            value="substitute"
+                        >
+                            Pemain cadangan
+                        </option>
                         <option value="advisor">Guru pembimbing</option>
                     </select></label
                 >
@@ -524,9 +611,10 @@ function setDocumentDialogOpen(open: boolean): void {
                         newMember.memberRole !== 'advisor'
                     "
                     class="grid gap-1 text-sm font-semibold"
-                    >Game ID<input
+                    >User ID Mobile Legends<input
                         v-model="newMember.gameId"
                         required
+                        inputmode="numeric"
                         class="registration-input"
                 /></label>
                 <label
@@ -535,9 +623,10 @@ function setDocumentDialogOpen(open: boolean): void {
                             true && newMember.memberRole !== 'advisor'
                     "
                     class="grid gap-1 text-sm font-semibold"
-                    >ID server/zona<input
+                    >Zone ID Mobile Legends<input
                         v-model="newMember.gameServerId"
                         required
+                        inputmode="numeric"
                         class="registration-input"
                 /></label>
                 <label

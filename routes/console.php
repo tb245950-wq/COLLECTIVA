@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 Schedule::command('documents:cleanup-expired-uploads --execute')
     ->hourly()
     ->withoutOverlapping();
+
+Schedule::command('retention:process')->daily()->withoutOverlapping();
+Schedule::command('retention:process --execute')->daily()->withoutOverlapping();

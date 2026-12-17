@@ -1,5 +1,7 @@
 # Pemetaan sumber guidebook kompetisi
 
+Pemeriksaan ulang workspace pada 16 Desember 2026 tidak menemukan PDF guidebook PLAITHON atau PLAI FLAGHUNT. Karena itu, bagian guidebook yang masih memuat jumlah lama belum dapat diidentifikasi. Ketentuan layanan yang disetujui di `resources/legal/terms-of-service-v1.0.md` masih menyebut FLAGHUNT tiga peserta dan PLAITHON 4–5 peserta; dokumen dan riwayat persetujuannya tidak diubah.
+
 Pemeriksaan workspace pada 12 Desember 2026 tidak menemukan file PDF PLAITHON Guidebook atau PLAI FLAGHUNT Guidebook. Tidak ada halaman, tabel, hyperlink, atau lampiran PDF yang dapat diekstrak dan tidak ada isi guidebook yang diklaim sebagai sudah diverifikasi.
 
 | Dokumen | Halaman | Bagian | Informasi | Status |

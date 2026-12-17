@@ -2,6 +2,8 @@
 
 Open **Sponsor & Partner** in the administrator sidebar and select an edition. A verified administrator with confirmed Fortify two-factor authentication can manage its records.
 
+The homepage separately displays the owner-supplied SMP Budi Mulia Dua logo as a static **Supported by** acknowledgement. Sponsorship and media partner slots say that information is forthcoming until the corresponding published partner categories are available. The static acknowledgement does not create a partner record or bypass the administrator publication workflow.
+
 1. Add a category, select its logo size and set its display order. Enter approved category names such as Presented By, Main Sponsor, Gold Sponsor, Silver Sponsor, Bronze Sponsor, Supported By, Media Partner or Community Partner. Names and sizes are editable per edition.
 2. Add the partner's approved name, logo, category and display order. The description and HTTP or HTTPS website are optional. Check the on-page preview and save as a draft until the organizer approves publication.
 3. Enable **Publikasikan partner** and save. The public homepage and logo endpoint both require the current published edition, an active category and a published partner. Equal orders are resolved by record ID. Size sets visual emphasis independently of order.

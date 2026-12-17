@@ -12,6 +12,7 @@ use App\Models\EventPartner;
 use App\Models\PartnershipCategory;
 use App\Models\Timeline;
 use App\Services\RegistrationAvailability;
+use App\Support\AuthenticatedDestination;
 use App\Support\OfficialCompetitionContent;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -203,7 +204,6 @@ class PublicWebsiteController
             return $this->publicPage('public/competitions/Show', $event, [
                 'event' => $this->eventData($event),
                 'competition' => $data,
-                'relatedCompetitions' => [],
                 'preview' => true,
                 'meta' => $this->meta($preview['name'].' — PLAI COLLECTIVA', $preview['description'], 'noindex,follow'),
             ]);
@@ -271,18 +271,10 @@ class PublicWebsiteController
             ->map(fn (Timeline $timeline): array => $this->timelineItemData($timeline))
             ->values()
             ->all();
-        $relatedCompetitions = $this->publicCompetitions($event)
-            ->where('competitions.id', '!=', $competition->id)
-            ->limit(3)
-            ->get()
-            ->map(fn (Competition $related): array => $this->competitionCard($related))
-            ->values()
-            ->all();
 
         return $this->publicPage('public/competitions/Show', $event, [
             'event' => $this->eventData($event),
             'competition' => $data,
-            'relatedCompetitions' => $relatedCompetitions,
             'meta' => $this->meta(
                 $competition->name.' — PLAI COLLECTIVA '.$event->year,
                 $competition->short_description ?: 'Informasi perlombaan '.$competition->name.' di PLAI COLLECTIVA.',
@@ -491,7 +483,10 @@ class PublicWebsiteController
                             ? $competition->registration_opens_at?->isFuture() === true
                             : $competition->registration_opens_at !== null && ! $competition->registration_enabled)),
             ],
-            'contactPersons' => config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
+            'contactPersons' => array_merge(
+                config('collectiva.public_admin_contacts', []),
+                config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
+            ),
             'competitionNavigation' => function () use ($rows): array {
                 if ($rows->isEmpty()) {
                     return ['preview' => true, 'items' => array_map(static fn (array $category): array => [
@@ -564,7 +559,7 @@ class PublicWebsiteController
             'registrationStatus' => $availability['available'] ? 'Pendaftaran dibuka' : $availability['status'],
             'registrationUnavailableReason' => $availability['reason'],
             'registrationAvailable' => $availability['available'],
-            'registrationStartUrl' => $availability['available'] ? route('participant.registrations.start', $competition) : null,
+            'registrationStartUrl' => $availability['available'] ? AuthenticatedDestination::registrationStartUrl($competition) : null,
             'registrationOpensAt' => $this->isoDate($competition->registration_opens_at),
             'registrationClosesAt' => $this->isoDate($competition->registration_closes_at),
             'startsAt' => $this->isoDate($competition->competition_starts_at),

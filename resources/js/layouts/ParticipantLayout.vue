@@ -4,19 +4,17 @@ import {
     Bell,
     CalendarDays,
     ClipboardList,
-    ExternalLink,
     LayoutDashboard,
     LogOut,
     Megaphone,
     Menu,
-    ShieldCheck,
+    Settings,
     Trophy,
     UserRound,
     X,
 } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import BrandWordmark from '@/components/public/BrandWordmark.vue';
-import HomeReturnLink from '@/components/HomeReturnLink.vue';
 import { logout } from '@/routes';
 
 defineProps<{ title?: string }>();
@@ -28,6 +26,9 @@ const mobileMenuButton = useTemplateRef<HTMLButtonElement>('mobileMenuButton');
 const notificationButton =
     useTemplateRef<HTMLButtonElement>('notificationButton');
 const user = computed(() => page.props.auth.user);
+const dashboardHref = computed(
+    () => page.props.auth.dashboardUrl ?? '/dashboard',
+);
 const flashStatus = computed(() => page.props.flash?.status);
 const announcements = computed(
     () =>
@@ -37,10 +38,10 @@ const announcements = computed(
             publishedAt: string;
         }[],
 );
-const navigation = [
+const navigation = computed(() => [
     {
         label: 'Beranda',
-        href: '/dashboard',
+        href: dashboardHref.value,
         icon: LayoutDashboard,
         group: 'Utama',
     },
@@ -52,38 +53,38 @@ const navigation = [
     },
     {
         label: 'Perlombaan',
-        href: '/competitions',
+        href: '/participant/competitions',
         icon: Trophy,
         group: 'Informasi',
     },
     {
         label: 'Jadwal',
-        href: '/timeline',
+        href: '/participant/schedule',
         icon: CalendarDays,
         group: 'Informasi',
     },
     {
         label: 'Pengumuman',
-        href: '/announcements',
+        href: '/participant/announcements',
         icon: Megaphone,
         group: 'Informasi',
     },
     {
         label: 'Profil',
-        href: '/settings/profile',
+        href: '/participant/profile',
         icon: UserRound,
         group: 'Akun',
     },
     {
-        label: 'Keamanan',
-        href: '/settings/security',
-        icon: ShieldCheck,
+        label: 'Pengaturan',
+        href: '/settings/profile',
+        icon: Settings,
         group: 'Akun',
     },
-];
+]);
 const pageTitle = computed(() => {
-    const current = navigation.find((item) =>
-        item.href === '/dashboard'
+    const current = navigation.value.find((item) =>
+        item.href === dashboardHref.value
             ? page.url === item.href
             : page.url.startsWith(item.href),
     );
@@ -91,7 +92,9 @@ const pageTitle = computed(() => {
     return current?.label ?? 'Area Peserta';
 });
 const isActive = (href: string) =>
-    href === '/dashboard' ? page.url === href : page.url.startsWith(href);
+    href === dashboardHref.value
+        ? page.url === href
+        : page.url.startsWith(href);
 const closeMobileMenu = async (): Promise<void> => {
     mobileOpen.value = false;
     await nextTick();
@@ -124,12 +127,12 @@ watch(
         <aside
             class="hidden w-64 shrink-0 bg-white md:flex md:h-full md:flex-col md:overflow-hidden"
         >
-            <Link
-                href="/dashboard"
+            <a
+                :href="dashboardHref"
                 class="flex min-h-20 items-center border-b border-brand-ink/10 px-5"
             >
                 <BrandWordmark />
-            </Link>
+            </a>
 
             <nav
                 aria-label="Navigasi peserta"
@@ -151,7 +154,7 @@ watch(
                             )"
                             :key="item.href"
                         >
-                            <Link
+                            <a
                                 :href="item.href"
                                 :aria-current="
                                     isActive(item.href) ? 'page' : undefined
@@ -169,7 +172,7 @@ watch(
                                     aria-hidden="true"
                                 />
                                 <span>{{ item.label }}</span>
-                            </Link>
+                            </a>
                         </li>
                     </ul>
                 </section>
@@ -179,17 +182,10 @@ watch(
                 <p class="truncate text-sm font-bold">{{ user?.name }}</p>
                 <p class="mt-1 text-xs text-brand-ink/70">Akun peserta</p>
                 <Link
-                    href="/"
-                    class="mt-4 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4"
-                >
-                    <ExternalLink class="size-4" aria-hidden="true" /> Kembali
-                    ke website
-                </Link>
-                <Link
                     :href="logout()"
                     method="post"
                     as="button"
-                    class="mt-3 flex min-h-10 w-full items-center gap-2 text-left text-sm font-bold text-brand-deep-purple underline underline-offset-4"
+                    class="mt-4 flex min-h-10 w-full items-center gap-2 text-left text-sm font-bold text-brand-deep-purple underline underline-offset-4"
                 >
                     <LogOut class="size-4" aria-hidden="true" /> Keluar
                 </Link>
@@ -278,7 +274,7 @@ watch(
                                     class="py-3"
                                 >
                                     <Link
-                                        :href="`/announcements/${item.slug}`"
+                                        :href="`/participant/announcements/${item.slug}`"
                                         class="block text-sm font-bold text-brand-deep-purple underline-offset-4 hover:underline"
                                         >{{ item.title }}</Link
                                     >
@@ -288,14 +284,14 @@ watch(
                                 Belum ada pengumuman resmi.
                             </p>
                             <Link
-                                href="/announcements"
+                                href="/participant/announcements"
                                 class="inline-flex min-h-11 items-center text-sm font-bold text-brand-deep-purple underline underline-offset-4"
                                 >Lihat semua pengumuman</Link
                             >
                         </div>
                     </div>
                     <Link
-                        href="/settings/profile"
+                        href="/participant/profile"
                         class="hidden max-w-48 truncate text-sm font-semibold underline underline-offset-4 sm:block"
                         >{{ user?.name }}</Link
                     >
@@ -323,7 +319,7 @@ watch(
             >
                 <ul class="grid grid-cols-1 gap-1 sm:grid-cols-2">
                     <li v-for="item in navigation" :key="item.href">
-                        <Link
+                        <a
                             :href="item.href"
                             :aria-current="
                                 isActive(item.href) ? 'page' : undefined
@@ -341,17 +337,7 @@ watch(
                                 class="size-4"
                                 aria-hidden="true"
                             />{{ item.label }}
-                        </Link>
-                    </li>
-                    <li>
-                        <Link
-                            href="/"
-                            class="flex min-h-11 items-center gap-3 border-2 border-transparent px-3 py-2 text-sm font-semibold"
-                            ><ExternalLink
-                                class="size-4"
-                                aria-hidden="true"
-                            />Kembali ke website</Link
-                        >
+                        </a>
                     </li>
                 </ul>
             </nav>
@@ -360,9 +346,6 @@ watch(
                 id="main-content"
                 class="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8"
             >
-                <div v-if="page.url !== '/dashboard'" class="mb-5">
-                    <HomeReturnLink />
-                </div>
                 <div
                     v-if="flashStatus"
                     class="mb-6 border-2 border-brand-ink bg-brand-gold/60 px-4 py-3 font-semibold"

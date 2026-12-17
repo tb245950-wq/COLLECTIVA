@@ -10,6 +10,7 @@ use App\Enums\RequirementType;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Registration;
+use App\Models\RegistrationMember;
 use App\Models\RegistrationStatusHistory;
 use App\Notifications\RegistrationSubmittedNotification;
 use App\Services\RegistrationAvailability;
@@ -24,6 +25,7 @@ class SubmitRegistration
     public function handle(Registration $registration): Registration
     {
         $submitted = DB::transaction(function () use ($registration): Registration {
+            DB::select('select pg_advisory_xact_lock(2027, ?)', [$registration->competition->event_id]);
             $competition = Competition::query()->with('event')->lockForUpdate()->findOrFail($registration->competition_id);
             $locked = Registration::query()->with(['members', 'documents'])->lockForUpdate()->findOrFail($registration->id);
 
@@ -31,13 +33,17 @@ class SubmitRegistration
                 throw ValidationException::withMessages(['registration' => 'Pendaftaran ini sudah dikirim atau tidak dapat diubah.']);
             }
             if ($locked->status === RegistrationStatus::RevisionRequired
-                && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->isPast())) {
+                && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->lessThanOrEqualTo(now()))) {
                 throw ValidationException::withMessages(['registration' => 'Batas waktu perbaikan belum dikonfirmasi atau telah berakhir.']);
             }
 
             $availability = $this->availability->forCompetition($competition);
             if (! $availability['available']) {
                 throw ValidationException::withMessages(['registration' => $availability['reason']]);
+            }
+            if ($locked->school_consent_declared_at === null
+                || $locked->school_consent_sop_sha256 !== VerifySchoolConsent::sopHash()) {
+                throw ValidationException::withMessages(['school_consent' => 'Pernyataan persetujuan melalui sekolah untuk SOP yang berlaku wajib dicatat sebelum pengiriman.']);
             }
 
             $this->validateRegistration($locked, $competition);
@@ -96,7 +102,7 @@ class SubmitRegistration
         }
 
         if ($competition->registration_type === RegistrationType::Team && $competition->minimum_members !== null && $mainRoster->count() < $competition->minimum_members) {
-            throw ValidationException::withMessages(['members' => 'Jumlah peserta utama belum memenuhi batas minimum yang dikonfigurasi.']);
+            throw ValidationException::withMessages(['members' => 'Tambahkan peserta utama hingga berjumlah '.$competition->minimum_members.'. Saat ini baru '.$mainRoster->count().'.']);
         }
 
         if ($competition->maximum_members !== null) {
@@ -138,13 +144,40 @@ class SubmitRegistration
                 if ($competition->server_zone_id_required === true && blank($member->game_server_id)) {
                     throw ValidationException::withMessages(['members' => 'ID server atau zona game wajib dilengkapi.']);
                 }
+                if ($competition->event->year === 2027 && $competition->slug === 'plai-clash'
+                    && (! preg_match('/^[0-9]+$/D', (string) $member->game_id)
+                        || ! preg_match('/^[0-9]+$/D', (string) $member->game_server_id))) {
+                    throw ValidationException::withMessages(['members' => 'User ID dan Zone ID Mobile Legends harus berisi angka untuk setiap pemain, termasuk cadangan.']);
+                }
                 if ($competition->instrument_roles_required && empty($member->instrument_roles)) {
                     throw ValidationException::withMessages(['members' => 'Instrumen atau peran setiap anggota band wajib dilengkapi.']);
                 }
             }
-            if ($member->member_role === MemberRole::Advisor && blank($member->nip)) {
-                throw ValidationException::withMessages(['members' => 'NIP guru pembimbing wajib dilengkapi.']);
+            if ($member->member_role === MemberRole::Advisor
+                && (blank($member->nip) || ($competition->event->slug === 'plai-collectiva-2027' && blank($member->school_name)))) {
+                throw ValidationException::withMessages(['members' => 'Nama sekolah dan NIP guru pembimbing wajib dilengkapi.']);
             }
+        }
+
+        $students = $members->filter(fn ($member): bool => in_array($member->member_role, [MemberRole::Leader, MemberRole::Member, MemberRole::Substitute], true));
+        $nisns = $students->pluck('nisn')->map(fn ($nisn): string => trim((string) $nisn));
+        if ($nisns->unique()->count() !== $nisns->count()) {
+            throw ValidationException::withMessages(['members' => 'NISN yang sama tidak boleh digunakan oleh dua anggota tim.']);
+        }
+        if ($competition->event->year === 2027 && $competition->slug === 'plai-clash') {
+            $gameAccounts = $students->map(fn ($member): string => trim((string) $member->game_id).':'.trim((string) $member->game_server_id));
+            if ($gameAccounts->unique()->count() !== $gameAccounts->count()) {
+                throw ValidationException::withMessages(['members' => 'Kombinasi User ID dan Zone ID Mobile Legends harus berbeda untuk setiap pemain.']);
+            }
+        }
+        $elsewhere = RegistrationMember::query()->whereIn('nisn', $nisns->all())
+            ->whereIn('member_role', [MemberRole::Leader->value, MemberRole::Member->value, MemberRole::Substitute->value])
+            ->whereHas('registration', fn ($query) => $query->whereKeyNot($registration->id)
+                ->whereIn('status', [RegistrationStatus::Submitted->value, RegistrationStatus::RevisionRequired->value, RegistrationStatus::Approved->value])
+                ->whereHas('competition', fn ($competitionQuery) => $competitionQuery->where('event_id', $competition->event_id)))
+            ->exists();
+        if ($elsewhere) {
+            throw ValidationException::withMessages(['members' => 'NISN peserta sudah tercatat pada pendaftaran lain dalam edisi ini. Hubungi panitia jika datanya perlu diperiksa.']);
         }
     }
 
@@ -187,7 +220,7 @@ class SubmitRegistration
             foreach ($applicableMembers as $member) {
                 $exists = $registration->documents->contains(fn ($document): bool => $document->competition_requirement_id === $requirement->id && $document->registration_member_id === $member->id && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
                 if (! $exists) {
-                    throw ValidationException::withMessages(['documents' => 'Dokumen wajib setiap peserta belum lengkap.']);
+                    throw ValidationException::withMessages(['documents' => $requirement->name.' untuk '.$member->full_name.' belum diunggah atau belum lolos pemeriksaan keamanan.']);
                 }
             }
         }

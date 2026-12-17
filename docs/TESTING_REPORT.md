@@ -1,5 +1,79 @@
 # Testing Report — Phase 8
 
+## 2027 roster-size exception — 16 December 2026
+
+- Targeted isolated PostgreSQL tests passed: 63 tests and 233 assertions, including roster boundaries, unchanged CLASH and SONIC rules, required advisor, school and legal consent, individual documents, and fail-closed scanner checks. Scanner behavior in the new roster tests uses a mock; this is not a live ClamAV or browser UAT result.
+- The operator-approved repository configuration is FLAGHUNT 2–3 and PLAITHON 2–5. At the last local database check the existing values were still 3–3 and 4–5; applying the two protected admin actions and repeating two-student UAT remain pending. Existing registration records and production activation were not changed by this work.
+- A private pre-change PostgreSQL archive was created and its index checked with `pg_restore --list`; restoration was not tested. Approved terms still state the former counts, and the official guidebook PDFs were unavailable for inspection. See `GUIDEBOOK_SOURCE_MAPPING.md`.
+
+## Admin announcement and visibility fix — 16 December 2026
+
+- Admin announcement creation and editing now scope competition choices to the selected edition and surface server validation errors in the Filament action form. Duplicate generated slugs and cross-edition choices are rejected without creating records.
+- With operator authorization to hide used editions and competitions while retaining history, Admin actions now hide them from public views and disable registration. An edition hidden this way can be restored as a draft; registration remains disabled. No operational record was hidden or deleted during this change.
+- Isolated PostgreSQL targeted Pest: **40 tests, 332 assertions passed**, including authorization, announcement creation and validation, hiding, restoration, participant access to permitted historical registration details, and preservation of registration/document records. Pint on changed PHP and PHPStan passed. Actual Firefox verification remains pending; the operator's original report was that the announcement form appeared but its save button seemed unresponsive.
+
+## Operator UAT and Admin preparation — 16 December 2026
+
+- The operator confirmed **Participant Portal UAT PASSED**, all 18 checks, on native PHANTOM. Authentication, UI/UX, wizard, members, upload, submit, notifications, and revision were reported passed. This is an operator statement, not independently captured browser evidence or an itemized test log.
+- Participant source is feature-frozen and checkpointed; see `FILAMENT_PARTICIPANT_UAT.md`. Admin UAT remains pending; use `FILAMENT_ADMIN_UAT.md`.
+- Admin preparation targeted isolated PostgreSQL Pest: **39 tests, 326 assertions passed**, covering panel access, account security, document review, registration review, and authenticated rendering. This automated result does not constitute Admin browser UAT or a full regression.
+
+## Account registration wording and consent — 16 December 2026
+
+- The register page now shows one concise team-leader message and only Privacy Policy and Terms checkboxes. Email and Google sign-up use the same two version/hash-bound legal acceptances. Account creation no longer claims school consent; the existing school declaration remains required when starting a competition registration, before member data is entered.
+- Targeted isolated PostgreSQL Pest passed **36 tests, 178 assertions** for email, Google OAuth, cross-framework navigation, and the school gate. Focused PHPStan and Pint passed; Vue TypeScript and ESLint passed. Native headless Firefox rendered `/register` at 1366×1400 with the two checkboxes and updated message. No interactive Google callback or participant UAT result is inferred from this screenshot.
+
+## Native PHANTOM individual documents and Filament refinement — 16 December 2026
+
+- The verified local `plai_collectiva` database was backed up in custom PostgreSQL format and its archive index was read with `pg_restore --list` before additive migrations. No reset or operational deletion was run. The one approved 2027 registration remains approved; two drafts remain drafts.
+- Approved individual requirements are configured for the four 2027 competitions: PNG/JPEG photo up to 2 MiB and PNG/JPEG/PDF student card up to 5 MiB for each leader and member, plus each registered CLASH substitute. Teacher NIP and school are required in the official edition; teacher photo/card are not. Submission and admin approval now check individual document completion and review. Retention's existing registration-document traversal includes these files and their upload/quarantine paths.
+- PHP `intl` and `zip`, PostgreSQL, Valkey, ClamAV, and the project-owned Laravel service were observed active; Laravel's `DocumentScanner::isAvailable()` returned true. Native ClamAV `--stream` returned `OK` for a clean PDF and `Eicar-Test-Signature FOUND` for EICAR. The first direct-path `clamdscan` attempt returned access denied because clamd cannot read the caller's temporary files; stream scanning succeeded. The application uses ClamAV `INSTREAM`.
+- Isolated PostgreSQL targeted tests for requirements, submit, activation, admin review, private preview, chunk upload, retention, school consent, roster rules, file inspection, and scanner behavior passed **71 tests and 377 assertions**. A separate populated Filament rendering/filter run passed **4 tests and 63 assertions**. Focused PHPStan passed with zero source errors; Pint passed on changed PHP files. Authenticated Firefox viewport review and interactive document upload remain pending; no browser PASS is claimed.
+- Release blockers: teacher non-ASN identity alternative is undecided while NIP remains mandatory; the institution should confirm whether the approved Privacy Policy explicitly covers the newly required photos and cards. Production registration, route cutover, and deployment remain closed pending operator UAT and technical/operational gates.
+
+## Native PHANTOM account registration activation — 16 December 2026
+
+- Operator Firefox reported a generic Filament action error on FLAGHUNT. The local database has two preserved draft registrations for FLAGHUNT; `ConfirmRequirements` rejected any registration, including drafts. Confirmation now permits drafts while submitted registrations still lock the action. Expected 422 readiness failures in the Filament event/competition actions now display their specific reason. Targeted Filament and legacy activation regression passed **6 tests, 53 assertions**; focused PHPStan and Pint passed. The actual event privacy and four competition activation switches are still false until an authenticated admin with confirmed 2FA acts through Filament.
+- Local `ACCOUNT_REGISTRATION_ENABLED=true` with synthetic mode off. The project-owned Laravel server on loopback port 8000 was restarted to load the changed environment; `GET /register` and `GET /login` returned HTTP 200. Firefox rendered the email registration form, legal and school prerequisite checkboxes, Google sign-up button, and Google login button.
+- Google OAuth initiation redirected to `accounts.google.com` with callback `http://127.0.0.1:8000/auth/google/callback`. A real Google account callback was not exercised; provider-side redirect authorization and interactive sign-in still require operator Firefox UAT.
+- Focused isolated PostgreSQL Pest passed **32 tests, 170 assertions** for account registration, OAuth, activation controls, and school consent; another **24 tests, 188 assertions** passed for registration, uploads, and Participant Filament. Native ClamAV live tests passed **3 tests, 5 assertions** for clean, EICAR, and attachment handling.
+- The 2027 event privacy switch, all four requirements-confirmation switches, and all four competition activation switches remain false. Their existing Filament actions require a real authenticated admin with confirmed 2FA; no admin actor was impersonated. A read-only in-memory gate projection showed all four competitions available if these nine switches are confirmed. Production configuration and registration were not changed.
+
+## Native PHANTOM child-consent and withdrawal verification — 16 December 2026
+
+- Verified the development database as `plai_collectiva`, role `collectiva`, server `127.0.0.1:5432`. Created a protected custom-format backup before the additive migrations and verified its `pg_restore --list` catalog. Applied migrations `000004` and `000005`; no reset or operational deletion occurred. This archive catalog check is not a full restore test.
+- Focused isolated PostgreSQL Pest: **28 tests, 170 assertions passed** for school delegation verification, admin withdrawal actions, retention interaction, registration and Filament workflows. Auth/account path Pest: **32 tests, 166 assertions passed** for ordinary and Google OAuth legal/consent handling and navigation. After adding explicit missing-confirmation cases, the relevant account subset passed **24 tests, 126 assertions**.
+- Focused PHPStan passed with zero errors; Pint and TypeScript passed. No new Firefox browser PASS is claimed.
+- Local runtime policy approval flags for child/participant consent are true and the approved SOP hash matches. `ACCOUNT_REGISTRATION_ENABLED=false`, synthetic registration is false, and the launch gate reports account creation false. Official registration remains closed.
+
+## Native PHANTOM legal and retention verification — 16 December 2026
+
+- The operator confirmed Privacy Policy, Terms & Conditions, and retention SOP v1.0 approval; exact source hashes and metadata are in `docs/LEGAL_APPROVAL_RECORD.md`. Local PostgreSQL `plai_collectiva` received only additive legal/retention migrations after identity and protected-backup checks. No operational deletion ran.
+- Focused isolated PostgreSQL Pest: **30 tests, 229 assertions passed** across retention, legal reacceptance, registration deadline, and Filament access. Coverage includes edition isolation, confirmed admin 2FA, legal hold, private/quarantine/staging removal in fake private storage, fail/retry, cross-edition account protection, subject-request verification, scheduled dry-run preparation, and closed-edition access restriction.
+- Focused PHPStan and Pint passed after the final policy fix. The Filament route `GET /admin-v2/data-retention` is registered and its authenticated render passed in Pest. No Firefox browser PASS or production deletion/restore claim is made.
+- Retention policy approval is true only in local runtime. Guardian-consent and participant-consent gates remain false; `ACCOUNT_REGISTRATION_ENABLED` and `RETENTION_EXECUTION_ENABLED` are false. Native HTTP smoke returned 404 for `/register`, 302 for unauthenticated `/admin-v2/data-retention`, and 200 for `/`. External backup expiry, logs, organizer copies, official request channel, failure-alert recipients/delivery, production infrastructure, and child-data approval require operator/DevOps verification before operational release.
+
+> **15 December 2026 synthetic UAT infrastructure:** The dedicated `collectiva_uat` Docker environment now passes guarded synthetic availability for all four competitions, with institutional approvals and production activation still false. The production preflight rejects synthetic settings; scanner outage remains fail-closed. Latest full isolated Pest: **356 tests, 2,682 assertions**; Firefox workflows remain pending. See [current browser checklist](FILAMENT_BROWSER_VERIFICATION.md).
+
+## Dual Filament stabilization — 15 December 2026
+
+- After the local PHP `intl` runtime fix and admin/participant refinements, the full isolated PostgreSQL suite passed **353 tests and 2,675 assertions**, excluding three `live-scanner` tests. The new authenticated rendering tests cover all 21 admin and 9 participant GET pages with populated synthetic records, dashboard edition scope, native widgets, relation managers, and table filters. Existing action tests now also exercise Filament approve/reject, private preview visibility, and partner/category deletion.
+- PHPStan passed with zero errors; Pint, TypeScript, ESLint, and frontend checks passed. Production Vite build verified **104 entries** and the local font stylesheet. Route list: **163, zero conflicts**. The dev-only `public/hot` marker was restored after the build check.
+- The actual local server had omitted `intl` despite the test CLI loading it. Project-local dev PHP configuration now enables it for the COLLECTIVA server, and the restarted HTTP process was confirmed to load `intl.so`. The connected browser origin approval gate rejected `http://127.0.0.1:8000`; no browser PASS is claimed. See [FILAMENT_STABILIZATION.md](FILAMENT_STABILIZATION.md) for defect and manual page matrices. The prior production image and Docker rehearsal are not post-stabilization evidence.
+
+## Participant Filament UI refinement — 15 December 2026
+
+- The full isolated PostgreSQL Pest suite passed **347 tests, 2,587 assertions**, excluding three `live-scanner` tests. A new card and dashboard test covers participant-safe availability wording and the edition name. The document-page test now targets the upload form's registration attribute rather than a CSS selector and explicitly supplies an available scanner double. It does not replace live scanner or browser evidence.
+- PHPStan passed with zero errors, Pint passed, `npm run check` passed 162 formatted files and 130 linted files, `npm run types:check` and `npm run lint:eslint` passed, and `npm run build` verified **104 Vite entries**. Route enumeration found **163 routes and zero method/URI conflicts**; `git diff --check` passed.
+- The existing production application image and seven-service rehearsal predate these source changes and are not post-refinement evidence. No COLLECTIVA containers were running during the read-only runtime investigation. Firefox responsive, theme, console, and actual Filament document upload checks remain **PENDING**. See [FILAMENT_PARTICIPANT_UAT.md](FILAMENT_PARTICIPANT_UAT.md). UAT sign-off and cleanup are **NO-GO**.
+
+## Final release preparation checks — 15 December 2026
+
+- The full isolated `plai_collectiva_test` PostgreSQL Pest run passed **345 tests and 2,575 assertions**, excluding three `live-scanner` tests. The host PHP CLI required process-local `intl` enablement and a 512 MiB memory limit; attempts under the sandbox and 128 MiB default did not complete. A focused document ownership test passed separately during diagnosis.
+- A seven-service Docker Compose rehearsal used `/tmp` storage, synthetic secrets, private `172.30.10/20` networks and no published host ports. All services became healthy. Live ClamAV checks passed for current signatures, a clean payload, EICAR quarantine, and unavailable fail-closed behavior. Web `/up`, route enumeration, and PostgreSQL/Redis/storage persistence after rehearsal-only restarts passed. The stack was stopped with `docker compose down`; rehearsal data was retained.
+- The production application image built and passed a networkless check for `pdo_pgsql`, `redis`, `intl`, `zip`, asset manifest and Filament assets, with no `.env` or `public/hot`. `npm run build` passed with **104 Vite entries**. `npm run check` passed 161 formatted and 130 linted files; `npm run types:check`, Pint, PHPStan (zero errors with 512 MiB worker limit), Compose validation, and `git diff --check` passed. `composer validate --no-interaction` passed with warnings about intentional exact Filament and Livewire pins.
+- `route:list --json` reported **163 routes, zero duplicate method/URI pairs**. `/admin` and `/dashboard` still serve legacy controllers while the Filament panels retain temporary paths. This is deliberate because an authenticated browser upload through Filament with live ClamAV and operator review of the recovery archive remain pending. Manual Firefox verification is **PASS** only for operator-confirmed panel usability and authentication redirect; automated browser and all-viewport coverage were not performed. No GitHub Actions run or campus VPS check is claimed.
+
 ## Phase 9.10.2 focused verification before provisioning
 
 - Focused `ProductionSyncApplyGuardTest`: first run failed 1 of 4 tests because the new directory check rejected a safe sticky `/tmp` fixture. The rule was corrected to require sticky protection and non-runtime ownership for writable parent directories; rerun passed **4 tests, 29 assertions**.
@@ -102,6 +176,7 @@ php artisan test
 ```
 
 The developer should report the final passing/failed/skipped test and assertion counts. No test result from this audit is presented as a full-suite pass.
+
 ## Phase 9.8.1 verification (2026-12-12)
 
 - Full Pest: **164 passed, 0 failed; 1,188 assertions** on isolated PostgreSQL.
@@ -111,6 +186,7 @@ The developer should report the final passing/failed/skipped test and assertion 
 - Public homepage, Four Arenas, dropdown, four competition details, overflow,
   console errors, and HMR/localhost request checks: passed.
 - Admin/participant browser pages were not opened in this public fixture run.
+
 ## Phase 9.8.5 verification
 
 - Focused public/dashboard Pest: 19 passed, 521 assertions.
@@ -120,7 +196,6 @@ The developer should report the final passing/failed/skipped test and assertion 
   1440, dan 1920px; overflow, Escape, mobile accordion, dan console/network
   checks lulus.
 - Full suite setelah perubahan ini belum dijalankan.
-
 
 ## Phase 9.8.7
 
@@ -177,11 +252,37 @@ Further B.3 verification exercised authenticated HTTP participant and 2FA admini
 ## Task C beta UI
 
 Final isolated PostgreSQL regression passed 190 tests and 1,374 assertions. A focused public competition run passed 21 tests and 465 assertions before the final registration-gate test was added. TypeScript, frontend formatting/lint, Pint and PHPStan passed. Production build verified 90 Vite entries. Chromium results and screenshots are recorded in `docs/evidence/task_c/verification.md`. Local non-test event data, production runtime, full WCAG compliance, and Task B.3 safeguards were not verified by this UI review.
+
 ## Registration launch candidate — 2026-12-13
 
 Before any test database mutation, the effective Laravel connection was verified as `APP_ENV=testing`, PostgreSQL `plai_collectiva_test` on local `127.0.0.1:5432`, role `collectiva`, with array cache/session/mail and sync queue. `tests/TestCase.php` now repeats this check before each test setup. The operator explicitly authorized this test database; no other existing database was refreshed. The final Pest run passed **217 tests, 1,556 assertions**. Focused OAuth tests passed **12 tests, 62 assertions**; email/password registration and authentication passed **14 tests, 60 assertions**. OAuth success tests use Socialite fake profiles; the state mismatch test exercises the real provider's pre-network state rejection. No real Google or GitHub end-to-end callback was tested.
 
 PHPStan passed with zero errors using the project's 1 GiB analysis limit. Pint, TypeScript, and `npm run check` passed. The final `npm run build` passed with **91 Vite entries** and local fonts after the pre-existing development `public/hot` marker was temporarily moved; the marker was restored afterward. A sanitized actual release artifact tied to an approved commit has not been assembled. `composer audit --no-interaction` and `npm audit --omit=dev --audit-level=high` each reported zero vulnerabilities. No current browser QA was performed.
+
 # Verification update — 2026-12-13
 
 The latest full isolated PostgreSQL run passed **230 Pest tests / 1,657 assertions** against `plai_collectiva_test`. Focused registration activation and calendar tests passed 7 tests / 71 assertions. PHPStan passed with a 512 MiB per-worker limit after its default 128 MiB worker limit caused a resource error; Pint, TypeScript, frontend formatting and lint passed. The frontend compiled successfully. The combined `npm run build` command initially failed because the local Vite server left `public/hot`; after removing that generated HMR marker, `php infra/deploy/check-vite-assets.php` passed with **101 Vite manifest entries** and local fonts. This is source/build verification on PHANTOM, not a Debian release artifact or NETISH browser smoke test. Mock Google OAuth tests do not prove the real provider callback or SMTP delivery.
+
+## Registration continuation — 2026-12-14
+
+The first full run on a newly initialized temporary PostgreSQL cluster returned 266 passed and 11 failed out of 277 tests. Three live ClamAV integration tests could not reach port 13310. Eight synchronization tests failed because their test-only identity guard still expected port 5432; the guard was updated to verify the temporary cluster's data directory and port 55432. The focused synchronization rerun passed 12 tests and 68 assertions. The final full run excluding only the three tagged `live-scanner` tests passed **274 tests and 2,004 assertions**. PHPStan, Pint, frontend formatting/lint, TypeScript, and production Vite build passed; the build verifier reported 103 entries. The temporary test cluster avoided resetting an existing database. See `ENGINEERING_REPORT_2026_12_14.md` for scope and readiness limits.
+
+## Native PHANTOM transition — 2026-12-16
+
+The dedicated `collectiva-synthetic-uat` Compose project was identified by its Docker labels. Its only running container, Redis, was stopped; the six other containers were already stopped. Its volume and rehearsal data were retained. The normal local runtime now reports `LOCAL_SYNTHETIC_REGISTRATION_ENABLED=false`, and the synthetic guard reports false. The existing project-local PHP scan directory loads `intl`; `zip` is already loaded. Native PostgreSQL is active on loopback, but native Redis and ClamAV are not installed and the current account cannot use passwordless sudo. The Laravel scanner reports unavailable and the registration launch gate remains closed.
+
+The 2027 development database has four published competitions, 14 timeline rows, and one required 20 MiB PDF delegation-letter requirement per competition. CLASH still has a null substitute limit and two 2027 registrations exist. The official synchronization dry run reported changes and an event date difference requiring administrator review. No synchronization apply or migration was run. Targeted Pest on the isolated PostgreSQL test database passed **17 tests and 38 assertions** for the synthetic guard, CLASH rules, and registration activation. A project-local PHP server returned HTTP 200 for `/`, `/competitions`, `/timeline`, `/announcements`, `/login`, `/privacy-policy`, and `/terms-of-service`; unauthenticated `/admin` and `/dashboard` returned redirects. Manual Firefox workflows, live ClamAV clean/EICAR/outage checks, Redis, and the final full regression were not run.
+
+The official sync plan is `68a1e16c01415e1b6df6d449db19fdafcddf9bf93c0ac63aa820582b709c7fc8`. The current event start/end are 10 December 2026 12:00 WIB and 10 January 2027 12:00 WIB; the official definitions are 14 January 2027 00:00 WIB and 17 January 2027 00:00 WIB. Sync refuses these administrator-managed conflicts. A private custom-format backup was created outside the project at `/home/partrick/.local/share/collectiva-backups/plai_collectiva_pre_sync_20261216.dump` with mode 600 and a valid `pg_restore --list`; SHA-256 is `900619ac56ac74e4b82bebc71564aec4b6839d862377a4e8b5d24ee54b1d579d`. Restore verification awaits an independently created empty database because the application role lacks `CREATEDB`. A non-authorizing permit draft was prepared separately; it cannot pass the apply guard. Focused sync/permit tests passed **5 tests and 56 assertions**. No non-test database mutation was performed.
+
+The operator created `plai_collectiva_release_restore_20261216` as an empty database owned by `collectiva`. The private archive restored successfully. Its 27-table schema inventory and all 26 non-session table fingerprints matched the source; sessions are intentionally excluded by the existing apply guard. The two existing 2027 registrations are drafts. The permit remains a non-authorizing draft pending operator approval of the date correction and synchronization. Native ClamAV/Valkey setup and live scanner/browser checks remain pending operator installation.
+
+The operator subsequently approved correcting the two event dates and running the official synchronization. A target-checked local transaction set the 2027 event to 14–17 January 2027 and wrote a minimal audit row. A fresh private backup (`plai_collectiva_pre_sync_after_dates_20261216.dump`, SHA-256 `dd0fa5211b88f9b96428922db93489d21551cc7749f7a150e6cfca941e444e12`) was listed successfully, restored into only the approved restore database, and checked against all 26 non-session table fingerprints again. The target-bound operator permit was then created privately and official plan `cadd19e4c60b7155f01655d5ee32f6cf502e26e111dadd823e2fa5a974b5e1be` applied successfully. Post-apply checks show CLASH has exactly five main players, one optional substitute, required game/server IDs, and a 20 MiB PDF delegation requirement. Synthetic mode and all four competition activation flags remain false; the institutional launch gate is still closed. The two existing registrations remain drafts. No migrations, production access, Docker rehearsal, or full regression were run.
+
+### Native services after operator installation
+
+The operator installed Valkey, php-redis, and ClamAV, updated all three official signature databases, and started their native services. The first listener check occurred while clamd was still loading signatures; it later bound `127.0.0.1:13310` without another systemd change. Laravel now reports scanner availability and a successful Redis ping. A project-local PHP INI entry loads igbinary/redis alongside intl; local cache, session, and queue drivers now use Redis. A relative `PHP_INI_SCAN_DIR` initially caused five HTTP 500 responses because the PHP server child did not load Redis; restarting with the absolute project INI path fixed this. The dedicated `composer dev` multiplexer was restarted with the corrected server and queue commands. Current HTTP smoke: `/`, `/competitions`, `/timeline`, `/announcements`, `/login` returned 200; unauthenticated `/admin` and `/dashboard` redirected. Native scanner unit tests passed **13 tests and 22 assertions**, including EICAR and unavailable behavior; a clean synthetic PDF passed PDF inspection and live scanning, and a 20 MiB + 1 byte file was rejected. Targeted Pint, PHP syntax, and PHPStan on `AppServiceProvider.php` passed. No authenticated Firefox document workflow or final full regression has been run.
+
+### Legal acceptance continuation
+
+The operator reported institutional approval of the Privacy Policy and Terms, but has not yet identified the approver, approval date, evidence artifact, or confirmed that the approved copies are the exact v1.0 files in this tree. The observed local v1.0 source and protected runtime hashes match, and three existing local records for each document have matching hashes. The exact-copy and approval evidence status is recorded in `docs/LEGAL_APPROVAL_RECORD.md`; no document text or historical acceptance was modified. Email registration and Google account creation now bind the rendered document version and SHA-256 to the submitted consent; OAuth additionally binds both hashes across its redirect and callback. A stale document is rejected before account creation. Focused registration, OAuth, cross-framework navigation, and reacceptance tests passed **41 tests and 234 assertions**; legal document presentation passed **4 tests and 48 assertions**. Targeted PHPStan and Pint passed; Vue TypeScript checking and the changed Vue page's formatting/lint passed. A first focused run had one expected-status failure because a closed OAuth gate returned validation errors; it was corrected to return 404 and the full focused group passed. Account creation, competition activation, and the institutional launch gate remain closed. No Firefox or final full regression result is claimed.
