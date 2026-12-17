@@ -483,7 +483,10 @@ class PublicWebsiteController
                             ? $competition->registration_opens_at?->isFuture() === true
                             : $competition->registration_opens_at !== null && ! $competition->registration_enabled)),
             ],
-            'contactPersons' => config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
+            'contactPersons' => array_merge(
+                config('collectiva.public_admin_contacts', []),
+                config('collectiva.contact_persons_published') ? config('collectiva.contact_persons', []) : [],
+            ),
             'competitionNavigation' => function () use ($rows): array {
                 if ($rows->isEmpty()) {
                     return ['preview' => true, 'items' => array_map(static fn (array $category): array => [

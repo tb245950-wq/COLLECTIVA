@@ -23,6 +23,11 @@ return [
 
     'contact_persons' => [],
 
+    'public_admin_contacts' => [
+        ['name' => 'Ade Galih Budiyanti', 'phone' => '+62 882-2377-8024', 'whatsapp' => '6288223778024'],
+        ['name' => 'Kartika Pricilla', 'phone' => '0815-2254-9734', 'whatsapp' => '6281522549734'],
+    ],
+
     // "prelaunch" is an explicit operator declaration that registration is
     // planned but not yet activated, even after the scheduled opening time.
     // The public event, closing boundary and competition flags still gate it.

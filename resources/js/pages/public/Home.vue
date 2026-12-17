@@ -299,12 +299,7 @@ const faq = computed(() => [
         </section>
         <section id="partner" class="public-section bg-brand-lavender/55">
             <div class="public-container">
-                <SectionHeading
-                    eyebrow="Sponsor, pendukung &amp; mitra"
-                    title="Bersama, perjalanan ini lebih besar."
-                    description="Kenali pihak yang mendukung PLAI COLLECTIVA."
-                />
-                <div class="mt-10 space-y-14 sm:space-y-16">
+                <div class="space-y-14 sm:space-y-16">
                     <PartnerLogoSection
                         title="Supported By"
                         :partners="supportedPartners"
