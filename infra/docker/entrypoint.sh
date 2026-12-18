@@ -4,6 +4,16 @@ set -eu
 mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache
 
+if ! su-exec www-data test -r bootstrap/app.php; then
+    chmod -R a+rX app bootstrap config database lang public resources routes
+fi
+if [ -d vendor ] && ! su-exec www-data test -r vendor/autoload.php; then
+    chown -R www-data:www-data vendor
+fi
+if [ -d public/build ] && ! su-exec www-data test -r public/build/manifest.json; then
+    chown -R www-data:www-data public/build
+fi
+
 if [ "${1:-}" = php-fpm ]; then
     export HOME=/tmp
     export COMPOSER_ALLOW_SUPERUSER=1
