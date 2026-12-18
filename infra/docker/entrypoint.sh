@@ -1,35 +1,46 @@
 #!/bin/sh
 set -eu
 
+chmod a+rx .
 mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache
 
 if ! su-exec www-data test -r bootstrap/app.php; then
     chmod -R a+rX app bootstrap config database lang public resources routes
 fi
-if [ -d vendor ] && ! su-exec www-data test -r vendor/autoload.php; then
-    chown -R www-data:www-data vendor
-fi
-if [ -d public/build ] && ! su-exec www-data test -r public/build/manifest.json; then
-    chown -R www-data:www-data public/build
-fi
 
 if [ "${1:-}" = php-fpm ]; then
     export HOME=/tmp
     export COMPOSER_ALLOW_SUPERUSER=1
-    if [ ! -f vendor/autoload.php ]; then
-        echo "[entrypoint] vendor/autoload.php tidak ditemukan, menjalankan composer install..."
+
+    if [ ! -d vendor ] || [ ! -f vendor/autoload.php ] || [ ! -f vendor/composer/installed.json ]; then
+        echo "[entrypoint] vendor belum tersedia/lengkap, menjalankan composer install..."
+        mkdir -p vendor
+        chown -R www-data:www-data vendor
         composer install --no-dev --optimize-autoloader --no-interaction
         chown -R www-data:www-data vendor
         su-exec www-data php artisan filament:assets
         su-exec www-data php artisan wayfinder:generate --with-form
+    else
+        echo "[entrypoint] vendor sudah tersedia, skip composer install."
     fi
-    if [ ! -f public/build/manifest.json ]; then
-        echo "[entrypoint] public/build/manifest.json tidak ditemukan, menjalankan build frontend..."
+
+    if [ -d vendor ] && { ! su-exec www-data test -r vendor/autoload.php || ! su-exec www-data test -w vendor; }; then
+        chown -R www-data:www-data vendor
+    fi
+
+    if [ ! -d public/build ] || [ ! -f public/build/manifest.json ]; then
+        echo "[entrypoint] public/build belum tersedia/lengkap, menjalankan build frontend..."
         if [ ! -d node_modules ]; then
             npm ci --no-audit --no-fund
         fi
         npm run build
+        chown -R www-data:www-data public/build
+    else
+        echo "[entrypoint] public/build sudah tersedia, skip npm build."
+    fi
+
+    if [ -d public/build ] && ! su-exec www-data test -r public/build/manifest.json; then
         chown -R www-data:www-data public/build
     fi
 fi
