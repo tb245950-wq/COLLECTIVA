@@ -2,24 +2,32 @@
 set -eu
 
 mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache
+
 if [ "${1:-}" = php-fpm ]; then
     export HOME=/tmp
     if [ ! -f vendor/autoload.php ]; then
         composer install --no-dev --optimize-autoloader --no-interaction
-        php artisan filament:assets
-        php artisan wayfinder:generate --with-form
+        chown -R www-data:www-data vendor
+        su-exec www-data php artisan filament:assets
+        su-exec www-data php artisan wayfinder:generate --with-form
     fi
     if [ ! -f public/build/manifest.json ]; then
         npm ci --no-audit --no-fund
         npm run build
+        chown -R www-data:www-data public/build
     fi
 fi
-php /usr/local/bin/collectiva-preflight.php
+
+su-exec www-data php /usr/local/bin/collectiva-preflight.php
+
 if [ "${1:-}" = php-fpm ]; then
-    php artisan migrate --force --no-interaction
-    php artisan optimize:clear
-    php artisan optimize
-    mkdir -p /var/lib/nginx/tmp /var/lib/nginx/logs
+    su-exec www-data php artisan migrate --force --no-interaction
+    su-exec www-data php artisan optimize:clear
+    su-exec www-data php artisan optimize
+    mkdir -p /var/lib/nginx/tmp /var/lib/nginx/logs /run/nginx /var/log/nginx
+    chown -R www-data:www-data /var/lib/nginx /var/log/nginx /run/nginx
     nginx
 fi
-exec "$@"
+
+exec su-exec www-data "$@"
