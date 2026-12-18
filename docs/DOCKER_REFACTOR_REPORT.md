@@ -1,5 +1,7 @@
 # Docker infrastructure refactor report — 2026-12-14
 
+Current project-relative deployment and migration instructions: [directory migration](DOCKER_DIRECTORY_MIGRATION.md). The paths below describe the historical refactor.
+
 ## 15 December 2026 correction
 
 The historical `172.28.10/20` topology below is superseded by canonical `172.30.10.0/24` and `172.30.20.0/24`, with Nginx and the sole trusted proxy at `172.30.10.10`. An isolated PHANTOM rehearsal subsequently reached seven healthy services with no published ports or production mounts; live ClamAV, web health, and PostgreSQL/Redis/storage persistence passed. See [Docker infrastructure](DOCKER_INFRASTRUCTURE.md) and [Filament migration status](FILAMENT_MIGRATION_STATUS.md) for the corrected health, secret, storage, and Nginx findings. Campus target validation remains open.

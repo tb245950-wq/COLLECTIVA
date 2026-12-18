@@ -11,8 +11,7 @@ x-app: &app
     init: true
     restart: unless-stopped
     env_file:
-        - path: /srv/collectiva/shared/.env
-          required: false
+        - path: ./shared/.env
     environment:
         DB_HOST: database
         DB_PORT: '5432'
@@ -23,7 +22,7 @@ x-app: &app
         TRUSTED_PROXIES: 172.30.10.10
         COLLECTIVA_WEB_IP: 172.30.10.10
     volumes:
-        - /srv/collectiva/data/storage:/var/www/html/storage
+        - ./data/storage:/var/www/html/storage
         - public-assets:/srv/collectiva/public
     tmpfs:
         - /tmp:rw,noexec,nosuid,size=64m
@@ -40,7 +39,7 @@ services:
         image: clamav/clamav:1.5.5_base-debian13-slim@sha256:8dbaccaf163cccbfc556114c373d5af4a4ea9e9840bbe7780f9a3e46b19bffd4
         restart: unless-stopped
         volumes:
-            - /srv/collectiva/data/clamav:/var/lib/clamav
+            - ./data/clamav:/var/lib/clamav
             - ./config/infra/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
         environment:
             CLAMAV_NO_MILTERD: 'true'
@@ -72,7 +71,7 @@ services:
             POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
         secrets: [postgres_password, app_password]
         volumes:
-            - /srv/collectiva/data/postgres:/var/lib/postgresql/data
+            - ./data/postgres:/var/lib/postgresql/data
             - ./config/infra/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
         healthcheck:
             test:
@@ -94,7 +93,7 @@ services:
         command: [redis-server, --appendonly, 'yes', --save, '60', '1000']
         restart: unless-stopped
         volumes:
-            - /srv/collectiva/data/redis:/data
+            - ./data/redis:/data
         healthcheck:
             test: [CMD, redis-cli, ping]
             interval: 10s
@@ -135,7 +134,7 @@ services:
         depends_on:
             app: { condition: service_healthy }
         volumes:
-            - /srv/collectiva/data/storage:/var/www/html/storage
+            - ./data/storage:/var/www/html/storage
         healthcheck:
             test: [CMD, php, /usr/local/bin/collectiva-preflight.php]
             interval: 30s
@@ -149,7 +148,7 @@ services:
         depends_on:
             app: { condition: service_healthy }
         volumes:
-            - /srv/collectiva/data/storage:/var/www/html/storage
+            - ./data/storage:/var/www/html/storage
         healthcheck:
             test: [CMD, php, /usr/local/bin/collectiva-preflight.php]
             interval: 30s
@@ -207,6 +206,6 @@ volumes:
 
 secrets:
     postgres_password:
-        file: /srv/collectiva/shared/secrets/postgres-password
+        file: ./shared/secrets/postgres-password
     app_password:
-        file: /srv/collectiva/shared/secrets/app-password
+        file: ./shared/secrets/app-password
