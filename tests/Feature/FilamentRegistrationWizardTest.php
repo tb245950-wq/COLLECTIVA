@@ -50,22 +50,27 @@ it('persists legacy draft identity through the Filament wizard using the shared 
     Filament::setCurrentPanel(Filament::getPanel('participant'));
     $component = Livewire::actingAs($participant)
         ->test(EditRegistration::class, ['record' => $registration->id])
-        ->fillForm([
-            'teamName' => 'Tim Baru',
-            'contactPhone' => '081234567890',
+        ->set('data.teamName', 'Draf tim')
+        ->call('saveIncompleteDraft')
+        ->assertHasNoErrors();
+    expect($registration->fresh()->team_name)->toBe('Draf tim');
+
+    $component->fillForm([
+        'teamName' => 'Tim Baru',
+        'contactPhone' => '081234567890',
+        'schoolName' => 'SMA Contoh',
+        'province' => 'DIY',
+        'regencyCity' => 'Sleman',
+        'leader' => [
+            'fullName' => 'Ketua Baru',
+            'nisn' => '1234567890',
             'schoolName' => 'SMA Contoh',
-            'province' => 'DIY',
-            'regencyCity' => 'Sleman',
-            'leader' => [
-                'fullName' => 'Ketua Baru',
-                'nisn' => '1234567890',
-                'schoolName' => 'SMA Contoh',
-                'schoolLevel' => 'sma',
-                'gameId' => null,
-                'gameServerId' => null,
-                'instrumentRoles' => [],
-            ],
-        ])
+            'schoolLevel' => 'sma',
+            'gameId' => null,
+            'gameServerId' => null,
+            'instrumentRoles' => [],
+        ],
+    ])
         ->goToNextWizardStep()
         ->assertHasNoFormErrors();
 
@@ -108,7 +113,12 @@ it('forwards the wizard agreement to the authorized submission action', function
         ->with(Mockery::on(fn (Registration $record): bool => $record->is($registration)), true)->andReturn($registration);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
     Livewire::actingAs($participant)->test(EditRegistration::class, ['record' => $registration->id])
-        ->call('submitWizard', ['competitionAgreement' => true])->assertRedirect();
+        ->mountAction('openSubmitReview')
+        ->assertActionMounted('openSubmitReview')
+        ->setActionData(['competitionAgreement' => true])
+        ->callMountedAction()
+        ->assertHasNoActionErrors()
+        ->assertRedirect();
 });
 
 it('saves the 2027 regional selection and restores it when the draft is reopened', function (): void {

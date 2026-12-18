@@ -15,7 +15,11 @@ use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -43,31 +47,74 @@ class MembersRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => match ($this->scope) {
-                'participants' => $query->whereIn('member_role', [MemberRole::Member->value, MemberRole::Substitute->value]),
-                'advisor' => $query->where('member_role', MemberRole::Advisor->value),
-                default => $query,
+            ->modifyQueryUsing(function (Builder $query): Builder {
+                return match ($this->scope) {
+                    'participants' => $query
+                        ->whereIn('member_role', [MemberRole::Member->value, MemberRole::Substitute->value])
+                        ->with(['registration.competition.requirements', 'documents'])
+                        ->orderByRaw("CASE WHEN member_role = 'substitute' THEN 1 ELSE 0 END, sort_order, id"),
+                    'advisor' => $query
+                        ->where('member_role', MemberRole::Advisor->value)
+                        ->with(['registration.competition.requirements', 'documents']),
+                    default => $query,
+                };
+            })
+            ->heading(fn (): string => match ($this->scope) {
+                'participants' => $this->registration()->competition->slug === 'plai-clash' ? 'Pemain inti dan cadangan' : 'Daftar anggota tim',
+                'advisor' => 'Data guru pendamping',
+                default => 'Anggota dan guru pendamping',
+            })
+            ->description(fn (): ?string => match ($this->scope) {
+                'participants' => 'Tambahkan anggota sesuai ketentuan kompetisi, lalu unggah pas foto dan kartu pelajar pada masing-masing kartu.',
+                'advisor' => 'Lengkapi identitas guru pendamping dari sekolah dan unggah pas foto guru pendamping.',
+                default => null,
             })
             ->paginated(false)
-            ->columns([
-                TextColumn::make('full_name')->label('Nama'),
-                TextColumn::make('member_role')->label('Peran')->badge()->formatStateUsing(fn (MemberRole $state): string => match ($state) {
-                    MemberRole::Leader => 'Ketua Tim', MemberRole::Member => 'Anggota',
-                    MemberRole::Substitute => 'Cadangan', MemberRole::Advisor => 'Guru Pendamping',
-                }),
-                TextColumn::make('school_name')->label('Sekolah'),
-                TextColumn::make('game_id')->label('User ID game')->visible(fn (): bool => $this->registration()->competition->slug === 'plai-clash'),
-                TextColumn::make('game_server_id')->label('Zone ID game')->visible(fn (): bool => $this->registration()->competition->slug === 'plai-clash'),
-            ])
+            ->contentGrid(fn (): ?array => match ($this->scope) {
+                'participants' => ['default' => 1, 'md' => 2],
+                'advisor' => ['default' => 1],
+                default => null,
+            })
+            ->columns(match ($this->scope) {
+                'participants', 'advisor' => [
+                    Stack::make([
+                        ViewColumn::make('identity_card')->view($this->scope === 'advisor'
+                            ? 'filament.participant.resources.registration-resource.pages.advisor-card'
+                            : 'filament.participant.resources.registration-resource.pages.member-card'),
+                    ]),
+                ],
+                default => [
+                    TextColumn::make('full_name')->label('Nama'),
+                    TextColumn::make('member_role')->label('Peran')->badge()->formatStateUsing(fn (MemberRole $state): string => match ($state) {
+                        MemberRole::Leader => 'Ketua Tim',
+                        MemberRole::Member => 'Anggota',
+                        MemberRole::Substitute => 'Cadangan',
+                        MemberRole::Advisor => 'Guru Pendamping',
+                    }),
+                    TextColumn::make('school_name')->label('Sekolah'),
+                    TextColumn::make('game_id')->label('User ID game')->visible(fn (): bool => $this->registration()->competition->slug === 'plai-clash'),
+                    TextColumn::make('game_server_id')->label('Zone ID game')->visible(fn (): bool => $this->registration()->competition->slug === 'plai-clash'),
+                ],
+            })
+            ->emptyStateHeading(fn (): string => $this->scope === 'advisor' ? 'Belum ada guru pendamping' : 'Belum ada anggota tim')
+            ->emptyStateDescription(fn (): string => $this->scope === 'advisor'
+                ? 'Klik "Tambah guru pendamping" untuk melengkapi data pembimbing tim.'
+                : 'Klik tombol tambah anggota di atas untuk melengkapi susunan tim.')
             ->headerActions([
                 Action::make('addMultipleMembers')
                     ->label(fn (): string => $this->registration()->competition->slug === 'plai-clash' ? 'Tambah pemain inti' : 'Tambah anggota')
+                    ->color('primary')
+                    ->modalWidth('2xl')
                     ->schema([
-                        Repeater::make('members')->label('Anggota tim')->schema($this->fields(true, MemberRole::Member))
-                            ->defaultItems(1)->minItems(1)
+                        Repeater::make('members')
+                            ->label('Anggota tim')
+                            ->schema($this->fields(true, MemberRole::Member))
+                            ->columns(['default' => 1, 'md' => 2])
+                            ->defaultItems(1)
+                            ->minItems(1)
                             ->maxItems(fn (): int => max(0, (int) $this->registration()->competition->maximum_members
                                 - $this->registration()->members()->whereIn('member_role', [MemberRole::Leader->value, MemberRole::Member->value])->count()))
-                            ->addActionLabel('Tambah anggota'),
+                            ->addActionLabel('Tambah baris anggota'),
                     ])
                     ->authorize(fn (): bool => $this->canManage())
                     ->visible(fn (): bool => $this->scope === 'participants' && $this->canManage()
@@ -85,7 +132,10 @@ class MembersRelationManager extends RelationManager
                     }),
                 Action::make('addSubstitute')
                     ->label('Tambah pemain cadangan (opsional)')
-                    ->schema($this->fields(true, MemberRole::Substitute))
+                    ->color('gray')
+                    ->outlined()
+                    ->modalWidth('2xl')
+                    ->schema(fn (Schema $schema): Schema => $schema->columns(['default' => 1, 'md' => 2])->components($this->fields(true, MemberRole::Substitute)))
                     ->authorize(fn (): bool => $this->canManage())
                     ->visible(fn (): bool => $this->scope === 'participants' && $this->canManage()
                         && $this->registration()->competition->slug === 'plai-clash'
@@ -101,7 +151,9 @@ class MembersRelationManager extends RelationManager
                         'advisor' => 'Tambah guru pendamping',
                         default => 'Tambah anggota atau guru',
                     })
-                    ->schema($this->fields(true))
+                    ->color('primary')
+                    ->modalWidth('2xl')
+                    ->schema(fn (Schema $schema): Schema => $schema->columns(['default' => 1, 'md' => 2])->components($this->fields(true)))
                     ->authorize(fn (): bool => $this->canManage())
                     ->visible(fn (): bool => $this->scope !== 'participants' && $this->registration()->competition->registration_type === RegistrationType::Team && $this->canManage()
                         && ($this->scope !== 'advisor' || ! $this->registration()->members()->where('member_role', MemberRole::Advisor->value)->exists()))
@@ -113,7 +165,11 @@ class MembersRelationManager extends RelationManager
             ->recordActions([
                 Action::make('editMember')
                     ->label('Ubah')
-                    ->schema($this->fields(false))
+                    ->color('gray')
+                    ->outlined()
+                    ->size('sm')
+                    ->modalWidth('2xl')
+                    ->schema(fn (Schema $schema): Schema => $schema->columns(['default' => 1, 'md' => 2])->components($this->fields(false)))
                     ->fillForm(fn (RegistrationMember $record): array => [
                         'fullName' => $record->full_name,
                         'nisn' => $record->nisn,
@@ -134,6 +190,9 @@ class MembersRelationManager extends RelationManager
                     }),
                 Action::make('deleteMember')
                     ->label('Hapus')
+                    ->color('danger')
+                    ->outlined()
+                    ->size('sm')
                     ->requiresConfirmation()
                     ->authorize(fn (RegistrationMember $record): bool => $this->canManage() && auth()->user()->can('delete', $record))
                     ->action(function (RegistrationMember $record): void {
@@ -143,26 +202,81 @@ class MembersRelationManager extends RelationManager
             ]);
     }
 
+    protected function afterActionCalled(Action $action): void
+    {
+        parent::afterActionCalled($action);
+
+        if ($this->scope !== 'all') {
+            $this->dispatch('wizard-roster-changed');
+        }
+    }
+
     /** @return array<int, mixed> */
     private function fields(bool $creating, ?MemberRole $forcedRole = null): array
     {
+        $isParticipant = fn (Get $get, ?RegistrationMember $record = null): bool => $this->scope === 'participants'
+            || ($this->scope === 'all' && ($creating
+                ? $get('memberRole') !== MemberRole::Advisor->value
+                : $record?->member_role !== MemberRole::Advisor));
+
+        $isAdvisor = fn (Get $get, ?RegistrationMember $record = null): bool => $this->scope === 'advisor'
+            || ($this->scope === 'all' && ($creating
+                ? $get('memberRole') === MemberRole::Advisor->value
+                : $record?->member_role === MemberRole::Advisor));
+
         $fields = [
-            TextInput::make('fullName')->label('Nama lengkap')->required()->maxLength(160),
-            TextInput::make('nisn')->label('NISN peserta')->helperText('Diisi untuk ketua, anggota, atau cadangan.')->maxLength(64),
-            TextInput::make('nip')->label('NIP atau nomor identitas pegawai guru')->helperText('Diisi untuk guru pendamping sesuai prosedur sekolah.')->maxLength(64),
-            TextInput::make('schoolName')->label('Sekolah')->maxLength(255),
-            Select::make('schoolLevel')->label('Jenjang sekolah')
-                ->options(fn (): array => $this->schoolLevelOptions()),
-            TextInput::make('gameId')->label('User ID game')->maxLength(100),
-            TextInput::make('gameServerId')->label('Zone ID game')->maxLength(100),
-            TextInput::make('gameNickname')->label('Nickname Mobile Legends')->maxLength(100)
-                ->visible(fn (): bool => $this->registration()->competition->slug === 'plai-clash'),
-            Select::make('advisorSchoolStatus')->label('Status sekolah guru')->options(['negeri' => 'Negeri', 'swasta' => 'Swasta'])
-                ->visible(fn (): bool => $this->scope !== 'participants'),
-            TextInput::make('advisorPhone')->label('WhatsApp guru')->maxLength(32)
-                ->visible(fn (): bool => $this->scope !== 'participants'),
-            TagsInput::make('instrumentRoles')->label('Instrumen atau peran'),
+            TextInput::make('fullName')
+                ->label('Nama lengkap')
+                ->required()
+                ->maxLength(160),
+            TextInput::make('nisn')
+                ->label('NISN peserta')
+                ->helperText('Diisi untuk ketua, anggota, atau cadangan.')
+                ->maxLength(64)
+                ->visible($isParticipant),
+            TextInput::make('nip')
+                ->label('NIP atau nomor identitas pegawai guru')
+                ->helperText('Diisi sesuai prosedur atau surat tugas sekolah.')
+                ->maxLength(64)
+                ->visible($isAdvisor),
+            TextInput::make('schoolName')
+                ->label('Sekolah')
+                ->maxLength(255),
+            Select::make('schoolLevel')
+                ->label('Jenjang sekolah')
+                ->options(fn (): array => $this->schoolLevelOptions())
+                ->visible($isParticipant),
+            Select::make('advisorSchoolStatus')
+                ->label('Status sekolah guru')
+                ->options(['negeri' => 'Negeri', 'swasta' => 'Swasta'])
+                ->visible($isAdvisor),
+            TextInput::make('advisorPhone')
+                ->label('WhatsApp guru')
+                ->maxLength(32)
+                ->visible($isAdvisor),
+            TextInput::make('gameId')
+                ->label('User ID game')
+                ->maxLength(100)
+                ->visible(fn (Get $get, ?RegistrationMember $record = null): bool => $isParticipant($get, $record)
+                    && ($this->registration()->competition->game_id_required || $this->registration()->competition->slug === 'plai-clash')),
+            TextInput::make('gameServerId')
+                ->label('Zone ID game')
+                ->maxLength(100)
+                ->visible(fn (Get $get, ?RegistrationMember $record = null): bool => $isParticipant($get, $record)
+                    && ($this->registration()->competition->server_zone_id_required === true || $this->registration()->competition->slug === 'plai-clash')),
+            TextInput::make('gameNickname')
+                ->label('Nickname Mobile Legends')
+                ->maxLength(100)
+                ->columnSpanFull()
+                ->visible(fn (Get $get, ?RegistrationMember $record = null): bool => $isParticipant($get, $record)
+                    && $this->registration()->competition->slug === 'plai-clash'),
+            TagsInput::make('instrumentRoles')
+                ->label('Instrumen atau peran')
+                ->columnSpanFull()
+                ->visible(fn (Get $get, ?RegistrationMember $record = null): bool => $isParticipant($get, $record)
+                    && $this->registration()->competition->instrument_roles_required),
         ];
+
         if ($creating) {
             if ($this->scope === 'advisor' || $forcedRole !== null) {
                 array_unshift($fields, Hidden::make('memberRole')->default(($forcedRole ?? MemberRole::Advisor)->value));
@@ -174,8 +288,13 @@ class MembersRelationManager extends RelationManager
                 if ($this->scope === 'all') {
                     $roles[MemberRole::Advisor->value] = 'Guru pendamping';
                 }
-                array_unshift($fields, Select::make('memberRole')->label('Peran')->options($roles)
-                    ->helperText('Pilih peran sesuai susunan tim. Ketua diisi pada langkah identitas.')->required());
+                array_unshift($fields, Select::make('memberRole')
+                    ->label('Peran')
+                    ->options($roles)
+                    ->live()
+                    ->helperText('Pilih peran sesuai susunan tim. Ketua diisi pada langkah identitas.')
+                    ->columnSpanFull()
+                    ->required());
             }
         }
 

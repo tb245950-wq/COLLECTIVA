@@ -3,8 +3,10 @@
 namespace App\Filament\Participant\Pages;
 
 use App\Actions\Account\UpdateProfile;
+use App\Enums\MemberRole;
 use App\Enums\UserRole;
 use App\Models\Registration;
+use App\Models\RegistrationDocument;
 use App\Models\User;
 use App\Support\ParticipantPortalContent;
 use BackedEnum;
@@ -18,7 +20,10 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use UnitEnum;
 
 class ProfilePage extends Page
@@ -47,16 +52,34 @@ class ProfilePage extends Page
         $content = app(ParticipantPortalContent::class);
         $registration = $content->registration($content->event());
 
-        return ['registration' => $registration];
+        $photo = $registration?->documents->sortByDesc('id')->first(fn (RegistrationDocument $document): bool => $document->member?->member_role === MemberRole::Leader
+            && $document->requirement?->name === 'Pas Foto Peserta'
+            && $document->upload_status === 'uploaded'
+        );
+
+        return [
+            'registration' => $registration,
+            'photoDocument' => $photo,
+            'photoUrl' => $photo?->security_status === 'clean' && str_starts_with($photo->mime_type, 'image/')
+                ? route('participant.registrations.documents.preview', [$registration, $photo, 'v' => $photo->sha256 ? substr($photo->sha256, 0, 12) : null])
+                : null,
+        ];
     }
 
     public function editProfileAction(): Action
     {
         return Action::make('editProfile')
             ->label('Ubah profil')
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalWidth(Width::Large)
+            ->modalContent(fn (): View => view('filament.participant.pages.profile-photo-editor', $this->getViewData()))
+            ->modalSubmitActionLabel('Simpan perubahan')
+            ->modalFooterActionsAlignment(Alignment::End)
+            ->extraModalWindowAttributes(['class' => 'collectiva-profile-editor'])
             ->schema([
-                TextInput::make('name')->label('Nama lengkap')->required()->maxLength(255),
-                TextInput::make('email')->label('Alamat email')->email()->required()->maxLength(255),
+                TextInput::make('name')->label('Nama lengkap')->autocomplete('name')->required()->maxLength(255),
+                TextInput::make('email')->label('Alamat email')->autocomplete('email')->email()->required()->maxLength(255)
+                    ->helperText('Jika alamat email berubah, kamu perlu memverifikasi alamat yang baru.'),
             ])
             ->fillForm(fn (): array => $this->user()->only(['name', 'email']))
             ->rateLimit(6)

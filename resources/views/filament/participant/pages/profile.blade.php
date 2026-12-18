@@ -1,7 +1,9 @@
 <x-filament-panels::page>
-    <div class="collectiva-profile-layout">
+    @vite('resources/js/filament/document-upload.ts')
+
+    <div class="collectiva-profile-layout" x-on:registration-documents-changed.window="$wire.forceRender()">
         <aside class="collectiva-profile-card">
-            <div class="collectiva-profile-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($this->user()->name, 0, 1)) }}</div>
+            @include('filament.participant.pages.profile-avatar')
             <strong>{{ $this->user()->name }}</strong>
             <span>Peserta</span>
             <p>Informasi akun digunakan untuk masuk dan menerima kabar pendaftaran.</p>

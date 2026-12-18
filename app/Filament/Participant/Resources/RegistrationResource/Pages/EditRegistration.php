@@ -8,8 +8,14 @@ use App\Filament\Participant\Resources\RegistrationResource;
 use App\Models\Registration;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +24,37 @@ class EditRegistration extends EditRecord
 {
     protected static string $resource = RegistrationResource::class;
 
+    protected Width|string|null $maxContentWidth = Width::Full;
+
+    public function getTitle(): string|Htmlable
+    {
+        return 'Lengkapi Pendaftaran';
+    }
+
+    public function getSubheading(): string|Htmlable|null
+    {
+        return 'Lengkapi identitas tim, susunan anggota, guru pendamping, dan berkas persyaratan sebelum dikirim.';
+    }
+
+    public function getBreadcrumb(): string
+    {
+        return 'Lengkapi Pendaftaran';
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            Group::make([
+                View::make('filament.participant.resources.registration-resource.pages.wizard-header'),
+                $this->getFormContentComponent(),
+            ])->extraAttributes([
+                'class' => 'collectiva-wizard-page',
+                'x-on:wizard-roster-changed' => '$wire.$refresh()',
+                'x-on:registration-documents-changed' => '$wire.$refresh()',
+            ]),
+        ]);
+    }
+
     public function getRelationManagers(): array
     {
         return [];
@@ -25,12 +62,52 @@ class EditRegistration extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [Action::make('saveIncompleteDraft')->label('Simpan draf')->action(function (): void {
-            $user = auth()->user();
-            abort_unless($user instanceof User, 403);
-            app(SaveRegistrationIdentity::class)->handle($user, $this->registration(), $this->data ?? [], allowIncomplete: true);
-            Notification::make()->title('Draf disimpan')->success()->send();
-        })];
+        return [];
+    }
+
+    protected function getFormActions(): array
+    {
+        return [
+            Action::make('saveIncompleteDraft')
+                ->label('Simpan draf')
+                ->color('gray')
+                ->outlined()
+                ->extraAttributes(['class' => 'collectiva-wizard-draft-btn'])
+                ->action('saveIncompleteDraft'),
+        ];
+    }
+
+    public function saveIncompleteDraft(): void
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        app(SaveRegistrationIdentity::class)->handle($user, $this->registration(), $this->data ?? [], allowIncomplete: true);
+        Notification::make()->title('Draf disimpan')->success()->send();
+    }
+
+    public function cancelWizard(): void
+    {
+        $this->redirect(RegistrationResource::getUrl('view', ['record' => $this->registration()]));
+    }
+
+    public function openSubmitReviewAction(): Action
+    {
+        return Action::make('openSubmitReview')
+            ->label('Tinjau dan kirim')
+            ->color('primary')
+            ->authorize(fn (): bool => auth()->user()?->can('submit', $this->registration()) === true)
+            ->schema([
+                Checkbox::make('competitionAgreement')
+                    ->label('Saya menyetujui ketentuan mengikuti perlombaan.')
+                    ->default(false)
+                    ->accepted()
+                    ->visible(fn (): bool => $this->registration()->competition->event?->slug === 'plai-collectiva-2027'),
+            ])
+            ->requiresConfirmation()
+            ->modalHeading('Kirim pendaftaran untuk verifikasi?')
+            ->modalDescription('Pastikan seluruh identitas tim, anggota, guru pendamping, dan berkas persyaratan telah sesuai sebelum mengirim.')
+            ->modalSubmitActionLabel('Kirim pendaftaran')
+            ->action(fn (array $data) => $this->submitWizard($data));
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -104,7 +181,7 @@ class EditRegistration extends EditRecord
         return RegistrationResource::getUrl('view', ['record' => $this->registration()]);
     }
 
-    private function registration(): Registration
+    public function registration(): Registration
     {
         $record = $this->getRecord();
         abort_unless($record instanceof Registration, 404);

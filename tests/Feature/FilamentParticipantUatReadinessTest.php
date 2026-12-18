@@ -113,7 +113,11 @@ it('opens the chosen competition wizard after school consent', function (string 
     $registration = Registration::query()->where('user_id', $participant->id)->sole();
     expect($registration->competition_id)->toBe($competition->id)
         ->and($registration->school_consent_declared_at)->not->toBeNull();
-    $page->assertRedirect(RegistrationResource::getUrl('edit', ['record' => $registration]));
+    $url = RegistrationResource::getUrl('edit', ['record' => $registration]);
+    $page->assertRedirect($url);
+    $this->actingAs($participant)->get($url)->assertOk()
+        ->assertSeeInOrder(['Identitas', 'Anggota', 'Pendamping', 'Finalisasi'])
+        ->assertSee('Simpan draf')->assertSee('Tinjau dan kirim');
 })->with(['plai-flaghunt', 'plaithon', 'plai-clash', 'plai-sonic']);
 
 it('uses the participant dashboard title and an edition name only once', function (): void {

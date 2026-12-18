@@ -1,24 +1,57 @@
 @php
     $registration = $registration ?? $this->registration();
+    $inWizard = $inWizard ?? false;
     $availability = app(\App\Services\RegistrationAvailability::class)->forCompetition($registration->competition);
     $editable = auth()->user()?->can('update', $registration) && $availability['available'];
-    $requirements = $registration->competition->requirements->where('type', \App\Enums\RequirementType::Document)->sortBy('sort_order');
+    $allRequirements = $registration->competition->requirements
+        ->where('type', \App\Enums\RequirementType::Document)
+        ->sortBy('sort_order');
+
+    $requirements = $inWizard
+        ? $allRequirements->filter(function ($req) use ($registration): bool {
+            if ($req->applies_to !== \App\Enums\RequirementScope::Registration) {
+                return false;
+            }
+            if ($registration->competition->event?->year === 2027
+                && $registration->competition->slug === 'plai-sonic'
+                && $req->name === 'Video Audisi Band') {
+                return false;
+            }
+
+            return true;
+        })
+        : $allRequirements;
+
+    [$integrityDocuments, $standalone] = $requirements->partition(fn ($req) =>
+        $req->group_key === 'hackathon_integrity' && $req->applies_to === \App\Enums\RequirementScope::Registration
+    );
 @endphp
 
-@vite('resources/js/filament/document-upload.ts')
-
-    <x-filament::section heading="Unggah dokumen aman" description="Berkas tersimpan privat dan diperiksa sebelum dapat digunakan panitia.">
-        <div class="collectiva-section-content">
-        <p>Nomor pendaftaran: <strong>{{ $registration->registration_code }}</strong></p>
-        <p>Pilih pemilik yang sesuai untuk setiap dokumen peserta. Berkas hanya dapat dipratinjau setelah lolos pemeriksaan keamanan; hasil ini berbeda dari peninjauan panitia.</p>
-        @if (! $editable)
-            <p role="status">{{ $availability['available'] ? 'Perubahan dokumen tidak tersedia pada status pendaftaran ini.' : 'Unggah belum tersedia saat ini. Periksa kembali halaman ini untuk pembaruan dari panitia.' }}</p>
-        @endif
-        @if (! ($inWizard ?? false))<a class="font-semibold text-primary-600 underline" href="{{ \App\Filament\Participant\Resources\RegistrationResource::getUrl('view', ['record' => $registration]) }}">Kembali ke detail pendaftaran</a>@endif
+<div class="collectiva-documents-stack" @if (! $inWizard) x-on:registration-documents-changed="$wire.$refresh()" @endif>
+    @if (! $inWizard)
+        <x-filament::section :compact="true" class="collectiva-docs-intro-card">
+            <div class="collectiva-docs-intro-inner">
+                <div>
+                    <h2>Unggah dokumen aman</h2>
+                    <p>Berkas tersimpan privat dan dipindai otomatis sebelum dapat digunakan panitia. Status keamanan terpisah dari status peninjauan panitia.</p>
+                </div>
+                <div class="collectiva-docs-intro-meta">
+                    <span>No. Pendaftaran</span>
+                    <strong>{{ $registration->registration_code }}</strong>
+                    <a class="collectiva-information-link" href="{{ \App\Filament\Participant\Resources\RegistrationResource::getUrl('view', ['record' => $registration]) }}">← Kembali ke detail pendaftaran</a>
+                </div>
+            </div>
+            @if (! $editable)
+                <p class="collectiva-inline-alert" role="status">{{ $availability['available'] ? 'Perubahan dokumen tidak tersedia pada status pendaftaran ini.' : 'Unggah belum tersedia saat ini. Periksa kembali halaman ini untuk pembaruan dari panitia.' }}</p>
+            @endif
+        </x-filament::section>
+    @elseif (! $editable)
+        <div class="collectiva-inline-alert" role="status">
+            {{ $availability['available'] ? 'Perubahan dokumen tidak tersedia pada status pendaftaran ini.' : 'Unggah belum tersedia saat ini. Periksa kembali halaman ini untuk pembaruan dari panitia.' }}
         </div>
-    </x-filament::section>
+    @endif
 
-    @forelse ($requirements as $requirement)
+    @foreach ($standalone as $requirement)
         @php
             $allowedRoles = match ($requirement->applies_to) {
                 \App\Enums\RequirementScope::Member, \App\Enums\RequirementScope::Participant => [\App\Enums\MemberRole::Leader, \App\Enums\MemberRole::Member],
@@ -29,69 +62,95 @@
             $eligibleMembers = $registration->members->filter(fn ($member) => in_array($member->member_role, $allowedRoles, true));
             $existingDocuments = $registration->documents->filter(fn ($document) => $document->competition_requirement_id === $requirement->id && $document->upload_status !== 'removed');
         @endphp
-        <x-filament::section :heading="$requirement->name">
-            @if ($requirement->description)
-                <p>{{ $requirement->description }}</p>
-            @endif
-            <p class="text-sm">{{ $requirement->is_required ? 'Wajib' : 'Opsional' }} · {{ implode(', ', $requirement->allowed_mime_types ?? []) ?: 'Format sesuai ketentuan' }}@if ($requirement->maximum_file_size_kb) · Maksimum {{ number_format($requirement->maximum_file_size_kb / 1024, 1, ',', '.') }} MiB @endif</p>
-            @if ($requirement->group_key)
-                <p class="text-sm">Opsi {{ $requirement->group_option }}@if ($requirement->group_part) · {{ $requirement->group_part }} @endif</p>
-            @endif
-            @if ($requirement->applies_to !== \App\Enums\RequirementScope::Registration)
-                @if ($eligibleMembers->isEmpty())
-                    <p class="text-sm">Belum ada peserta yang memerlukan dokumen ini.</p>
-                @else
-                    <ul class="list-disc pl-5" aria-label="Kelengkapan {{ $requirement->name }}">
-                        @foreach ($eligibleMembers as $member)
-                            @php
-                                $complete = $existingDocuments->contains(fn ($document) => $document->registration_member_id === $member->id && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
-                            @endphp
-                            <li>{{ $member->full_name }} — {{ $complete ? 'Lengkap' : 'Belum lengkap' }}</li>
-                        @endforeach
-                    </ul>
-                @endif
-            @endif
 
-            @foreach ($existingDocuments as $document)
-                <div class="collectiva-document-row">
-                    <span>{{ $document->member?->full_name ?? 'Tim' }} · {{ $document->original_filename }}</span>
-                    <span>Unggahan: {{ $document->upload_status === 'uploaded' ? 'Terunggah' : 'Belum tersedia' }}</span>
-                    <span>Keamanan: {{ \App\Support\DocumentStatusLabel::security($document->security_status) }}</span>
-                    <span>Peninjauan: {{ \App\Support\DocumentStatusLabel::review($document->review_status) }}</span>
-                    @if ($document->security_status === 'clean' && $document->upload_status === 'uploaded')
-                        <a class="font-semibold text-primary-600 underline" href="{{ route('participant.registrations.documents.preview', [$registration, $document]) }}" target="_blank" rel="noopener">Pratinjau privat</a>
-                        <a class="font-semibold text-primary-600 underline" href="{{ route('participant.registrations.documents.download', [$registration, $document]) }}">Unduh privat</a>
-                    @endif
-                    @if ($editable)
-                        <button type="button" data-document-delete="{{ route('participant.registrations.documents.destroy', [$registration, $document]) }}" class="font-semibold text-danger-600 underline">Hapus</button>
-                    @endif
+        <x-filament::section :compact="true" class="collectiva-doc-section">
+            @if (! $inWizard && $requirement->applies_to !== \App\Enums\RequirementScope::Registration && $eligibleMembers->isNotEmpty())
+                <div class="collectiva-member-completeness-chips" aria-label="Kelengkapan {{ $requirement->name }}">
+                    @foreach ($eligibleMembers as $member)
+                        @php
+                            $complete = $existingDocuments->contains(fn ($document) => $document->registration_member_id === $member->id && $document->upload_status === 'uploaded' && $document->security_status === 'clean');
+                        @endphp
+                        <span @class(['collectiva-completeness-chip', $complete ? 'is-done' : 'is-pending'])>
+                            {{ $complete ? '✓' : '○' }} {{ $member->full_name }}
+                        </span>
+                    @endforeach
                 </div>
-            @endforeach
+            @endif
 
-            @if ($editable && ($requirement->applies_to === \App\Enums\RequirementScope::Registration || $eligibleMembers->isNotEmpty()))
-                <div wire:ignore class="mt-4 grid gap-3" data-collectiva-upload data-registration-id="{{ $registration->id }}" data-requirement-id="{{ $requirement->id }}" data-max-bytes="{{ (int) $requirement->maximum_file_size_kb * 1024 }}">
-                    @if ($requirement->applies_to !== \App\Enums\RequirementScope::Registration)
-                        <label class="grid gap-1">Untuk peserta
-                            <select name="memberId" required class="w-full rounded-lg border p-2">
-                                <option value="">Pilih peserta</option>
-                                @foreach ($eligibleMembers as $member)
-                                <option value="{{ $member->id }}">{{ $member->full_name }} — {{ match ($member->member_role) { \App\Enums\MemberRole::Leader => 'Ketua tim', \App\Enums\MemberRole::Member => 'Anggota', \App\Enums\MemberRole::Substitute => 'Cadangan', \App\Enums\MemberRole::Advisor => 'Guru pendamping' } }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                    @endif
-                    <label class="grid gap-1">Pilih berkas
-                        <input name="file" type="file" required accept="{{ implode(',', $requirement->allowed_mime_types ?? []) }}" class="w-full rounded-lg border p-2">
-                    </label>
-                    <progress class="hidden w-full" max="100" value="0" aria-label="Kemajuan unggah {{ $requirement->name }}"></progress>
-                    <p data-upload-message role="status" aria-live="polite"></p>
-                    <div class="collectiva-document-actions">
-                        <button type="button" data-upload-submit class="rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white">Unggah dokumen</button>
-                        <button type="button" data-upload-cancel class="hidden font-semibold text-danger-600 underline">Batalkan</button>
+            @include('filament.participant.resources.registration-resource.pages.partials.secure-uploader', [
+                'registration' => $registration,
+                'requirement' => $requirement,
+                'editable' => $editable,
+                'fixedMember' => null,
+                'eligibleMembers' => $eligibleMembers,
+                'compact' => false,
+            ])
+        </x-filament::section>
+    @endforeach
+
+    @if ($integrityDocuments->isNotEmpty())
+        @php
+            $options = $integrityDocuments->groupBy('group_option');
+            $defaultOption = $options->keys()->first(function ($optionKey) use ($options, $registration): bool {
+                return $options[$optionKey]->contains(fn ($req): bool => $registration->documents->contains(
+                    fn ($doc): bool => $doc->competition_requirement_id === $req->id && $doc->upload_status === 'uploaded'
+                ));
+            }) ?? $options->keys()->first();
+        @endphp
+        <x-filament::section :compact="true" class="collectiva-doc-section collectiva-doc-group-section">
+            <div x-data="{ activeOption: @js((string) $defaultOption) }" class="collectiva-doc-group">
+                <div class="collectiva-doc-group-head">
+                    <div>
+                        <div class="collectiva-upload-title-row">
+                            <h4>Dokumen Integritas &amp; AI Usage Log</h4>
+                            <span class="collectiva-req-pill is-required">Pilih salah satu opsi</span>
+                        </div>
+                        <p class="collectiva-upload-desc">Gunakan dokumen gabungan atau unggah Pakta Integritas dan AI Usage Log secara terpisah.</p>
+                    </div>
+                    <div class="collectiva-segmented-tabs" role="tablist" aria-label="Opsi dokumen integritas">
+                        @foreach ($options as $optionKey => $optionRequirements)
+                            @php
+                                $optionLabel = match ($optionKey) {
+                                    'combined' => 'Gabungan (1 PDF)',
+                                    'separate' => 'Terpisah (2 PDF)',
+                                    default => 'Opsi '.ucfirst((string) $optionKey),
+                                };
+                            @endphp
+                            <button
+                                type="button"
+                                role="tab"
+                                x-bind:aria-selected="(activeOption === @js((string) $optionKey)).toString()"
+                                x-bind:class="{ 'is-active': activeOption === @js((string) $optionKey) }"
+                                x-on:click="activeOption = @js((string) $optionKey)"
+                                class="collectiva-segmented-tab"
+                            >
+                                {{ $optionLabel }}
+                            </button>
+                        @endforeach
                     </div>
                 </div>
-            @endif
+
+                @foreach ($options as $optionKey => $optionRequirements)
+                    <div x-show="activeOption === @js((string) $optionKey)" x-cloak class="collectiva-doc-group-panel">
+                        @foreach ($optionRequirements as $requirement)
+                            @include('filament.participant.resources.registration-resource.pages.partials.secure-uploader', [
+                                'registration' => $registration,
+                                'requirement' => $requirement,
+                                'editable' => $editable,
+                                'fixedMember' => null,
+                                'eligibleMembers' => collect(),
+                                'compact' => false,
+                            ])
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
         </x-filament::section>
-    @empty
-        <x-filament::section heading="Persyaratan dokumen">Belum ada persyaratan dokumen untuk kompetisi ini.</x-filament::section>
-    @endforelse
+    @endif
+
+    @if ($requirements->isEmpty() && ! ($inWizard && $registration->competition->event?->year === 2027 && $registration->competition->slug === 'plai-sonic'))
+        <x-filament::section :compact="true">
+            <p class="collectiva-inline-muted-note">Tidak ada dokumen tingkat tim tambahan yang perlu diunggah pada langkah ini. Lanjutkan pemeriksaan kelengkapan di bawah.</p>
+        </x-filament::section>
+    @endif
+</div>

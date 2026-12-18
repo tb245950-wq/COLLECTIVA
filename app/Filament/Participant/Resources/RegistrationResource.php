@@ -14,12 +14,9 @@ use App\Filament\Participant\Resources\RegistrationResource\RelationManagers\Mem
 use App\Models\Registration;
 use App\Support\DocumentStatusLabel;
 use App\Support\IndonesianRegions;
-use App\Support\RegistrationChecklist;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
@@ -27,7 +24,6 @@ use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -42,6 +38,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
@@ -72,80 +69,158 @@ class RegistrationResource extends Resource
     {
         return $schema->components([
             Wizard::make([
-                Step::make('Identitas tim dan kompetisi')->description('Langkah 1 dari 4 · simpan draf identitas')->afterValidation(fn (EditRegistration $livewire) => $livewire->persistIdentityDraft())->schema([
-                    Placeholder::make('selected_competition')->label('Kompetisi')->content(fn (Registration $record): string => $record->competition->name),
-                    Section::make('Identitas tim dan sekolah')->schema([
-                        TextInput::make('teamName')->label('Nama tim')->maxLength(160)
-                            ->visible(fn (Registration $record): bool => $record->competition->registration_type === RegistrationType::Team),
-                        TextInput::make('contactPhone')->label('Nomor WhatsApp')->required()->maxLength(32),
-                        TextInput::make('schoolName')->label('Sekolah')->required()->maxLength(255),
+                Step::make('Identitas')
+                    ->key('identitas')
+                    ->afterValidation(fn (EditRegistration $livewire) => $livewire->persistIdentityDraft())
+                    ->schema([
                         Hidden::make('province')->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027),
                         Hidden::make('regencyCity')->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027),
-                        TextInput::make('province')->label('Provinsi')->required()->maxLength(120)
-                            ->visible(fn (Registration $record): bool => $record->competition->event?->year !== 2027),
-                        TextInput::make('regencyCity')->label('Kabupaten atau kota')->required()->maxLength(120)
-                            ->visible(fn (Registration $record): bool => $record->competition->event?->year !== 2027),
-                        Select::make('provinceCode')->label('Provinsi')->searchable()->live()
-                            ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027)
-                            ->options(fn (): array => app(IndonesianRegions::class)->provinces())
-                            ->afterStateUpdated(function (Set $set, ?string $state): void {
-                                $set('province', app(IndonesianRegions::class)->provinces()[$state] ?? null);
-                                $set('regencyCode', null);
-                                $set('regencyCity', null);
-                            }),
-                        Select::make('regencyCode')->label('Kabupaten atau kota')->searchable()
-                            ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027)
-                            ->options(fn (Get $get): array => app(IndonesianRegions::class)->regencies((string) $get('provinceCode')))
-                            ->afterStateUpdated(fn (Set $set, Get $get, ?string $state) => $set('regencyCity', app(IndonesianRegions::class)->regencies((string) $get('provinceCode'))[$state] ?? null)),
-                        TextInput::make('schoolAddress')->label('Alamat lengkap sekolah')->maxLength(2000)
-                            ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027),
-                    ])->columns(2),
-                    Section::make('Ketua tim')->description('Isi data ketua sesuai identitas sekolah.')->schema([
-                        TextInput::make('leader.fullName')->label('Nama ketua')->required()->maxLength(160),
-                        TextInput::make('leader.nisn')->label('NISN ketua')->required()->maxLength(64),
-                        TextInput::make('leader.schoolName')->label('Sekolah ketua')->required()->maxLength(255),
-                        Select::make('leader.schoolLevel')->label('Jenjang sekolah')->required()
-                            ->options(fn (Registration $record): array => self::schoolLevelOptions($record)),
-                        TextInput::make('leader.gameId')->label('User ID game')->maxLength(100)
-                            ->visible(fn (Registration $record): bool => $record->competition->game_id_required),
-                        TextInput::make('leader.gameServerId')->label('Zone ID game')->maxLength(100)
-                            ->visible(fn (Registration $record): bool => $record->competition->server_zone_id_required === true),
-                        TextInput::make('leader.gameNickname')->label('Nickname Mobile Legends')->maxLength(100)
-                            ->visible(fn (Registration $record): bool => $record->competition->slug === 'plai-clash'),
-                        TagsInput::make('leader.instrumentRoles')->label('Instrumen atau peran')
-                            ->visible(fn (Registration $record): bool => $record->competition->instrument_roles_required),
-                    ])->columns(2),
-                ])->columns(2),
-                Step::make('Anggota tim')->description('Langkah 2 dari 4 · kelola susunan peserta')->schema([
-                    Placeholder::make('participant_count')->label('Jumlah peserta utama')
-                        ->content(fn (Registration $record): string => $record->members()->whereIn('member_role', [MemberRole::Leader->value, MemberRole::Member->value])->count().' / '.($record->competition->maximum_members ?? '—')),
-                    Placeholder::make('member_management')->label('Kelola anggota')
-                        ->content('Tambahkan anggota dan pemain cadangan sesuai ketentuan kompetisi.'),
-                    Livewire::make(MembersRelationManager::class, fn (Registration $record): array => ['ownerRecord' => $record, 'pageClass' => EditRegistration::class, 'scope' => 'participants'])->key('wizard-members'),
-                ]),
-                Step::make('Guru pendamping')->description('Langkah 3 dari 4 · isi data guru pendamping')->schema([
-                    Livewire::make(MembersRelationManager::class, fn (Registration $record): array => ['ownerRecord' => $record, 'pageClass' => EditRegistration::class, 'scope' => 'advisor'])->key('wizard-advisor'),
-                ]),
-                Step::make('Dokumen dan pengiriman')->description('Langkah 4 dari 4 · unggah dan periksa kelengkapan')->schema([
-                    View::make('filament.participant.resources.registration-resource.pages.wizard-documents'),
-                    TextInput::make('auditionDriveUrl')->label('Tautan video audisi Google Drive')->url()->maxLength(2048)
-                        ->helperText('Berikan akses kepada panitia yang berwenang. Tautan akan diperiksa secara manual.')
-                        ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027 && $record->competition->slug === 'plai-sonic'),
-                    Placeholder::make('submission_guidance')->label('Langkah terakhir')
-                        ->content(fn (Registration $record): HtmlString => self::reviewGuidance($record)),
-                    Actions::make([
-                        Action::make('submitWizard')->label('Tinjau dan kirim')
-                            ->authorize(fn (Registration $record): bool => auth()->user()?->can('submit', $record) === true)
+                        Section::make('Identitas tim dan sekolah')
+                            ->description('Lengkapi informasi tim, kontak WhatsApp aktif, dan asal sekolah.')
                             ->schema([
-                                Checkbox::make('competitionAgreement')->label('Saya menyetujui ketentuan mengikuti perlombaan.')
-                                    ->default(false)->accepted()
-                                    ->visible(fn (Registration $record): bool => $record->competition->event?->slug === 'plai-collectiva-2027'),
+                                TextInput::make('teamName')
+                                    ->label('Nama tim')
+                                    ->maxLength(160)
+                                    ->visible(fn (Registration $record): bool => $record->competition->registration_type === RegistrationType::Team),
+                                TextInput::make('contactPhone')
+                                    ->label('Nomor WhatsApp')
+                                    ->required()
+                                    ->maxLength(32),
+                                TextInput::make('schoolName')
+                                    ->label('Sekolah')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->columnSpanFull(),
+                                TextInput::make('province')
+                                    ->label('Provinsi')
+                                    ->required()
+                                    ->maxLength(120)
+                                    ->visible(fn (Registration $record): bool => $record->competition->event?->year !== 2027),
+                                TextInput::make('regencyCity')
+                                    ->label('Kabupaten atau kota')
+                                    ->required()
+                                    ->maxLength(120)
+                                    ->visible(fn (Registration $record): bool => $record->competition->event?->year !== 2027),
+                                Select::make('provinceCode')
+                                    ->label('Provinsi')
+                                    ->searchable()
+                                    ->live()
+                                    ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027)
+                                    ->options(fn (): array => app(IndonesianRegions::class)->provinces())
+                                    ->afterStateUpdated(function (Set $set, ?string $state): void {
+                                        $set('province', app(IndonesianRegions::class)->provinces()[$state] ?? null);
+                                        $set('regencyCode', null);
+                                        $set('regencyCity', null);
+                                    }),
+                                Select::make('regencyCode')
+                                    ->label('Kabupaten atau kota')
+                                    ->searchable()
+                                    ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027)
+                                    ->options(fn (Get $get): array => app(IndonesianRegions::class)->regencies((string) $get('provinceCode')))
+                                    ->afterStateUpdated(fn (Set $set, Get $get, ?string $state) => $set('regencyCity', app(IndonesianRegions::class)->regencies((string) $get('provinceCode'))[$state] ?? null)),
+                                TextInput::make('schoolAddress')
+                                    ->label('Alamat lengkap sekolah')
+                                    ->maxLength(2000)
+                                    ->columnSpanFull()
+                                    ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027),
                             ])
-                            ->requiresConfirmation()
-                            ->action(fn (EditRegistration $livewire, array $data) => $livewire->submitWizard($data)),
+                            ->columns(['default' => 1, 'md' => 2])
+                            ->columnSpanFull(),
+                        Section::make('Identitas ketua tim')
+                            ->description('Isi data ketua sesuai identitas resmi sekolah dan unggah dokumen individu ketua.')
+                            ->schema([
+                                TextInput::make('leader.fullName')
+                                    ->label('Nama ketua')
+                                    ->required()
+                                    ->maxLength(160),
+                                TextInput::make('leader.nisn')
+                                    ->label('NISN ketua')
+                                    ->required()
+                                    ->maxLength(64),
+                                TextInput::make('leader.schoolName')
+                                    ->label('Sekolah ketua')
+                                    ->required()
+                                    ->maxLength(255),
+                                Select::make('leader.schoolLevel')
+                                    ->label('Jenjang sekolah')
+                                    ->required()
+                                    ->options(fn (Registration $record): array => self::schoolLevelOptions($record)),
+                                TextInput::make('leader.gameId')
+                                    ->label('User ID game')
+                                    ->maxLength(100)
+                                    ->visible(fn (Registration $record): bool => $record->competition->game_id_required),
+                                TextInput::make('leader.gameServerId')
+                                    ->label('Zone ID game')
+                                    ->maxLength(100)
+                                    ->visible(fn (Registration $record): bool => $record->competition->server_zone_id_required === true),
+                                TextInput::make('leader.gameNickname')
+                                    ->label('Nickname Mobile Legends')
+                                    ->maxLength(100)
+                                    ->columnSpanFull()
+                                    ->visible(fn (Registration $record): bool => $record->competition->slug === 'plai-clash'),
+                                TagsInput::make('leader.instrumentRoles')
+                                    ->label('Instrumen atau peran')
+                                    ->columnSpanFull()
+                                    ->visible(fn (Registration $record): bool => $record->competition->instrument_roles_required),
+                                View::make('filament.participant.resources.registration-resource.pages.wizard-leader-documents')
+                                    ->columnSpanFull(),
+                            ])
+                            ->columns(['default' => 1, 'md' => 2])
+                            ->columnSpanFull(),
                     ]),
-                ]),
-            ])->persistStepInQueryString()->columnSpanFull(),
+                Step::make('Anggota')
+                    ->key('anggota')
+                    ->schema([
+                        View::make('filament.participant.resources.registration-resource.pages.wizard-step-members-header')
+                            ->columnSpanFull(),
+                        Livewire::make(MembersRelationManager::class, fn (Registration $record): array => [
+                            'ownerRecord' => $record,
+                            'pageClass' => EditRegistration::class,
+                            'scope' => 'participants',
+                        ])->key('wizard-members'),
+                    ]),
+                Step::make('Pendamping')
+                    ->key('pendamping')
+                    ->schema([
+                        Livewire::make(MembersRelationManager::class, fn (Registration $record): array => [
+                            'ownerRecord' => $record,
+                            'pageClass' => EditRegistration::class,
+                            'scope' => 'advisor',
+                        ])->key('wizard-advisor'),
+                    ]),
+                Step::make('Finalisasi')
+                    ->key('finalisasi')
+                    ->schema([
+                        View::make('filament.participant.resources.registration-resource.pages.wizard-documents'),
+                        Section::make('Video Audisi Band')
+                            ->description('Pilih salah satu metode pengiriman video audisi tim.')
+                            ->visible(fn (Registration $record): bool => $record->competition->event?->year === 2027 && $record->competition->slug === 'plai-sonic')
+                            ->extraAlpineAttributes(fn (Registration $record): array => [
+                                'x-data' => "{ sonicMethod: '".(filled($record->audition_drive_url) && ! $record->documents()->whereHas('requirement', fn (Builder $q): Builder => $q->where('name', 'Video Audisi Band'))->where('upload_status', 'uploaded')->exists() ? 'drive' : 'upload')."' }",
+                            ])
+                            ->schema([
+                                View::make('filament.participant.resources.registration-resource.pages.sonic-method-switcher'),
+                                TextInput::make('auditionDriveUrl')
+                                    ->label('Tautan video audisi Google Drive')
+                                    ->placeholder('https://drive.google.com/file/d/...')
+                                    ->url()
+                                    ->maxLength(2048)
+                                    ->helperText('Berikan akses kepada panitia yang berwenang. Tautan akan diperiksa secara manual.')
+                                    ->extraFieldWrapperAttributes([
+                                        'x-show' => "sonicMethod === 'drive'",
+                                        'x-cloak' => true,
+                                    ]),
+                            ])
+                            ->columnSpanFull(),
+                        View::make('filament.participant.resources.registration-resource.pages.wizard-finalization'),
+                    ]),
+            ])
+                ->persistStepInQueryString()
+                ->previousAction(fn (Action $action): Action => $action->label('Sebelumnya')->color('gray')->outlined())
+                ->nextAction(fn (Action $action): Action => $action->label('Berikutnya')->color('primary'))
+                ->cancelAction(new HtmlString(Blade::render('<x-filament::button type="button" color="gray" outlined="true" wire:click="cancelWizard">Kembali</x-filament::button>')))
+                ->submitAction(new HtmlString(Blade::render('<x-filament::button type="button" color="primary" wire:click="mountAction(\'openSubmitReview\')" wire:loading.attr="disabled">Tinjau dan kirim</x-filament::button>')))
+                ->columnSpanFull(),
         ]);
     }
 
@@ -299,15 +374,5 @@ class RegistrationResource extends Resource
                 ->url(fn ($record): ?string => $record->security_status === 'clean' && $record->upload_status === 'uploaded'
                     ? route('participant.registrations.documents.download', [$record->registration_id, $record->id]) : null),
         ];
-    }
-
-    private static function reviewGuidance(Registration $registration): HtmlString
-    {
-        $items = app(RegistrationChecklist::class)->items($registration->fresh() ?? $registration);
-        $complete = collect($items)->where('complete', true)->count();
-        $rows = collect($items)->map(fn (array $item): string => '<li>'.($item['complete'] ? 'Lengkap' : 'Belum lengkap').' — '.e($item['label']).'</li>')->implode('');
-
-        return new HtmlString('<div class="collectiva-wizard-guidance"><p>'.$complete.' dari '.count($items).' persyaratan lengkap.</p>'
-            .'<ul>'.$rows.'</ul><p>Periksa kelengkapan sebelum mengirim pendaftaran.</p></div>');
     }
 }
