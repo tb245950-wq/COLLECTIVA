@@ -6,14 +6,19 @@ chown -R www-data:www-data storage bootstrap/cache
 
 if [ "${1:-}" = php-fpm ]; then
     export HOME=/tmp
+    export COMPOSER_ALLOW_SUPERUSER=1
     if [ ! -f vendor/autoload.php ]; then
+        echo "[entrypoint] vendor/autoload.php tidak ditemukan, menjalankan composer install..."
         composer install --no-dev --optimize-autoloader --no-interaction
         chown -R www-data:www-data vendor
         su-exec www-data php artisan filament:assets
         su-exec www-data php artisan wayfinder:generate --with-form
     fi
     if [ ! -f public/build/manifest.json ]; then
-        npm ci --no-audit --no-fund
+        echo "[entrypoint] public/build/manifest.json tidak ditemukan, menjalankan build frontend..."
+        if [ ! -d node_modules ]; then
+            npm ci --no-audit --no-fund
+        fi
         npm run build
         chown -R www-data:www-data public/build
     fi
