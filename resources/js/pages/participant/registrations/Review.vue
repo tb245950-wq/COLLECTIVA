@@ -38,7 +38,7 @@ const props = defineProps<{
     editable: boolean;
     availability: { available: boolean; reason: string | null };
 }>();
-const form = useForm({ registration: '', members: '', documents: '' });
+const form = useForm({ registration: '', members: '', documents: '', competitionAgreement: false });
 const submit = () =>
     form.post(`/registrations/${props.registration.id}/submit`);
 </script>
@@ -158,6 +158,13 @@ const submit = () =>
                 revisi.
             </p>
         </div>
+        <label v-if="editable" class="flex items-start gap-2">
+            <input v-model="form.competitionAgreement" type="checkbox" />
+            <span>Saya menyetujui ketentuan mengikuti perlombaan.</span>
+        </label>
+        <p v-if="form.errors.competitionAgreement" class="font-semibold text-red-800" role="alert">
+            {{ form.errors.competitionAgreement }}
+        </p>
         <p
             v-if="
                 form.errors.registration ||

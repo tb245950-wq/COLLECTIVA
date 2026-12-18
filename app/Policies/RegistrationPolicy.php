@@ -67,4 +67,12 @@ class RegistrationPolicy
     {
         return $user->canAccessAdministration();
     }
+
+    public function requestWithdrawal(User $user, Registration $registration): bool
+    {
+        return $this->view($user, $registration)
+            && $user->hasRole(UserRole::Participant)
+            && $registration->user_id === $user->id
+            && $registration->status === RegistrationStatus::Approved;
+    }
 }

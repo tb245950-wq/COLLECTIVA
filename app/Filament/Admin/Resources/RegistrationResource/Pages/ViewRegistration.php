@@ -27,6 +27,17 @@ class ViewRegistration extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('verifyAuditionLink')
+                ->label('Verifikasi tautan video audisi')
+                ->schema([Checkbox::make('reviewed')->label('Saya telah memeriksa akses dan isi video secara manual')->accepted()])
+                ->authorize(fn (): bool => auth()->user()?->can('approve', $this->getRecord()) === true)
+                ->visible(fn (): bool => $this->registration()->status === RegistrationStatus::Submitted
+                    && $this->registration()->competition->slug === 'plai-sonic' && filled($this->registration()->audition_drive_url))
+                ->action(function (): void {
+                    app(ReviewRegistration::class)->verifyAuditionLink(auth()->user(), $this->registration());
+                    $this->registration()->refresh();
+                    Notification::make()->title('Pemeriksaan tautan video tercatat')->success()->send();
+                }),
             Action::make('verifySchoolConsent')
                 ->label('Verifikasi persetujuan sekolah')
                 ->schema([
@@ -91,6 +102,10 @@ class ViewRegistration extends ViewRecord
                 }),
             Action::make('withdrawTeam')
                 ->label('Konfirmasi pengunduran diri tim')
+                ->modalDescription(fn (): string => DB::table('participant_withdrawal_requests')
+                    ->where('registration_id', $this->registration()->id)->whereNull('completed_at')->exists()
+                        ? 'Peserta telah mengajukan pengunduran diri melalui dashboard. Lengkapi verifikasi sebelum konfirmasi.'
+                        : 'Lengkapi verifikasi permintaan melalui kanal resmi sebelum konfirmasi.')
                 ->schema([
                     TextInput::make('channel_reference')->label('Rujukan kanal resmi')->required()->maxLength(255),
                     DateTimePicker::make('requested_at')->label('Waktu permintaan')->required(),

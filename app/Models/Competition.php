@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CompetitionStatus;
 use App\Enums\RegistrationType;
+use App\Support\CompetitionWizardRules;
 use Database\Factories\CompetitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -92,6 +93,9 @@ class Competition extends Model
      */
     public function hasCompleteRegistrationConfiguration(bool $allowUnconfirmedRequirements = false): bool
     {
+        if ($this->event?->slug === 'plai-collectiva-2027' && ! CompetitionWizardRules::matchesConfiguration($this)) {
+            return false;
+        }
         if ($this->event?->year === 2027 && $this->slug === 'plai-clash'
             && ($this->minimum_members !== 5 || $this->maximum_members !== 5
                 || $this->substitute_limit !== 1 || $this->substitutes_required !== false

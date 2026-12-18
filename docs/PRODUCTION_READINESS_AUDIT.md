@@ -1,5 +1,7 @@
 # Production readiness audit — 2026-12-13
 
+> **Registration wizard privacy review:** The institution must review whether the existing Privacy Policy and school-consent information cover the new wizard fields, teacher details, and competition documents, and update approved notices where necessary. This administrative review is not recorded as completed and does not add a separate per-form configuration gate; the existing legal and school-consent controls remain in force.
+
 > **15 December 2026 synthetic UAT infrastructure:** The dedicated `collectiva_uat` Docker environment now passes guarded synthetic availability for all four competitions, with institutional approvals and production activation still false. The production preflight rejects synthetic settings; scanner outage remains fail-closed. Latest full isolated Pest: **356 tests, 2,682 assertions**; Firefox workflows remain pending. See [current browser checklist](FILAMENT_BROWSER_VERIFICATION.md).
 
 > **15 December 2026 stabilization gate:** Admin and Participant Filament panels are **NO-GO for formal UAT** after operator findings. A local PHP `intl` runtime mismatch explained logged Filament HTTP 500 responses; authenticated source tests now render all panel GET routes, but operator Firefox verification and the live document workflow remain pending. See [FILAMENT_STABILIZATION.md](FILAMENT_STABILIZATION.md). Legacy cleanup, route cutover, release candidate, deployment, and registration activation are blocked.

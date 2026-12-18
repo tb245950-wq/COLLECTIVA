@@ -15,6 +15,21 @@ use Illuminate\Validation\ValidationException;
 
 class ManageWithdrawal
 {
+    public function requestTeamWithdrawal(User $actor, Registration $registration): void
+    {
+        DB::transaction(function () use ($actor, $registration): void {
+            $locked = Registration::query()->with('competition.event')->lockForUpdate()->findOrFail($registration->id);
+            Gate::forUser($actor)->authorize('requestWithdrawal', $locked);
+            if (DB::table('participant_withdrawal_requests')->where('registration_id', $locked->id)->exists()) {
+                throw ValidationException::withMessages(['withdrawal' => 'Permintaan pengunduran diri sudah dikirim.']);
+            }
+            DB::table('participant_withdrawal_requests')->insert([
+                'registration_id' => $locked->id, 'requested_by' => $actor->id,
+                'requested_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, attempts: 3);
+    }
+
     /** @param array<string, mixed> $input */
     public function withdrawTeam(User $actor, Registration $registration, array $input): void
     {
@@ -49,6 +64,8 @@ class ManageWithdrawal
                 'participant_visible_note' => 'Pengunduran diri tim telah dikonfirmasi melalui panitia.',
             ]);
             $locked->forceFill(['status' => RegistrationStatus::Withdrawn])->save();
+            DB::table('participant_withdrawal_requests')->where('registration_id', $locked->id)
+                ->whereNull('completed_at')->update(['completed_at' => now(), 'updated_at' => now()]);
             AdminAudit::create(['user_id' => $actor->id, 'action' => 'registration.team_withdrawn',
                 'subject_type' => Registration::class, 'subject_id' => $locked->id]);
         }, attempts: 3);

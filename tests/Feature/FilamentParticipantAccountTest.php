@@ -10,28 +10,65 @@ use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\RegistrationMember;
 use App\Models\User;
+use App\Services\RegistrationAvailability;
 use App\Support\AuthenticatedDestination;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
 
 uses(RefreshDatabase::class);
 
-it('does not use registration documents as an account avatar', function (): void {
+it('shows only the available leader photo on the participant profile', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
     $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
     $leader = RegistrationMember::factory()->leader()->create(['registration_id' => $registration->id]);
-    $requirement = CompetitionRequirement::factory()->create(['competition_id' => $competition->id, 'name' => 'Pas Foto Peserta']);
-    $photo = RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id, 'registration_member_id' => $leader->id, 'competition_requirement_id' => $requirement->id, 'mime_type' => 'image/jpeg']);
+    $requirement = CompetitionRequirement::factory()->create([
+        'competition_id' => $competition->id, 'name' => 'Pas Foto Peserta', 'type' => 'document',
+        'applies_to' => 'participant', 'allowed_mime_types' => ['image/png'], 'maximum_file_size_kb' => 2048,
+    ]);
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true);
+    $photo = RegistrationDocument::factory()->create([
+        'registration_id' => $registration->id, 'registration_member_id' => $leader->id, 'competition_requirement_id' => $requirement->id,
+        'original_filename' => 'pas-foto.png', 'mime_type' => 'image/png', 'file_size' => strlen($png),
+    ]);
+    Storage::fake('participant-private')->put($photo->file_path, $png);
     $url = route('participant.registrations.documents.preview', [$registration, $photo]);
 
-    $this->actingAs($participant)->get('/participant-v2/profile')->assertOk()->assertDontSee($url, false);
+    $member = RegistrationMember::factory()->create(['registration_id' => $registration->id]);
+    $memberPhoto = RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'registration_member_id' => $member->id, 'competition_requirement_id' => $requirement->id, 'mime_type' => 'image/jpeg']);
+    $memberUrl = route('participant.registrations.documents.preview', [$registration, $memberPhoto]);
+
+    $this->actingAs($participant)->get('/participant-v2/profile')->assertOk()
+        ->assertSee('src="'.$url.'"', false)->assertDontSee($memberUrl, false);
+    $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+    $this->actingAs(User::factory()->create())->get('/participant-v2/profile')->assertOk()->assertDontSee($url, false);
+
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true]);
+    Filament::setCurrentPanel(Filament::getPanel('participant'));
+    $editor = Livewire::actingAs($participant)->test(ProfilePage::class)->mountAction('editProfile')
+        ->assertMountedActionModalSeeHtml(['data-member-id="'.$leader->id.'"', 'data-requirement-id="'.$requirement->id.'"', 'src="'.$url.'"'])
+        ->assertMountedActionModalSee(['Ganti foto', 'Simpan perubahan', 'Maks. 2 MiB'])
+        ->setActionData(['name' => 'Nama belum disimpan', 'email' => $participant->email]);
+
+    $photo->update(['sha256' => hash('sha256', $png)]);
+    $editor->call('forceRender')->assertActionDataSet(['name' => 'Nama belum disimpan'])
+        ->assertSee('src="'.$url.'?v='.substr($photo->sha256, 0, 12).'"', false);
+
+    $photo->update(['security_status' => 'pending']);
+    $this->actingAs($participant)->get('/participant-v2/profile')->assertOk()
+        ->assertDontSee($url, false)->assertDontSee($memberUrl, false);
+
+    $registration->forceFill(['status' => 'submitted', 'submitted_at' => now()])->save();
+    Livewire::actingAs($participant)->test(ProfilePage::class)->mountAction('editProfile')
+        ->assertMountedActionModalDontSeeHtml('data-collectiva-upload')
+        ->assertMountedActionModalSee('Simpan perubahan');
 });
 
 it('serves native participant account pages and denies other roles', function (): void {

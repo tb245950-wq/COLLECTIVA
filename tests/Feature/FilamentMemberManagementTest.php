@@ -11,6 +11,7 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Models\User;
+use App\Services\RegistrationAvailability;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,4 +83,45 @@ it('keeps member changes closed after submission and denies another participant'
     expect(fn () => app(ManageRegistrationMember::class)->delete($other, $registration, $member))
         ->toThrow(AuthorizationException::class);
     expect($member->fresh())->not->toBeNull();
+});
+
+it('separates core and substitute actions and enforces their configured limits', function (): void {
+    $participant = User::factory()->create();
+    $event = Event::factory()->published()->create(['year' => 2026]);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-clash',
+        'registration_type' => RegistrationType::Team, 'maximum_members' => 2, 'maximum_members_includes_leader' => true,
+        'substitute_limit' => 1, 'eligible_school_levels' => ['sma']]);
+    $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
+    RegistrationMember::factory()->leader()->create(['registration_id' => $registration->id]);
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Dibuka', 'reason' => null]);
+    Filament::setCurrentPanel(Filament::getPanel('participant'));
+    $component = Livewire::actingAs($participant)->test(MembersRelationManager::class,
+        ['ownerRecord' => $registration, 'pageClass' => ViewRegistration::class, 'scope' => 'participants']);
+    $component->callTableAction('addMultipleMembers', data: ['members' => [['fullName' => 'Anggota Uji', 'nisn' => '1234567890', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma']]])
+        ->assertHasNoTableActionErrors();
+    expect($registration->members()->where('member_role', 'member')->count())->toBe(1);
+    $component->assertTableActionHidden('addMultipleMembers');
+    $component->callTableAction('addSubstitute', data: ['fullName' => 'Cadangan Uji', 'nisn' => '1234567891', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma'])
+        ->assertHasNoTableActionErrors();
+    expect($registration->members()->where('member_role', 'substitute')->count())->toBe(1);
+    $component->assertTableActionHidden('addSubstitute');
+});
+
+it('adds multiple core members through the repeater using the shared guarded action', function (): void {
+    $participant = User::factory()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create(['year' => 2026]);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'registration_type' => RegistrationType::Team,
+        'maximum_members' => 3, 'maximum_members_includes_leader' => true, 'eligible_school_levels' => ['sma']]);
+    $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
+    RegistrationMember::factory()->leader()->create(['registration_id' => $registration->id]);
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Dibuka', 'reason' => null]);
+    Filament::setCurrentPanel(Filament::getPanel('participant'));
+    $component = Livewire::actingAs($participant)->test(MembersRelationManager::class,
+        ['ownerRecord' => $registration, 'pageClass' => ViewRegistration::class, 'scope' => 'participants']);
+    $component->callTableAction('addMultipleMembers', data: ['members' => [
+        ['fullName' => 'Anggota Satu', 'nisn' => '1234567890', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma'],
+        ['fullName' => 'Anggota Dua', 'nisn' => '1234567891', 'schoolName' => 'SMA Uji', 'schoolLevel' => 'sma'],
+    ]])->assertHasNoTableActionErrors();
+    expect($registration->members()->where('member_role', 'member')->count())->toBe(2);
+    $component->assertTableActionHidden('addMultipleMembers');
 });

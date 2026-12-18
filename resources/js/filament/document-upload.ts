@@ -9,7 +9,7 @@ type UploadSession = {
 
 type UploadState = {
     chunkSize: number;
-    receivedChunks: { index: number }[];
+    receivedChunks: { index: number; size: number }[];
 };
 
 const xsrf = (): string => {
@@ -19,6 +19,16 @@ const xsrf = (): string => {
     return cookie
         ? decodeURIComponent(cookie.split('=').slice(1).join('='))
         : '';
+};
+
+const formatBytes = (bytes: number): string => {
+    if (bytes >= 1024 * 1024) {
+        return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MiB`;
+    }
+    if (bytes >= 1024) {
+        return `${Math.round(bytes / 1024)} KiB`;
+    }
+    return `${bytes} B`;
 };
 
 const request = async (
@@ -73,12 +83,32 @@ function initialize(form: HTMLElement): void {
     const registrationId = Number(form.dataset.registrationId);
     const requirementId = Number(form.dataset.requirementId);
     const maxBytes = Number(form.dataset.maxBytes);
+    const fixedMemberId = form.dataset.memberId
+        ? Number(form.dataset.memberId)
+        : null;
+
     const fileInput =
         form.querySelector<HTMLInputElement>('input[name="file"]');
     const memberInput = form.querySelector<HTMLSelectElement>(
         'select[name="memberId"]',
     );
+    const dropzone = form.querySelector<HTMLElement>('[data-dropzone]');
+    const selectedWrap = form.querySelector<HTMLElement>(
+        '[data-selected-file]',
+    );
+    const selectedName = form.querySelector<HTMLElement>(
+        '[data-selected-name]',
+    );
+    const selectedSize = form.querySelector<HTMLElement>(
+        '[data-selected-size]',
+    );
+    const progressWrap = form.querySelector<HTMLElement>(
+        '[data-progress-wrap]',
+    );
     const progress = form.querySelector<HTMLProgressElement>('progress');
+    const percentLabel = form.querySelector<HTMLElement>(
+        '[data-upload-percent]',
+    );
     const message = form.querySelector<HTMLElement>('[data-upload-message]');
     const submit = form.querySelector<HTMLButtonElement>(
         '[data-upload-submit]',
@@ -90,61 +120,130 @@ function initialize(form: HTMLElement): void {
 
     const base = `/registrations/${registrationId}/uploads`;
     let controller: AbortController | null = null;
-    let activeSession: string | null = null;
-    let cancelled = false;
+    let droppedFile: File | null = null;
 
-    const setMessage = (value: string, error = false): void => {
+    const setMessage = (
+        value: string,
+        state: 'idle' | 'busy' | 'success' | 'error' = 'idle',
+    ): void => {
         message.textContent = value;
-        message.setAttribute('role', error ? 'alert' : 'status');
+        message.dataset.state = state;
+        message.setAttribute('role', state === 'error' ? 'alert' : 'status');
     };
+
+    const setProgress = (value: number): void => {
+        const clamped = Math.max(0, Math.min(100, Math.round(value)));
+        progress.value = clamped;
+        if (percentLabel) {
+            percentLabel.textContent = `${clamped}%`;
+        }
+    };
+
     const setBusy = (busy: boolean): void => {
         fileInput.disabled = busy;
         if (memberInput) memberInput.disabled = busy;
         submit.disabled = busy;
-        cancel.classList.toggle('hidden', !busy);
-        progress.classList.toggle('hidden', !busy);
+        dropzone?.classList.toggle('is-disabled', busy);
+        cancel.hidden = !busy;
+        cancel.disabled = !busy;
+        if (progressWrap) progressWrap.hidden = !busy;
     };
 
-    cancel.addEventListener('click', async () => {
-        cancelled = true;
-        controller?.abort();
-        if (activeSession) {
-            try {
-                await request(`${base}/${activeSession}`, { method: 'DELETE' });
-            } catch {
-                setMessage(
-                    'Sesi unggah belum dapat dibatalkan. Coba lagi nanti.',
-                    true,
-                );
-            }
+    const activeFile = (): File | null =>
+        droppedFile ?? fileInput.files?.[0] ?? null;
+
+    const updateSelectedDisplay = (): void => {
+        const file = activeFile();
+        if (!file) {
+            if (selectedWrap) selectedWrap.hidden = true;
+            return;
         }
-        activeSession = null;
-        setBusy(false);
+        if (selectedName) selectedName.textContent = file.name;
+        if (selectedSize) selectedSize.textContent = formatBytes(file.size);
+        if (selectedWrap) selectedWrap.hidden = false;
+        if (maxBytes > 0 && file.size > maxBytes) {
+            setMessage(
+                `Ukuran berkas (${formatBytes(file.size)}) melebihi batas persyaratan (${formatBytes(maxBytes)}).`,
+                'error',
+            );
+        } else {
+            setMessage('', 'idle');
+        }
+    };
+
+    fileInput.addEventListener('change', () => {
+        droppedFile = null;
+        updateSelectedDisplay();
+    });
+
+    if (dropzone) {
+        ['dragenter', 'dragover'].forEach((eventName) => {
+            dropzone.addEventListener(eventName, (event) => {
+                event.preventDefault();
+                if (!fileInput.disabled) {
+                    dropzone.classList.add('is-dragover');
+                }
+            });
+        });
+
+        ['dragleave', 'dragend'].forEach((eventName) => {
+            dropzone.addEventListener(eventName, () => {
+                dropzone.classList.remove('is-dragover');
+            });
+        });
+
+        dropzone.addEventListener('drop', (event) => {
+            event.preventDefault();
+            dropzone.classList.remove('is-dragover');
+            if (fileInput.disabled) return;
+            const files = event.dataTransfer?.files;
+            if (!files || files.length === 0) return;
+            droppedFile = files[0];
+            updateSelectedDisplay();
+        });
+    }
+
+    cancel.addEventListener('click', () => {
+        cancel.disabled = true;
+        controller?.abort();
+        setMessage('Membatalkan unggahan…', 'busy');
     });
 
     submit.addEventListener('click', async () => {
-        if (
-            !fileInput.reportValidity() ||
-            (memberInput && !memberInput.reportValidity())
-        )
-            return;
-        const file = fileInput.files?.[0];
-        if (!file) return;
-        if (file.size < 1 || (maxBytes > 0 && file.size > maxBytes)) {
-            setMessage('Ukuran berkas melebihi batas persyaratan.', true);
+        const file = activeFile();
+        if (!file) {
+            fileInput.focus();
+            setMessage(
+                'Pilih berkas terlebih dahulu sebelum mengunggah.',
+                'error',
+            );
             return;
         }
-        const memberId = memberInput?.value ? Number(memberInput.value) : null;
+        if (file.size === 0) {
+            setMessage('Berkas kosong. Pilih berkas lain.', 'error');
+            return;
+        }
+        if (maxBytes > 0 && file.size > maxBytes) {
+            setMessage(
+                `Ukuran berkas melebihi batas persyaratan (${formatBytes(maxBytes)}).`,
+                'error',
+            );
+            return;
+        }
+        const memberId = memberInput
+            ? Number(memberInput.value)
+            : fixedMemberId;
         if (memberInput && !memberId) {
-            setMessage('Pilih peserta yang terkait dengan dokumen.', true);
+            memberInput.focus();
+            setMessage('Pilih peserta yang terkait dengan dokumen.', 'error');
             return;
         }
 
-        cancelled = false;
+        let activeSession: string | null = null;
         controller = new AbortController();
         setBusy(true);
-        setMessage('Menyiapkan unggahan…');
-        progress.value = 0;
+        setProgress(0);
+        setMessage('Menyiapkan unggahan…', 'busy');
         try {
             const listResponse = await request(base, {
                 signal: controller.signal,
@@ -185,23 +284,19 @@ function initialize(form: HTMLElement): void {
             const received = new Set(
                 state.receivedChunks.map((chunk) => chunk.index),
             );
+            let uploadedBytes = state.receivedChunks.reduce(
+                (total, chunk) => total + chunk.size,
+                0,
+            );
+            setProgress((uploadedBytes / file.size) * 100);
             for (let index = 0; index < expectedChunks; index++) {
                 if (received.has(index)) {
-                    progress.value = Math.round(
-                        ((index + 1) / expectedChunks) * 100,
-                    );
                     continue;
                 }
                 const start = index * state.chunkSize;
+                const part = file.slice(start, start + state.chunkSize);
                 const chunk = new FormData();
-                chunk.append(
-                    'file',
-                    file.slice(
-                        start,
-                        Math.min(file.size, start + state.chunkSize),
-                    ),
-                    `chunk-${index}.bin`,
-                );
+                chunk.append('file', part, `chunk-${index}.bin`);
                 let attempts = 0;
                 while (true) {
                     try {
@@ -218,7 +313,7 @@ function initialize(form: HTMLElement): void {
                                 ? Number(error.status)
                                 : 0;
                         if (
-                            cancelled ||
+                            controller.signal.aborted ||
                             attempts >= 3 ||
                             (status >= 400 && status < 500 && status !== 429)
                         )
@@ -227,14 +322,17 @@ function initialize(form: HTMLElement): void {
                             error instanceof Error && 'retryAfter' in error
                                 ? Number(error.retryAfter) * 1000
                                 : 0;
-                        setMessage('Koneksi terputus. Mencoba kembali…');
+                        setMessage(
+                            'Koneksi terputus. Mencoba kembali…',
+                            'busy',
+                        );
                         await wait(Math.max(400 * attempts, retryAfter));
                     }
                 }
-                progress.value = Math.round(
-                    ((index + 1) / expectedChunks) * 100,
-                );
-                setMessage(`Mengunggah ${progress.value}%`);
+                uploadedBytes += part.size;
+                const percent = Math.round((uploadedBytes / file.size) * 100);
+                setProgress(percent);
+                setMessage(`Mengunggah ${percent}%`, 'busy');
             }
             const finalizeResponse = await request(
                 `${base}/${sessionId}/finalize`,
@@ -248,17 +346,40 @@ function initialize(form: HTMLElement): void {
             const result: { securityStatus: string } =
                 await finalizeResponse.json();
             activeSession = null;
-            setMessage(
-                result.securityStatus === 'clean'
-                    ? 'Berkas lolos pemeriksaan keamanan.'
-                    : 'Berkas tersimpan privat dan menunggu pemeriksaan keamanan.',
+            fileInput.value = '';
+            droppedFile = null;
+            updateSelectedDisplay();
+            if (['failed', 'quarantined'].includes(result.securityStatus)) {
+                setMessage('Berkas belum dapat digunakan.', 'error');
+            } else {
+                setMessage(
+                    result.securityStatus === 'clean'
+                        ? 'Berkas lolos pemeriksaan keamanan.'
+                        : 'Berkas tersimpan privat. Periksa status pemindaian.',
+                    'success',
+                );
+            }
+            (form.isConnected ? form : window).dispatchEvent(
+                new CustomEvent('registration-documents-changed', {
+                    bubbles: true,
+                }),
             );
-            window.location.reload();
         } catch (error) {
-            if (!cancelled) {
+            if (controller.signal.aborted) {
+                try {
+                    if (activeSession) {
+                        await request(`${base}/${activeSession}`, {
+                            method: 'DELETE',
+                        });
+                    }
+                    setMessage('Unggahan dibatalkan.');
+                } catch {
+                    setMessage('Sesi unggah belum dapat dibatalkan.', 'error');
+                }
+            } else {
                 setMessage(
                     error instanceof Error ? error.message : 'Unggahan gagal.',
-                    true,
+                    'error',
                 );
             }
         } finally {
@@ -286,7 +407,11 @@ document.addEventListener('click', async (event) => {
     button.disabled = true;
     try {
         await request(button.dataset.documentDelete, { method: 'DELETE' });
-        window.location.reload();
+        button.dispatchEvent(
+            new CustomEvent('registration-documents-changed', {
+                bubbles: true,
+            }),
+        );
     } catch (error) {
         button.disabled = false;
         window.alert(

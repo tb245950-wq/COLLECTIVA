@@ -2,15 +2,18 @@
 
 namespace App\Filament\Participant\Resources\RegistrationResource\Pages;
 
+use App\Actions\Registrations\ManageWithdrawal;
 use App\Actions\Registrations\SubmitRegistration;
 use App\Enums\RegistrationStatus;
 use App\Filament\Participant\Resources\RegistrationResource;
 use App\Models\Registration;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -34,15 +37,31 @@ class ViewRegistration extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('requestWithdrawal')
+                ->label('Ajukan pengunduran diri')
+                ->modalDescription('Permintaan akan ditinjau panitia. Status pendaftaran tetap berlaku sampai pengunduran diri dikonfirmasi.')
+                ->requiresConfirmation()
+                ->authorize(fn (): bool => auth()->user()?->can('requestWithdrawal', $this->getRecord()) === true)
+                ->visible(fn (): bool => $this->registration()->status === RegistrationStatus::Approved
+                    && ! DB::table('participant_withdrawal_requests')->where('registration_id', $this->registration()->id)->exists())
+                ->action(function (): void {
+                    app(ManageWithdrawal::class)->requestTeamWithdrawal(auth()->user(), $this->registration());
+                    Notification::make()->title('Permintaan pengunduran diri dikirim ke panitia')->success()->send();
+                }),
             Action::make('submit')
                 ->label('Tinjau dan kirim')
+                ->schema([
+                    Checkbox::make('competitionAgreement')->label('Saya menyetujui ketentuan mengikuti perlombaan.')
+                        ->default(false)->accepted()
+                        ->visible(fn (): bool => $this->registration()->competition->event?->slug === 'plai-collectiva-2027'),
+                ])
                 ->requiresConfirmation()
                 ->authorize(fn (): bool => auth()->user()?->can('submit', $this->getRecord()) === true)
                 ->visible(fn (): bool => in_array($this->registration()->status, [RegistrationStatus::Draft, RegistrationStatus::RevisionRequired], true))
-                ->action(function (): void {
+                ->action(function (array $data): void {
                     Gate::authorize('submit', $this->registration());
                     try {
-                        app(SubmitRegistration::class)->handle($this->registration());
+                        app(SubmitRegistration::class)->handle($this->registration(), ($data['competitionAgreement'] ?? false) === true);
                     } catch (ValidationException $exception) {
                         $message = collect($exception->errors())->flatten()->first();
                         Notification::make()->title('Pendaftaran belum dapat dikirim')

@@ -126,12 +126,16 @@ it('requires each approved individual document configuration for the official ed
         'year' => 2027, 'slug' => 'plai-collectiva-2027', 'registration_privacy_approved' => true,
     ]);
     $competition = activationCompetition($event);
-    $competition->forceFill(['slug' => 'plai-flaghunt'])->save();
+    $competition->forceFill(['slug' => 'plai-flaghunt', 'minimum_members' => 2, 'maximum_members' => 2,
+        'substitute_limit' => 0, 'substitutes_required' => false, 'substitute_documents_required' => false, 'teacher_advisor_required' => true])->save();
 
     $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
 
     $migration = require base_path('database/migrations/2026_12_16_020000_add_individual_student_document_requirements.php');
     $migration->up();
+    CompetitionRequirement::factory()->create(['competition_id' => $competition->id, 'name' => 'Pas Foto Guru Pendamping',
+        'type' => 'document', 'applies_to' => 'advisor', 'is_required' => true,
+        'allowed_mime_types' => ['image/jpeg', 'image/png'], 'maximum_file_size_kb' => 2048]);
     $this->post(route('admin.competitions.activate-registration', $competition))->assertRedirect();
 
     $photo = $competition->requirements()->where('name', 'Pas Foto Peserta')->firstOrFail();

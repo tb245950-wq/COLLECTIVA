@@ -38,6 +38,9 @@ class RegistrationMemberRules
             'schoolLevel' => [$student ? 'required' : 'nullable', Rule::in($competition->eligible_school_levels ?? [])],
             'gameId' => [$clash || ($competition?->game_id_required && ! $advisor) ? 'required' : 'nullable', 'string', 'max:100', ...($clash ? ['regex:/^[0-9]+$/D'] : [])],
             'gameServerId' => [$clash || ($competition?->server_zone_id_required === true && ! $advisor) ? 'required' : 'nullable', 'string', 'max:100', ...($clash ? ['regex:/^[0-9]+$/D'] : [])],
+            'gameNickname' => ['nullable', 'string', 'max:100'],
+            'advisorSchoolStatus' => ['nullable', Rule::in(['negeri', 'swasta'])],
+            'advisorPhone' => ['nullable', 'string', 'max:32'],
             'instrumentRoles' => [$competition?->instrument_roles_required && ! $advisor ? 'required' : 'nullable', 'array'],
             'instrumentRoles.*' => ['required', 'string', 'max:80'],
         ];

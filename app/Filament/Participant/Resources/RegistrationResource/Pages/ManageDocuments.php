@@ -5,10 +5,13 @@ namespace App\Filament\Participant\Resources\RegistrationResource\Pages;
 use App\Filament\Participant\Resources\RegistrationResource;
 use App\Models\Registration;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Enums\Width;
 
 class ManageDocuments extends ViewRecord
 {
     protected static string $resource = RegistrationResource::class;
+
+    protected Width|string|null $maxContentWidth = Width::Full;
 
     protected string $view = 'filament.participant.resources.registration-resource.pages.manage-documents';
 

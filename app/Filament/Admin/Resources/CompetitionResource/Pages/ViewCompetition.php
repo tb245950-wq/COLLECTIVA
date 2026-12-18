@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\CompetitionResource\Pages;
 
+use App\Actions\Competitions\ConfigureWizardDocuments;
 use App\Actions\Competitions\ConfirmRequirements;
 use App\Actions\Competitions\ManageCompetition;
 use App\Actions\Competitions\SetRegistrationActivation;
@@ -21,12 +22,34 @@ class ViewCompetition extends AdminViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('configureWizardDocuments')
+                ->label('Siapkan persyaratan wizard')
+                ->requiresConfirmation()
+                ->modalDescription('Buat persyaratan yang belum ada. Batas foto guru dan dokumen PLAITHON bersifat sementara; tindakan ini tidak mengonfirmasi persyaratan atau persetujuan privasi.')
+                ->authorize(fn (): bool => auth()->user()?->can('update', $this->competition()) === true)
+                ->visible(fn (): bool => $this->competition()->event?->slug === 'plai-collectiva-2027')
+                ->action(function (): void {
+                    $count = app(ConfigureWizardDocuments::class)->handle(auth()->user(), $this->competition());
+                    Notification::make()->title('Persyaratan baru disiapkan: '.$count)->success()->send();
+                }),
+            Action::make('applyWizardRoster2027')
+                ->label('Terapkan batas tim 2027')
+                ->requiresConfirmation()
+                ->modalDescription('Aturan tim akan diperbarui dan pendaftaran yang tidak sesuai akan dihitung untuk tinjauan panitia. Data pendaftaran tidak dihapus.')
+                ->authorize(fn (): bool => auth()->user()?->can('update', $this->competition()) === true)
+                ->visible(fn (): bool => $this->competition()->event?->slug === 'plai-collectiva-2027')
+                ->action(function (): void {
+                    $result = app(ManageCompetition::class)->applyWizardRoster2027(auth()->user(), $this->competition());
+                    $this->competition()->refresh();
+                    Notification::make()->title('Aturan tim diperbarui')->body('Pendaftaran yang perlu ditinjau: '.$result['incompatible_registrations'])->success()->send();
+                }),
             Action::make('applyApprovedMinimum2027')
                 ->label('Terapkan minimum 2 peserta')
                 ->requiresConfirmation()
                 ->modalDescription('Terapkan persetujuan operator untuk minimum 2 peserta, termasuk ketua. Batas maksimum, kewajiban guru, dokumen, dan status pendaftaran tetap berlaku.')
                 ->authorize(fn (): bool => auth()->user()?->can('update', $this->competition()) === true)
                 ->visible(fn (): bool => $this->competition()->event?->year === 2027
+                    && $this->competition()->event->slug !== 'plai-collectiva-2027'
                     && in_array($this->competition()->slug, ['plai-flaghunt', 'plaithon'], true)
                     && $this->competition()->minimum_members !== 2)
                 ->action(function (): void {

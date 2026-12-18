@@ -17,19 +17,21 @@ it('applies the same requirement and closure gates on public pages and participa
     $this->mock(DocumentScanner::class)->shouldReceive('isAvailable')->andReturn(true);
     $event = Event::factory()->published()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027', 'registration_privacy_approved' => true]);
     $competition = Competition::factory()->create([
-        'event_id' => $event->id, 'slug' => 'projection-test', 'status' => CompetitionStatus::Published,
+        'event_id' => $event->id, 'slug' => 'plai-flaghunt', 'status' => CompetitionStatus::Published,
         'registration_type' => RegistrationType::Team, 'registration_fee_idr' => 0,
         'quota_policy' => 'unlimited', 'quota' => null, 'team_size_configured' => true,
         'minimum_members_configured' => true, 'eligibility_configured' => true,
         'eligible_school_levels' => ['sma'], 'duplicate_registration_policy' => 'multiple_per_account_per_competition',
-        'registration_requirements_confirmed' => true, 'maximum_members' => null,
-        'maximum_members_includes_leader' => null, 'registration_enabled' => true,
+        'registration_requirements_confirmed' => true, 'minimum_members' => 2, 'maximum_members' => 2,
+        'maximum_members_includes_leader' => true, 'teacher_advisor_required' => true,
+        'substitute_limit' => 0, 'substitutes_required' => false, 'substitute_documents_required' => false, 'registration_enabled' => true,
         'registration_opens_at' => now()->subHour(), 'registration_closes_at' => now()->addDay(),
     ]);
     foreach ([
         ['Surat Delegasi Sekolah', 'registration', ['application/pdf'], 20480],
         ['Pas Foto Peserta', 'participant', ['image/jpeg', 'image/png'], 2048],
         ['Kartu Pelajar Peserta', 'participant', ['application/pdf', 'image/jpeg', 'image/png'], 5120],
+        ['Pas Foto Guru Pendamping', 'advisor', ['image/jpeg', 'image/png'], 2048],
     ] as [$name, $scope, $types, $size]) {
         CompetitionRequirement::factory()->create(['competition_id' => $competition->id, 'name' => $name,
             'type' => 'document', 'applies_to' => $scope, 'is_required' => true,

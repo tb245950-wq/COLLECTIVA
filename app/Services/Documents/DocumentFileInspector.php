@@ -5,6 +5,8 @@ namespace App\Services\Documents;
 use App\Models\CompetitionRequirement;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 class DocumentFileInspector
 {
@@ -42,6 +44,9 @@ class DocumentFileInspector
         if ($mime === 'application/pdf') {
             $this->pdfValidator->validate($path);
         }
+        if ($mime === 'video/mp4') {
+            $this->validateMp4($path);
+        }
 
         $checksum = hash_file('sha256', $path);
         if (! is_string($checksum)) {
@@ -76,5 +81,24 @@ class DocumentFileInspector
             'video/mp4', 'video/quicktime' => strlen($header) >= 8 && substr($header, 4, 4) === 'ftyp',
             default => false,
         };
+    }
+
+    private function validateMp4(string $path): void
+    {
+        $binary = config('document_uploads.ffprobe_binary') ?: 'ffprobe';
+        if (! is_string($binary)) {
+            throw ValidationException::withMessages(['file' => 'Pemeriksaan video belum tersedia.']);
+        }
+        $process = new Process([$binary, '-v', 'quiet', '-protocol_whitelist', 'file', '-format_whitelist', 'mov',
+            '-enable_drefs', '0', '-select_streams', 'v:0', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', $path]);
+        $process->setTimeout((float) config('document_uploads.ffprobe_timeout_seconds', 30));
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException) {
+            throw ValidationException::withMessages(['file' => 'Pemeriksaan video melewati batas waktu.']);
+        }
+        if (! $process->isSuccessful() || trim($process->getOutput()) !== 'video') {
+            throw ValidationException::withMessages(['file' => 'Video MP4 rusak atau tidak memiliki aliran video yang dapat diperiksa.']);
+        }
     }
 }

@@ -21,8 +21,10 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 class RegistrationResource extends Resource
@@ -50,6 +52,12 @@ class RegistrationResource extends Resource
                 TextEntry::make('competition.name')->label('Kompetisi'),
                 TextEntry::make('status')->label('Status')->badge(),
                 TextEntry::make('school_name')->label('Sekolah'),
+                TextEntry::make('province')->label('Provinsi'),
+                TextEntry::make('regency_city')->label('Kabupaten atau kota'),
+                TextEntry::make('school_address')->label('Alamat sekolah'),
+                TextEntry::make('audition_drive_url')->label('Tautan video audisi')->placeholder('Tidak ada'),
+                TextEntry::make('audition_drive_reviewed_at')->label('Tautan video diverifikasi')->dateTime('d M Y H:i', 'Asia/Jakarta')->placeholder('Belum diverifikasi'),
+                TextEntry::make('participation_agreed_at')->label('Persetujuan mengikuti perlombaan')->dateTime('d M Y H:i', 'Asia/Jakarta')->placeholder('Belum diberikan'),
                 TextEntry::make('contact_email')->label('Email kontak'),
                 TextEntry::make('submitted_at')->label('Dikirim')->dateTime('d M Y H:i', 'Asia/Jakarta'),
                 TextEntry::make('review_notes')->label('Catatan peninjauan'),
@@ -73,6 +81,9 @@ class RegistrationResource extends Resource
                     TextEntry::make('nip')->label('NIP')->visible(fn (RegistrationMember $record): bool => $record->member_role === MemberRole::Advisor),
                     TextEntry::make('game_id')->label('Game ID'),
                     TextEntry::make('game_server_id')->label('Zone ID'),
+                    TextEntry::make('game_nickname')->label('Nickname Mobile Legends'),
+                    TextEntry::make('advisor_school_status')->label('Status sekolah guru'),
+                    TextEntry::make('advisor_phone')->label('WhatsApp guru'),
                 ])->columns(2),
             ]),
             Section::make('Guru pendamping dan delegasi')->schema([
@@ -121,12 +132,21 @@ class RegistrationResource extends Resource
                 TextColumn::make('competition.name')->label('Kompetisi'),
                 TextColumn::make('school_name')->label('Sekolah')->searchable(),
                 TextColumn::make('status')->label('Status')->badge(),
+                TextColumn::make('withdrawal_request')->label('Pengunduran diri')->state(fn (Registration $record): string => DB::table('participant_withdrawal_requests')
+                    ->where('registration_id', $record->id)->whereNull('completed_at')->exists() ? 'Menunggu pemeriksaan' : '—'),
                 TextColumn::make('submitted_at')->label('Dikirim')->dateTime('d M Y H:i', 'Asia/Jakarta'),
             ])
             ->filters([
+                Filter::make('pending_withdrawal')->label('Permintaan pengunduran diri')
+                    ->query(fn ($query) => $query->whereExists(fn ($subquery) => $subquery->selectRaw('1')
+                        ->from('participant_withdrawal_requests')->whereColumn('registration_id', 'registrations.id')->whereNull('completed_at'))),
                 SelectFilter::make('edition')->label('Edisi')->options(fn (): array => Event::query()->orderByDesc('year')->pluck('name', 'id')->all())
                     ->query(fn ($query, array $data) => $query->when($data['value'] ?? null, fn ($query, $eventId) => $query->whereHas('competition', fn ($competition) => $competition->where('event_id', $eventId)))),
                 SelectFilter::make('competition_id')->label('Kompetisi')->options(fn (): array => Competition::query()->with('event')->orderByDesc('event_id')->get()->mapWithKeys(fn (Competition $competition): array => [$competition->id => $competition->event->year.' · '.$competition->name])->all()),
+                SelectFilter::make('province')->label('Provinsi')->options(fn (): array => Registration::query()
+                    ->whereNotNull('province')->distinct()->orderBy('province')->pluck('province', 'province')->all())->searchable(),
+                SelectFilter::make('regency_city')->label('Kabupaten atau kota')->options(fn (): array => Registration::query()
+                    ->whereNotNull('regency_city')->distinct()->orderBy('regency_city')->pluck('regency_city', 'regency_city')->all())->searchable(),
                 SelectFilter::make('school_name')->label('Sekolah')->options(fn (): array => Registration::query()
                     ->whereNotNull('school_name')->distinct()->orderBy('school_name')->pluck('school_name', 'school_name')->all())->searchable(),
                 SelectFilter::make('status')->label('Status')->options(collect(RegistrationStatus::cases())

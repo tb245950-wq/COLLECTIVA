@@ -79,9 +79,24 @@ it('requires admin acceptance of each individual identity document before offici
     $event = $registration->competition->event;
     $event->forceFill(['slug' => 'plai-collectiva-2027'])->save();
     $competition = $registration->competition;
-    $competition->forceFill(['slug' => 'plai-flaghunt'])->save();
+    $competition->forceFill(['slug' => 'plai-flaghunt', 'registration_type' => 'team', 'minimum_members' => 2, 'maximum_members' => 2,
+        'maximum_members_includes_leader' => true, 'substitute_limit' => 0, 'substitutes_required' => false, 'teacher_advisor_required' => true])->save();
+    $registration->forceFill(['team_name' => 'Tim Uji', 'school_name' => 'SMA Uji', 'province' => 'Daerah Istimewa Yogyakarta',
+        'regency_city' => 'Kota Yogyakarta', 'province_code' => '34', 'regency_code' => '3471', 'school_address' => 'Alamat uji',
+        'contact_phone' => '081234567890', 'participation_agreed_at' => now()])->save();
+    $second = $registration->members()->create(['full_name' => 'Anggota Uji', 'nisn' => '0000000002', 'school_name' => 'SMA Uji',
+        'school_level' => 'sma', 'member_role' => 'member', 'sort_order' => 1]);
+    $advisor = $registration->members()->create(['full_name' => 'Guru Uji', 'nip' => 'ID-guru', 'school_name' => 'SMA Uji',
+        'member_role' => 'advisor', 'sort_order' => 2, 'advisor_school_status' => 'negeri', 'advisor_phone' => '081234567890']);
     $migration = require base_path('database/migrations/2026_12_16_020000_add_individual_student_document_requirements.php');
     $migration->up();
+    $advisorRequirement = $competition->requirements()->create(['name' => 'Pas Foto Guru Pendamping', 'type' => 'document',
+        'applies_to' => 'advisor', 'is_required' => true, 'allowed_mime_types' => ['image/jpeg', 'image/png'], 'maximum_file_size_kb' => 2048]);
+    $advisorPath = 'registrations/'.$registration->id.'/advisor.jpg';
+    Storage::disk('participant-private')->put($advisorPath, 'synthetic image');
+    RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id,
+        'competition_requirement_id' => $advisorRequirement->id, 'registration_member_id' => $advisor->id, 'file_path' => $advisorPath,
+        'review_status' => 'accepted', 'reviewed_by' => $admin->id, 'reviewed_at' => now()]);
 
     app(VerifySchoolConsent::class)->review($admin, $registration, [
         'status' => 'verified', 'schools_covered' => true, 'guardian_evidence_at_school' => true,
@@ -99,6 +114,14 @@ it('requires admin acceptance of each individual identity document before offici
             'file_path' => $path, 'review_status' => 'pending',
         ]);
     });
+    foreach (['Pas Foto Peserta', 'Kartu Pelajar Peserta'] as $name) {
+        $requirement = $competition->requirements()->where('name', $name)->firstOrFail();
+        $path = 'registrations/'.$registration->id.'/second-'.str_replace(' ', '-', $name).'.pdf';
+        Storage::disk('participant-private')->put($path, '%PDF-1.4 test identity document');
+        RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id,
+            'competition_requirement_id' => $requirement->id, 'registration_member_id' => $second->id, 'file_path' => $path,
+            'review_status' => 'accepted', 'reviewed_by' => $admin->id, 'reviewed_at' => now()]);
+    }
 
     expect(fn () => app(ReviewRegistration::class)->execute($admin, $registration, RegistrationStatus::Approved))
         ->toThrow(ValidationException::class);

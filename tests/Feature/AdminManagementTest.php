@@ -118,7 +118,9 @@ class AdminManagementTest extends TestCase
         $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
         $competition = Competition::factory()->create([
             'event_id' => $event->id, 'quota_policy' => 'unlimited', 'quota' => null,
-            'registration_type' => 'individual', 'teacher_advisor_required' => true,
+            'slug' => 'plai-flaghunt', 'registration_type' => 'team', 'teacher_advisor_required' => true,
+            'minimum_members' => 2, 'maximum_members' => 2, 'maximum_members_includes_leader' => true,
+            'substitute_limit' => 0, 'substitutes_required' => false,
         ]);
         $requirement = CompetitionRequirement::factory()->create([
             'competition_id' => $competition->id,
@@ -131,10 +133,13 @@ class AdminManagementTest extends TestCase
         ]);
         $registration = Registration::factory()->create([
             'competition_id' => $competition->id,
-            'status' => RegistrationStatus::Submitted,
+            'status' => RegistrationStatus::Submitted, 'team_name' => 'Tim Uji',
+            'school_name' => 'Sekolah Contoh', 'contact_phone' => '081234567890',
             'submitted_at' => now(),
         ]);
         $registration->forceFill([
+            'participation_agreed_at' => now(), 'province_code' => '34', 'regency_code' => '3471',
+            'province' => 'Daerah Istimewa Yogyakarta', 'regency_city' => 'Kota Yogyakarta', 'school_address' => 'Alamat sekolah uji',
             'school_consent_declared_at' => now(),
             'school_consent_declared_by' => $registration->user_id,
             'school_consent_sop_sha256' => VerifySchoolConsent::sopHash(),
@@ -143,9 +148,13 @@ class AdminManagementTest extends TestCase
             'full_name' => 'Siswa Contoh', 'nisn' => '0000000001', 'school_name' => 'Sekolah Contoh',
             'school_level' => 'sma', 'member_role' => 'leader', 'sort_order' => 0,
         ]);
-        $registration->members()->create([
+        $member = $registration->members()->create([
+            'full_name' => 'Siswa Uji Kedua', 'nisn' => '0000000002', 'school_name' => 'Sekolah Contoh',
+            'school_level' => 'sma', 'member_role' => 'member', 'sort_order' => 1,
+        ]);
+        $advisor = $registration->members()->create([
             'full_name' => 'Guru Contoh', 'nip' => '123456789', 'school_name' => 'Sekolah Contoh',
-            'member_role' => 'advisor', 'sort_order' => 1,
+            'member_role' => 'advisor', 'sort_order' => 2, 'advisor_school_status' => 'negeri', 'advisor_phone' => '081234567890',
         ]);
         $identityBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true);
         foreach (['Pas Foto Peserta', 'Kartu Pelajar Peserta'] as $name) {
@@ -153,16 +162,31 @@ class AdminManagementTest extends TestCase
                 'competition_id' => $competition->id, 'name' => $name, 'type' => 'document',
                 'applies_to' => 'participant', 'is_required' => true, 'allowed_mime_types' => ['image/png'],
             ]);
-            $path = 'registrations/'.$registration->id.'/'.str_replace(' ', '-', $name).'.png';
-            Storage::disk('participant-private')->put($path, $identityBytes);
-            RegistrationDocument::factory()->create([
-                'registration_id' => $registration->id, 'competition_id' => $competition->id,
-                'competition_requirement_id' => $identityRequirement->id, 'registration_member_id' => $leader->id,
-                'file_path' => $path, 'mime_type' => 'image/png', 'original_filename' => basename($path),
-                'sha256' => hash('sha256', $identityBytes), 'file_size' => strlen($identityBytes),
-                'review_status' => 'accepted', 'reviewed_by' => $admin->id, 'reviewed_at' => now(),
-            ]);
+            foreach ([$leader, $member] as $student) {
+                $path = 'registrations/'.$registration->id.'/'.$student->id.'-'.str_replace(' ', '-', $name).'.png';
+                Storage::disk('participant-private')->put($path, $identityBytes);
+                RegistrationDocument::factory()->create([
+                    'registration_id' => $registration->id, 'competition_id' => $competition->id,
+                    'competition_requirement_id' => $identityRequirement->id, 'registration_member_id' => $student->id,
+                    'file_path' => $path, 'mime_type' => 'image/png', 'original_filename' => basename($path),
+                    'sha256' => hash('sha256', $identityBytes), 'file_size' => strlen($identityBytes),
+                    'review_status' => 'accepted', 'reviewed_by' => $admin->id, 'reviewed_at' => now(),
+                ]);
+            }
         }
+        $advisorPhoto = CompetitionRequirement::factory()->create([
+            'competition_id' => $competition->id, 'name' => 'Pas Foto Guru Pendamping', 'type' => 'document',
+            'applies_to' => 'advisor', 'is_required' => true, 'allowed_mime_types' => ['image/png'],
+        ]);
+        $advisorPath = 'registrations/'.$registration->id.'/advisor.png';
+        Storage::disk('participant-private')->put($advisorPath, $identityBytes);
+        RegistrationDocument::factory()->create([
+            'registration_id' => $registration->id, 'competition_id' => $competition->id,
+            'competition_requirement_id' => $advisorPhoto->id, 'registration_member_id' => $advisor->id,
+            'file_path' => $advisorPath, 'mime_type' => 'image/png', 'original_filename' => 'advisor.png',
+            'sha256' => hash('sha256', $identityBytes), 'file_size' => strlen($identityBytes),
+            'review_status' => 'accepted', 'reviewed_by' => $admin->id, 'reviewed_at' => now(),
+        ]);
         $bytes = "%PDF-1.7\nSynthetic delegation test file\n%%EOF";
         $letter = RegistrationDocument::factory()->create([
             'registration_id' => $registration->id,

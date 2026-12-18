@@ -12,12 +12,15 @@ use App\Services\RegistrationAvailability;
 use App\Support\ParticipantPortalContent;
 use BackedEnum;
 use Filament\Pages\Page;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 class ChooseCompetition extends Page
 {
     public bool $schoolConsentConfirmed = false;
+
+    protected Width|string|null $maxContentWidth = Width::Full;
 
     protected static ?string $slug = 'choose-competition';
 
@@ -32,6 +35,11 @@ class ChooseCompetition extends Page
     protected static ?int $navigationSort = 1;
 
     protected string $view = 'filament.participant.pages.choose-competition';
+
+    public function getSubheading(): ?string
+    {
+        return 'Pilih kompetisi yang akan diikuti timmu.';
+    }
 
     protected function getViewData(): array
     {

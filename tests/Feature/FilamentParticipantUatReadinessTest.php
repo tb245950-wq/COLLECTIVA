@@ -37,7 +37,7 @@ it('shows competition cards without exposing availability diagnostics to partici
         ->assertSee('Gratis')
         ->assertSee('Pendaftaran belum tersedia untuk kompetisi ini')
         ->assertDontSee('Kebijakan privasi, persetujuan peserta/wali, atau retensi data belum disahkan.')
-        ->assertDontSee('Mulai Pendaftaran')
+        ->assertDontSee('Daftar Sekarang')
         ->assertDontSee('peserta@if')
         ->assertDontSee('cadangan@endif');
 });
@@ -46,10 +46,10 @@ it('renders approved roster sizes and starts a registration when availability pe
     $participant = User::factory()->create(['email_verified_at' => now()]);
     $event = Event::factory()->published()->create(['name' => 'PLAI COLLECTIVA 2027', 'year' => 2027]);
     $rosters = [
-        ['PLAI FLAGHUNT', 'plai-flaghunt', 2, 3, null, '2–3 peserta'],
-        ['PLAITHON', 'plaithon', 2, 5, null, '2–5 peserta'],
+        ['PLAI FLAGHUNT', 'plai-flaghunt', 2, 2, 0, '2 peserta'],
+        ['PLAITHON', 'plaithon', 3, 5, 0, '3–5 peserta'],
         ['PLAI CLASH', 'plai-clash', 5, 5, 1, '5 pemain inti + 1 cadangan opsional'],
-        ['PLAI SONIC', 'plai-sonic', 3, 8, null, '3–8 peserta'],
+        ['PLAI SONIC', 'plai-sonic', 4, 8, 0, '4–8 peserta'],
     ];
     foreach ($rosters as [$name, $slug, $minimum, $maximum, $substitutes]) {
         Competition::factory()->create([
@@ -72,19 +72,53 @@ it('renders approved roster sizes and starts a registration when availability pe
     foreach ($rosters as [$name, $slug, $minimum, $maximum, $substitutes, $label]) {
         $response->assertSee($label);
     }
-    $response->assertSee('Mulai Pendaftaran')
+    $response->assertSee('Daftar Sekarang')
         ->assertDontSee('peserta@if')
         ->assertDontSee('cadangan@endif');
 
     Filament::setCurrentPanel(Filament::getPanel('participant'));
     $competition = Competition::query()->where('slug', 'plai-flaghunt')->firstOrFail();
+    Livewire::actingAs($participant)->test(ChooseCompetition::class)
+        ->call('startRegistration', $competition->id)->assertHasErrors(['schoolConsentConfirmed']);
+    expect(Registration::query()->where('user_id', $participant->id)->count())->toBe(0);
     $page = Livewire::actingAs($participant)->test(ChooseCompetition::class)
         ->set('schoolConsentConfirmed', true)
         ->call('startRegistration', $competition->id)
         ->assertHasNoErrors();
     $registration = Registration::query()->where('user_id', $participant->id)->where('competition_id', $competition->id)->firstOrFail();
     $page->assertRedirect(RegistrationResource::getUrl('edit', ['record' => $registration]));
+    $this->actingAs($participant)->get('/participant-v2/choose-competition')->assertOk()
+        ->assertSee('Lanjutkan Pendaftaran')
+        ->assertSee(RegistrationResource::getUrl('edit', ['record' => $registration]), false);
 });
+
+it('renders the configured clash roster rather than a fixed label', function (): void {
+    $participant = User::factory()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create();
+    Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-clash', 'status' => CompetitionStatus::Published,
+        'minimum_members' => 4, 'maximum_members' => 4, 'substitute_limit' => 2, 'substitutes_required' => false]);
+    $this->actingAs($participant)->get('/participant-v2/choose-competition')->assertOk()
+        ->assertSee('4 pemain inti + maks. 2 cadangan opsional');
+});
+
+it('opens the chosen competition wizard after school consent', function (string $slug): void {
+    $participant = User::factory()->create(['email_verified_at' => now()]);
+    $event = Event::factory()->published()->create(['year' => 2027]);
+    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => $slug, 'status' => CompetitionStatus::Published]);
+    $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')
+        ->andReturn(['available' => true, 'status' => 'Pendaftaran dibuka', 'reason' => null]);
+    Filament::setCurrentPanel(Filament::getPanel('participant'));
+    $page = Livewire::actingAs($participant)->test(ChooseCompetition::class)
+        ->set('schoolConsentConfirmed', true)->call('startRegistration', $competition->id)->assertHasNoErrors();
+    $registration = Registration::query()->where('user_id', $participant->id)->sole();
+    expect($registration->competition_id)->toBe($competition->id)
+        ->and($registration->school_consent_declared_at)->not->toBeNull();
+    $url = RegistrationResource::getUrl('edit', ['record' => $registration]);
+    $page->assertRedirect($url);
+    $this->actingAs($participant)->get($url)->assertOk()
+        ->assertSeeInOrder(['Identitas', 'Anggota', 'Pendamping', 'Finalisasi'])
+        ->assertSee('Simpan draf')->assertSee('Tinjau dan kirim');
+})->with(['plai-flaghunt', 'plaithon', 'plai-clash', 'plai-sonic']);
 
 it('uses the participant dashboard title and an edition name only once', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
