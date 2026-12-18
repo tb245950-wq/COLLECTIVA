@@ -37,3 +37,7 @@ database/*.sqlite
 auth.json
 .phpunit.cache
 .phpunit.result.cache
+
+/shared/
+/data/
+/backups/

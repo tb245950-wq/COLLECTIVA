@@ -10,7 +10,7 @@ import sys
 parser = argparse.ArgumentParser()
 parser.add_argument("compose", type=pathlib.Path)
 args = parser.parse_args()
-command = ["docker", "compose", "--env-file", "/dev/null", "-f", str(args.compose), "config", "--format", "json"]
+command = ["docker", "compose", "--env-file", "/dev/null", "-f", str(args.compose), "config", "--no-env-resolution", "--format", "json"]
 result = subprocess.run(command, text=True, capture_output=True, check=False)
 if result.returncode:
     sys.exit(result.stderr)
@@ -37,13 +37,14 @@ for name, required in dependencies.items():
     actual = services[name].get("depends_on", {})
     if set(actual) != required or any(item.get("condition") != "service_healthy" for item in actual.values()):
         sys.exit(f"Startup dependency graph changed for {name}")
+root = args.compose.resolve().parent
 mounts = {
-    "clamav": ("/srv/collectiva/data/clamav", "/var/lib/clamav"),
-    "database": ("/srv/collectiva/data/postgres", "/var/lib/postgresql/data"),
-    "redis": ("/srv/collectiva/data/redis", "/data"),
-    "app": ("/srv/collectiva/data/storage", "/var/www/html/storage"),
-    "queue": ("/srv/collectiva/data/storage", "/var/www/html/storage"),
-    "scheduler": ("/srv/collectiva/data/storage", "/var/www/html/storage"),
+    "clamav": (str(root / "data/clamav"), "/var/lib/clamav"),
+    "database": (str(root / "data/postgres"), "/var/lib/postgresql/data"),
+    "redis": (str(root / "data/redis"), "/data"),
+    "app": (str(root / "data/storage"), "/var/www/html/storage"),
+    "queue": (str(root / "data/storage"), "/var/www/html/storage"),
+    "scheduler": (str(root / "data/storage"), "/var/www/html/storage"),
 }
 for name, (source, target) in mounts.items():
     if not any(volume.get("source") == source and volume.get("target") == target for volume in services[name].get("volumes", [])):
