@@ -15,7 +15,7 @@ $trustedProxies = config('app.trusted_proxies');
 $expectedProxy = getenv('COLLECTIVA_WEB_IP');
 $dedicatedProxy = is_string($expectedProxy)
     && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
-    && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false
+    && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false
     && is_array($trustedProxies)
     && $trustedProxies === [$expectedProxy];
 $production = $app->environment('production');
