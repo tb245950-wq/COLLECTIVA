@@ -56,4 +56,8 @@ if [ "${1:-}" = php-fpm ]; then
     nginx
 fi
 
+if [ "${1:-}" = php-fpm ]; then
+    exec "$@"
+fi
+
 exec su-exec www-data "$@"
