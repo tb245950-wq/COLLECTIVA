@@ -24,10 +24,6 @@ class RegistrationAvailability
         }
         $event = $competition->event;
 
-        if ($event?->slug === 'plai-collectiva-2027' && config('collectiva.registration_launch.wizard_data_collection_approved') !== true) {
-            return $this->unavailable('Persetujuan pemrosesan data untuk formulir kompetisi belum tersedia.');
-        }
-
         if ($event?->officially_closed_at !== null) {
             return $this->unavailable('Edisi acara telah ditutup secara resmi.', 'Pendaftaran ditutup');
         }

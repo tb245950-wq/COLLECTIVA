@@ -8,8 +8,6 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Models\User;
-use App\Services\RegistrationAvailability;
-use App\Support\RegistrationLaunchGate;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,15 +28,6 @@ it('authorizes and audits the new roster without deleting incompatible registrat
         ->and($competition->fresh()->minimum_members)->toBe(2)->and($competition->fresh()->maximum_members)->toBe(2)
         ->and($competition->fresh()->substitute_limit)->toBe(0)->and($registration->fresh())->not->toBeNull()
         ->and(DB::table('admin_audits')->where('id', $result['audit_id'])->value('action'))->toBe('competition.wizard_roster_revised');
-});
-
-it('keeps official registration unavailable until the new data collection is approved', function (): void {
-    $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
-    $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-flaghunt']);
-    $this->mock(RegistrationLaunchGate::class)->shouldReceive('accountCreationAllowed')->andReturn(true);
-    config(['collectiva.registration_launch.wizard_data_collection_approved' => false]);
-    $result = app(RegistrationAvailability::class)->forCompetition($competition->load('event'));
-    expect($result['available'])->toBeFalse()->and($result['reason'])->toContain('pemrosesan data');
 });
 
 it('prepares pending requirements with an authorized admin without overwriting existing rules', function (): void {

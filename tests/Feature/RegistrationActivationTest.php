@@ -126,7 +126,6 @@ it('requires each approved individual document configuration for the official ed
         'year' => 2027, 'slug' => 'plai-collectiva-2027', 'registration_privacy_approved' => true,
     ]);
     $competition = activationCompetition($event);
-    config(['collectiva.registration_launch.wizard_data_collection_approved' => true]);
     $competition->forceFill(['slug' => 'plai-flaghunt', 'minimum_members' => 2, 'maximum_members' => 2,
         'substitute_limit' => 0, 'substitutes_required' => false, 'substitute_documents_required' => false, 'teacher_advisor_required' => true])->save();
 

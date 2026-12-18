@@ -22,11 +22,12 @@
                     'plai-flaghunt' => 'ctf-hero.png', 'plaithon' => 'hackathon-hero.png',
                     'plai-clash' => 'mlbb-hero.png', 'plai-sonic' => 'band-hero.png', default => null,
                 };
-                $teamSize = $competition->slug === 'plai-clash' ? '5 pemain inti + 1 cadangan opsional' : ($competition->minimum_members && $competition->maximum_members
+                $teamSize = ($competition->minimum_members && $competition->maximum_members
                     ? ($competition->minimum_members === $competition->maximum_members ? (string) $competition->minimum_members : $competition->minimum_members.'–'.$competition->maximum_members).' peserta'
                     : ($competition->maximum_members ? 'Maks. '.$competition->maximum_members.' peserta' : 'Menyusul'));
-                if ($competition->slug !== 'plai-clash' && $competition->substitute_limit) {
-                    $teamSize .= ' inti + maks. '.$competition->substitute_limit.' cadangan'.($competition->substitutes_required ? '' : ' opsional');
+                if ($competition->substitute_limit) {
+                    $teamSize = str_replace(' peserta', ' pemain inti', $teamSize);
+                    $teamSize .= ' + '.($competition->substitute_limit === 1 ? '' : 'maks. ').$competition->substitute_limit.' cadangan'.($competition->substitutes_required ? '' : ' opsional');
                 }
             @endphp
             <x-filament::section @class(['collectiva-competition-card', 'collectiva-competition-selected' => $registration && $registration->competition_id === $competition->id])>
@@ -48,7 +49,7 @@
                             <x-filament::button tag="a" :href="\App\Filament\Participant\Resources\RegistrationResource::getUrl(auth()->user()->can('update', $registration) ? 'edit' : 'view', ['record' => $registration])" class="collectiva-card-action">{{ auth()->user()->can('update', $registration) ? 'Lanjutkan Pendaftaran' : 'Lihat Pendaftaran' }}</x-filament::button>
                         @endif
                     @elseif ($availability['available'])
-                        <x-filament::button type="button" wire:click="startRegistration({{ $competition->id }})" wire:loading.attr="disabled" wire:target="startRegistration" class="collectiva-card-action">Mulai Pendaftaran</x-filament::button>
+                        <x-filament::button type="button" wire:click="startRegistration({{ $competition->id }})" wire:loading.attr="disabled" wire:target="startRegistration" class="collectiva-card-action">Daftar Sekarang</x-filament::button>
                     @else
                         <p class="collectiva-unavailable" role="status">Pendaftaran belum tersedia untuk kompetisi ini. Periksa kembali halaman ini untuk pembaruan dari panitia.</p>
                     @endif

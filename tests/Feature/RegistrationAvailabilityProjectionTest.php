@@ -14,7 +14,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 it('applies the same requirement and closure gates on public pages and participant registration summaries', function (): void {
-    config(['collectiva.registration_launch.wizard_data_collection_approved' => true]);
     $this->mock(DocumentScanner::class)->shouldReceive('isAvailable')->andReturn(true);
     $event = Event::factory()->published()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027', 'registration_privacy_approved' => true]);
     $competition = Competition::factory()->create([
