@@ -18,10 +18,8 @@ defineProps<{
     passwordRules: string;
     oauthProviders: string[];
     legalDocuments: {
-        privacyVersion: string;
-        privacyHash: string;
-        termsVersion: string;
-        termsHash: string;
+        privacyId: number;
+        termsId: number;
     };
 }>();
 
@@ -48,23 +46,13 @@ defineOptions({
     >
         <input
             type="hidden"
-            name="privacy_version"
-            :value="legalDocuments.privacyVersion"
+            name="privacy_document_id"
+            :value="legalDocuments.privacyId"
         />
         <input
             type="hidden"
-            name="privacy_hash"
-            :value="legalDocuments.privacyHash"
-        />
-        <input
-            type="hidden"
-            name="terms_version"
-            :value="legalDocuments.termsVersion"
-        />
-        <input
-            type="hidden"
-            name="terms_hash"
-            :value="legalDocuments.termsHash"
+            name="terms_document_id"
+            :value="legalDocuments.termsId"
         />
         <div class="grid gap-6">
             <div class="grid gap-2">
@@ -160,9 +148,7 @@ defineOptions({
                 >
             </label>
             <InputError :message="errors.privacy_consent" />
-            <InputError
-                :message="errors.privacy_version ?? errors.privacy_hash"
-            />
+            <InputError :message="errors.privacy_document_id" />
             <label class="flex items-start gap-3 text-sm">
                 <input
                     type="checkbox"
@@ -180,7 +166,7 @@ defineOptions({
                 >
             </label>
             <InputError :message="errors.terms_consent" />
-            <InputError :message="errors.terms_version ?? errors.terms_hash" />
+            <InputError :message="errors.terms_document_id" />
             <p
                 v-if="oauthProviders.length"
                 class="text-sm text-muted-foreground"
@@ -214,23 +200,13 @@ defineOptions({
         >
             <input
                 type="hidden"
-                name="privacy_version"
-                :value="legalDocuments.privacyVersion"
+                name="privacy_document_id"
+                :value="legalDocuments.privacyId"
             />
             <input
                 type="hidden"
-                name="privacy_hash"
-                :value="legalDocuments.privacyHash"
-            />
-            <input
-                type="hidden"
-                name="terms_version"
-                :value="legalDocuments.termsVersion"
-            />
-            <input
-                type="hidden"
-                name="terms_hash"
-                :value="legalDocuments.termsHash"
+                name="terms_document_id"
+                :value="legalDocuments.termsId"
             />
             <input
                 v-if="privacyConsent"
@@ -239,9 +215,7 @@ defineOptions({
                 value="1"
             />
             <InputError :message="errors.privacy_consent" />
-            <InputError
-                :message="errors.privacy_version ?? errors.privacy_hash"
-            />
+            <InputError :message="errors.privacy_document_id" />
             <input
                 v-if="termsConsent"
                 type="hidden"
@@ -249,7 +223,7 @@ defineOptions({
                 value="1"
             />
             <InputError :message="errors.terms_consent" />
-            <InputError :message="errors.terms_version ?? errors.terms_hash" />
+            <InputError :message="errors.terms_document_id" />
             <Button
                 type="submit"
                 variant="outline"

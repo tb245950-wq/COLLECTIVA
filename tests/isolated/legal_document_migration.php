@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Fortify\CreateNewUser;
+use App\Http\Requests\Auth\StartOauthRegistrationRequest;
 use App\Models\AccountRegistrationSetting;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
@@ -28,10 +30,10 @@ if (! is_string($expected) || ! str_starts_with($expected, '/tmp/collectiva-lega
 }
 $db->beginTransaction();
 try {
-    $db->statement('CREATE TABLE users (id bigint PRIMARY KEY)');
+    $db->statement('CREATE TABLE users (id bigserial PRIMARY KEY, name varchar(255), email varchar(255), password varchar(255), role varchar(40), created_at timestamptz, updated_at timestamptz)');
     $db->statement('CREATE TABLE admin_audits (id bigserial PRIMARY KEY, user_id bigint, action text, subject_type text, subject_id bigint, metadata jsonb, created_at timestamptz DEFAULT now())');
     foreach (['participant_consents' => 'privacy_policy_version', 'terms_acceptances' => 'terms_version'] as $table => $column) {
-        $db->statement("CREATE TABLE $table (id bigserial PRIMARY KEY, user_id bigint, $column varchar(80), content_sha256 char(64))");
+        $db->statement("CREATE TABLE $table (id bigserial PRIMARY KEY, user_id bigint, $column varchar(80), content_sha256 char(64), accepted_at timestamptz, created_at timestamptz, updated_at timestamptz)");
     }
     $content = file_get_contents(resource_path('legal/privacy-policy-v1.0.md'));
     $db->table('participant_consents')->insert([
@@ -118,6 +120,30 @@ try {
     if (! $view['approved'] || $view['version'] !== $document->version || $view['sha256'] !== hash('sha256', $content)) {
         throw new RuntimeException('Published legal presentation failed');
     }
+    $draft->refresh()->publish($actor);
+    $input = ['name' => 'Test User', 'email' => 'isolated@example.test', 'password' => 'Password123!',
+        'password_confirmation' => 'Password123!', 'privacy_consent' => true, 'terms_consent' => true,
+        'privacy_document_id' => $document->id, 'terms_document_id' => $draft->id];
+    try {
+        app(CreateNewUser::class)->create($input);
+        throw new RuntimeException('Closed registration created an account');
+    } catch (HttpException $e) {
+        if ($e->getStatusCode() !== 404) {
+            throw $e;
+        }
+    }
+    AccountRegistrationSetting::setOpen($actor, true);
+    $db->statement("SELECT setval(pg_get_serial_sequence('users', 'id'), 1)");
+    $rules = (new StartOauthRegistrationRequest)->rules();
+    if (validator($input, $rules)->fails() || ! validator($input + [], array_merge($rules, ['privacy_document_id' => ['in:0']]))->fails()) {
+        throw new RuntimeException('OAuth legal consent validation failed');
+    }
+    $created = app(CreateNewUser::class)->create($input);
+    if (! $db->table('participant_consents')->where('user_id', $created->id)->where('legal_document_version_id', $document->id)->exists()
+        || ! $db->table('terms_acceptances')->where('user_id', $created->id)->where('legal_document_version_id', $draft->id)->exists()) {
+        throw new RuntimeException('Registration did not record legal document IDs');
+    }
+    AccountRegistrationSetting::setOpen($actor, false);
     $db->statement('SAVEPOINT immutable_test');
     try {
         $db->table('legal_document_versions')->where('id', $document->id)->update(['content' => 'changed']);

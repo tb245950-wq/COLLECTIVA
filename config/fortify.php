@@ -144,9 +144,7 @@ return [
     */
 
     'features' => [
-        ...(filter_var(env('ACCOUNT_REGISTRATION_ENABLED', false), FILTER_VALIDATE_BOOLEAN)
-            ? [Features::registration()]
-            : []),
+        Features::registration(),
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

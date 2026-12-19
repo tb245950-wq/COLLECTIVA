@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Support\RegistrationLaunchGate;
+use App\Models\AccountRegistrationSetting;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -12,7 +12,7 @@ class ThrottleSensitiveForms
 {
     public function handle(Request $request, Closure $next): mixed
     {
-        if ($request->is('register') && ! app(RegistrationLaunchGate::class)->accountCreationAllowed()) {
+        if ($request->is('register') && ! AccountRegistrationSetting::isOpen()) {
             abort(404);
         }
         if ($request->isMethod('POST')) {

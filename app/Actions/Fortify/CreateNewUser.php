@@ -5,10 +5,11 @@ namespace App\Actions\Fortify;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\UserRole;
+use App\Models\AccountRegistrationSetting;
 use App\Models\ParticipantConsent;
 use App\Models\TermsAcceptance;
 use App\Models\User;
-use App\Support\RegistrationLaunchGate;
+use App\Support\ApplicableLegalDocuments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -26,8 +27,9 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
-        $launchGate = app(RegistrationLaunchGate::class);
-        abort_unless($launchGate->accountCreationAllowed(), 404);
+        abort_unless(AccountRegistrationSetting::isOpen(), 404);
+        $documents = app(ApplicableLegalDocuments::class)->current();
+        abort_unless($documents['privacy'] !== null && $documents['terms'] !== null, 404);
         if (isset($input['name']) && is_string($input['name'])) {
             $input['name'] = trim($input['name']);
         }
@@ -36,22 +38,16 @@ class CreateNewUser implements CreatesNewUsers
             $input['email'] = Str::lower(trim($input['email']));
         }
 
-        $policyHash = $launchGate->policyHash();
-        $termsHash = $launchGate->termsHash();
-        abort_unless($policyHash !== null && $termsHash !== null, 404);
-
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'privacy_consent' => ['accepted'],
             'terms_consent' => ['accepted'],
-            'privacy_version' => ['required', Rule::in([$launchGate->policyVersion()])],
-            'privacy_hash' => ['required', Rule::in([$policyHash])],
-            'terms_version' => ['required', Rule::in([$launchGate->termsVersion()])],
-            'terms_hash' => ['required', Rule::in([$termsHash])],
+            'privacy_document_id' => ['required', Rule::in([$documents['privacy']->id])],
+            'terms_document_id' => ['required', Rule::in([$documents['terms']->id])],
         ])->validate();
 
-        return DB::transaction(function () use ($input, $launchGate, $policyHash, $termsHash): User {
+        return DB::transaction(function () use ($input, $documents): User {
             $user = User::create([
                 'name' => $input['name'],
                 'email' => $input['email'],
@@ -61,14 +57,16 @@ class CreateNewUser implements CreatesNewUsers
             $user->save();
             ParticipantConsent::create([
                 'user_id' => $user->id,
-                'privacy_policy_version' => $launchGate->policyVersion(),
-                'content_sha256' => $policyHash,
+                'privacy_policy_version' => $documents['privacy']->version,
+                'legal_document_version_id' => $documents['privacy']->id,
+                'content_sha256' => hash('sha256', $documents['privacy']->content),
                 'accepted_at' => now(),
             ]);
             TermsAcceptance::create([
                 'user_id' => $user->id,
-                'terms_version' => $launchGate->termsVersion(),
-                'content_sha256' => $termsHash,
+                'terms_version' => $documents['terms']->version,
+                'legal_document_version_id' => $documents['terms']->id,
+                'content_sha256' => hash('sha256', $documents['terms']->content),
                 'accepted_at' => now(),
             ]);
 
