@@ -1,0 +1,84 @@
+<?php
+
+use App\Models\LegalDocumentVersion;
+use App\Models\User;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+// Run only against the temporary PostgreSQL cluster created by the test command.
+require __DIR__.'/../../vendor/autoload.php';
+$app = require __DIR__.'/../../bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+config(['database.default' => 'pgsql', 'database.connections.pgsql' => [
+    'driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => 55437,
+    'database' => 'legal_stage_test', 'username' => get_current_user(), 'password' => '',
+    'charset' => 'utf8', 'prefix' => '', 'schema' => 'public', 'sslmode' => 'prefer',
+]]);
+$db = DB::connection();
+$expected = getenv('LEGAL_TEST_DATA_DIR');
+if (! is_string($expected) || ! str_starts_with($expected, '/tmp/collectiva-legal-test-')
+    || $db->selectOne("select current_setting('data_directory') as path")->path !== $expected
+    || $db->selectOne('select current_database() as name')->name !== 'legal_stage_test') {
+    throw new RuntimeException('Unsafe test database');
+}
+$db->beginTransaction();
+try {
+    $db->statement('CREATE TABLE users (id bigint PRIMARY KEY)');
+    $db->statement('CREATE TABLE admin_audits (id bigserial PRIMARY KEY, user_id bigint, action text, subject_type text, subject_id bigint, metadata jsonb, created_at timestamptz DEFAULT now())');
+    foreach (['participant_consents' => 'privacy_policy_version', 'terms_acceptances' => 'terms_version'] as $table => $column) {
+        $db->statement("CREATE TABLE $table (id bigserial PRIMARY KEY, $column varchar(80), content_sha256 char(64))");
+    }
+    $content = file_get_contents(resource_path('legal/privacy-policy-v1.0.md'));
+    $db->table('participant_consents')->insert([
+        ['privacy_policy_version' => '1.0', 'content_sha256' => hash('sha256', $content)],
+        ['privacy_policy_version' => '1.0', 'content_sha256' => str_repeat('0', 64)],
+        ['privacy_policy_version' => 'old', 'content_sha256' => null],
+    ]);
+    $migration = require base_path('database/migrations/2026_12_19_000001_create_legal_document_versions.php');
+    $migration->up();
+    if ($db->table('participant_consents')->count() !== 3 || $db->table('legal_document_versions')->whereNotNull('published_at')->exists()) {
+        throw new RuntimeException('Migration changed history or published a draft');
+    }
+    $db->table('users')->insert(['id' => 1]);
+    $actor = new User;
+    $actor->forceFill(['id' => 1, 'role' => 'admin', 'two_factor_confirmed_at' => now(), 'two_factor_secret' => 'test', 'two_factor_recovery_codes' => 'test']);
+    $actor->syncOriginal();
+    $document = LegalDocumentVersion::query()->where('type', 'privacy')->firstOrFail();
+    $document->effective_date = '2026-12-19';
+    $document->save();
+    $unauthorized = new User;
+    $unauthorized->forceFill(['role' => 'participant']);
+    $unauthorized->syncOriginal();
+    try {
+        $document->publish($unauthorized);
+        throw new RuntimeException('Unauthorized publication succeeded');
+    } catch (HttpException $e) {
+        if ($e->getStatusCode() !== 403) {
+            throw $e;
+        }
+    }
+    $document->publish($actor);
+    if ($db->table('participant_consents')->whereNotNull('legal_document_version_id')->count() !== 1
+        || $db->table('admin_audits')->where('action', 'legal_document.published')->count() !== 1) {
+        throw new RuntimeException('Historical matching or audit failed');
+    }
+    $db->statement('SAVEPOINT immutable_test');
+    try {
+        $db->table('legal_document_versions')->where('id', $document->id)->update(['content' => 'changed']);
+        throw new RuntimeException('Published content was mutable');
+    } catch (QueryException $e) {
+        $db->statement('ROLLBACK TO SAVEPOINT immutable_test');
+    }
+    $db->statement('SAVEPOINT immutable_delete');
+    try {
+        $db->table('legal_document_versions')->where('id', $document->id)->delete();
+        throw new RuntimeException('Published document was deleted');
+    } catch (QueryException $e) {
+        $db->statement('ROLLBACK TO SAVEPOINT immutable_delete');
+    }
+    echo "Legal migration, authorization, historical matching, audit and immutability passed\n";
+} finally {
+    $db->rollBack();
+}

@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+
+#[Fillable(['type', 'title', 'version', 'content', 'effective_date'])]
+class LegalDocumentVersion extends Model
+{
+    protected function casts(): array
+    {
+        return ['effective_date' => 'immutable_date', 'published_at' => 'immutable_datetime'];
+    }
+
+    public function publish(User $actor): void
+    {
+        abort_unless($actor->canAccessAdministration(), 403);
+
+        DB::transaction(function () use ($actor): void {
+            $document = self::query()->lockForUpdate()->findOrFail($this->id);
+            if ($document->published_at !== null || $document->effective_date === null || trim($document->content) === '') {
+                throw new \LogicException('Only complete draft legal documents can be published.');
+            }
+            $document->forceFill(['published_at' => now(), 'approved_by' => $actor->id])->save();
+            $table = match ($document->type) {
+                'privacy' => 'participant_consents',
+                'terms' => 'terms_acceptances',
+                default => throw new \LogicException('Unsupported legal document type.'),
+            };
+            $versionColumn = $document->type === 'privacy' ? 'privacy_policy_version' : 'terms_version';
+            DB::table($table)->whereNull('legal_document_version_id')
+                ->where($versionColumn, $document->version)
+                ->where('content_sha256', hash('sha256', $document->content))
+                ->update(['legal_document_version_id' => $document->id]);
+            AdminAudit::create(['user_id' => $actor->id, 'action' => 'legal_document.published',
+                'subject_type' => self::class, 'subject_id' => $document->id]);
+        });
+        $this->refresh();
+    }
+}
