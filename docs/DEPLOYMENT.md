@@ -1,6 +1,6 @@
 # Manual production deployment
 
-Campus DevOps operates the existing Ubuntu server. This repository does not deploy automatically. Deploy only an approved `main` revision after local quality checks, image vulnerability review, an isolated restore rehearsal, capacity and network checks, and authorization. Registration remains disabled unless separately approved. The current unresolved image HIGH and CRITICAL findings require institutional security review; this guide does not approve exceptions.
+Campus DevOps operates the existing Ubuntu server. This repository does not deploy automatically. Deploy only an approved `main` revision after local quality checks, image vulnerability review, an isolated restore rehearsal, capacity and network checks, and authorization. New installations default account registration to open; published legal documents remain required before signup. The current unresolved image HIGH and CRITICAL findings require institutional security review; this guide does not approve exceptions.
 
 ## Prerequisites and initial configuration
 
@@ -31,13 +31,13 @@ The canonical files are `Dockerfile` and `compose.yaml`. App, queue and schedule
    ```
 
 5. With writers still quiesced, apply only reviewed, authorized migrations using the newly built image and the existing app configuration. `docker compose --env-file /dev/null run --rm --no-deps app php artisan migrate --force` requires the existing healthy database and Redis; the entrypoint performs production preflight. Stop and investigate any error. Never use `migrate:fresh`, seed production, or reset the database.
-6. Update application services with `docker compose --env-file /dev/null up -d --no-build --no-deps app queue scheduler web`, verify `docker compose --env-file /dev/null ps`, then disable maintenance after health checks. Inspect logs and test the approved production URL, login, admin access, queue, scheduler, private document authorization, and scanner behavior with authorized non-destructive checks. Do not activate registration.
+6. Update application services with `docker compose --env-file /dev/null up -d --no-build --no-deps app queue scheduler web`, verify `docker compose --env-file /dev/null ps`, then disable maintenance after health checks. Inspect logs and test the approved production URL, login, admin access, queue, scheduler, private document authorization, and scanner behavior with authorized non-destructive checks. Confirm the account registration setting matches the organizer’s intention.
 
 ## Legal documents and account registration
 
 After the reviewed additive migrations have run, an authorized administrator with confirmed 2FA must review the privacy policy, terms, and school-consent SOP in **Dokumen Legal**. Enter the officially approved text, version and effective date, then publish each document only after its institutional approval is established. The imported drafts are not approvals and are not published automatically. Existing acceptance records remain in place; only matching version and content evidence can be linked to a published version.
 
-Account registration starts closed. After verifying the current documents and existing event, competition, registration-period and requirements data, the administrator may use **Registrasi Akun** to open it. Existing account login is independent of this setting. Verify SMTP delivery, the configured Google callback and document scanning on the relevant features. DevOps does not configure document paths, versions, dates or hashes in the environment.
+New installations default account registration to open. Existing databases retain their saved setting when upgraded; administrators can change it in **Registrasi Akun**. Signup still requires published privacy and terms documents. Verify the current documents and existing event, competition, registration-period and requirements data. Existing account login is independent of this setting. Verify SMTP delivery, the configured Google callback and document scanning on the relevant features. DevOps does not configure document paths, versions, dates or hashes in the environment.
 
 ## Rollback
 

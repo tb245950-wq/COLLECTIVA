@@ -75,23 +75,24 @@ try {
     }
     $settingMigration = require base_path('database/migrations/2026_12_19_000002_create_account_registration_settings.php');
     $settingMigration->up();
-    if (AccountRegistrationSetting::isOpen()) {
-        throw new RuntimeException('Account registration opened by migration');
+    if (! AccountRegistrationSetting::isOpen()) {
+        throw new RuntimeException('Account registration did not open by default');
     }
     try {
-        AccountRegistrationSetting::setOpen($unauthorized, true);
+        AccountRegistrationSetting::setOpen($unauthorized, false);
         throw new RuntimeException('Unauthorized account registration change succeeded');
     } catch (HttpException $e) {
         if ($e->getStatusCode() !== 403) {
             throw $e;
         }
     }
+    AccountRegistrationSetting::setOpen($actor, false);
     AccountRegistrationSetting::setOpen($actor, true);
     if (! AccountRegistrationSetting::isOpen()) {
         throw new RuntimeException('Account registration did not open');
     }
     AccountRegistrationSetting::setOpen($actor, false);
-    if (AccountRegistrationSetting::isOpen() || $db->table('admin_audits')->whereIn('action', ['account_registration.opened', 'account_registration.closed'])->count() !== 2) {
+    if (AccountRegistrationSetting::isOpen() || $db->table('admin_audits')->whereIn('action', ['account_registration.opened', 'account_registration.closed'])->count() !== 3) {
         throw new RuntimeException('Account registration close or audit failed');
     }
     $schoolMigration = require base_path('database/migrations/2026_12_19_000003_add_school_consent_legal_draft.php');

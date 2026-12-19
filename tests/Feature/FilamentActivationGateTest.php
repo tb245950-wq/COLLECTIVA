@@ -24,13 +24,14 @@ it('keeps competition registration closed when configuration is incomplete', fun
 
 it('does not allow an admin without confirmed two-factor to change account registration', function (): void {
     $admin = User::factory()->admin()->create();
-    expect(fn () => AccountRegistrationSetting::setOpen($admin, true))->toThrow(HttpException::class);
-    expect(AccountRegistrationSetting::isOpen())->toBeFalse();
-    expect(AdminAudit::query()->where('action', 'account_registration.opened')->exists())->toBeFalse();
+    expect(fn () => AccountRegistrationSetting::setOpen($admin, false))->toThrow(HttpException::class);
+    expect(AccountRegistrationSetting::isOpen())->toBeTrue();
+    expect(AdminAudit::query()->where('action', 'account_registration.closed')->exists())->toBeFalse();
 });
 
 it('opens and closes account registration from the Filament action', function (): void {
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
+    AccountRegistrationSetting::query()->whereKey(1)->update(['is_open' => false]);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $page = Livewire::actingAs($admin)->test(AccountRegistration::class);
     $page->callAction('setRegistration', ['is_open' => true])->assertHasNoActionErrors();

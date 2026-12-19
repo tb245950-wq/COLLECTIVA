@@ -62,6 +62,7 @@ it('activates and deactivates competition registration independently of account 
     $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => false]);
     $competition = activationCompetition($event);
 
+    AccountRegistrationSetting::setOpen($admin, false);
     expect(AccountRegistrationSetting::isOpen())->toBeFalse();
     $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertRedirect();
     $this->assertTrue($competition->fresh()->registration_enabled);

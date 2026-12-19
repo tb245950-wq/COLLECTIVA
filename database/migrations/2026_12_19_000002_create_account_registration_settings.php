@@ -11,11 +11,11 @@ return new class extends Migration
     {
         Schema::create('account_registration_settings', function (Blueprint $table): void {
             $table->unsignedSmallInteger('id')->primary();
-            $table->boolean('is_open')->default(false);
+            $table->boolean('is_open')->default(true);
             $table->timestampsTz();
         });
         DB::statement('ALTER TABLE account_registration_settings ADD CONSTRAINT account_registration_singleton CHECK (id = 1)');
-        DB::table('account_registration_settings')->insert(['id' => 1, 'is_open' => false, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('account_registration_settings')->insert(['id' => 1, 'is_open' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     public function down(): void
