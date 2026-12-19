@@ -4,8 +4,11 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Registrations\VerifySchoolConsent;
 use App\Http\Requests\Auth\StartOauthRegistrationRequest;
 use App\Models\AccountRegistrationSetting;
+use App\Models\Competition;
+use App\Models\Event;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
+use App\Services\RegistrationAvailability;
 use App\Support\ApplicableLegalDocuments;
 use App\Support\LegalDocument;
 use Illuminate\Contracts\Console\Kernel;
@@ -162,6 +165,21 @@ try {
         throw new RuntimeException('Registration did not record legal document IDs');
     }
     AccountRegistrationSetting::setOpen($actor, false);
+    $event = new Event(['slug' => 'test-event', 'year' => 2028, 'status' => 'published', 'published_at' => now()->subDay(), 'end_at' => now()->addDay()]);
+    $competition = new Competition(['status' => 'published', 'registration_enabled' => true, 'registration_type' => 'individual',
+        'registration_opens_at' => now()->subDay(), 'registration_closes_at' => now()->addDay(), 'quota_policy' => 'unlimited',
+        'eligibility_configured' => true, 'eligible_school_levels' => ['sma'], 'duplicate_registration_policy' => 'allowed',
+        'registration_requirements_confirmed' => true]);
+    $competition->setRelation('event', $event);
+    $competition->setRelation('requirements', collect());
+    $availability = app(RegistrationAvailability::class);
+    if (! $availability->forCompetition($competition)['available']) {
+        throw new RuntimeException('Competition availability depended on account registration or services');
+    }
+    $competition->registration_enabled = false;
+    if ($availability->forCompetition($competition)['available']) {
+        throw new RuntimeException('Inactive competition registration was available');
+    }
     $db->statement('SAVEPOINT immutable_test');
     try {
         $db->table('legal_document_versions')->where('id', $document->id)->update(['content' => 'changed']);
