@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 #[Fillable(['type', 'title', 'version', 'content', 'effective_date'])]
 class LegalDocumentVersion extends Model
@@ -20,6 +22,29 @@ class LegalDocumentVersion extends Model
             ->where('published_at', '<=', now())
             ->whereDate('effective_date', '<=', now('Asia/Jakarta')->toDateString())
             ->orderByDesc('effective_date')->orderByDesc('published_at')->orderByDesc('id')->first();
+    }
+
+    /** @param array<string, mixed> $input */
+    public static function saveDraft(User $actor, array $input, ?self $existing = null): self
+    {
+        abort_unless($actor->canAccessAdministration(), 403);
+        $data = Validator::make($input, [
+            'type' => ['required', Rule::in(['privacy', 'terms'])],
+            'title' => ['required', 'string', 'max:255'],
+            'version' => ['required', 'string', 'max:80', Rule::unique('legal_document_versions')->where('type', $input['type'] ?? null)->ignore($existing?->id)],
+            'content' => ['required', 'string'],
+            'effective_date' => ['required', 'date_format:Y-m-d'],
+        ])->validate();
+
+        return DB::transaction(function () use ($actor, $data, $existing): self {
+            $document = $existing === null ? new self : self::query()->lockForUpdate()->findOrFail($existing->id);
+            abort_if($document->published_at !== null, 409);
+            $document->fill($data)->save();
+            AdminAudit::create(['user_id' => $actor->id, 'action' => $existing === null ? 'legal_document.created' : 'legal_document.updated',
+                'subject_type' => self::class, 'subject_id' => $document->id]);
+
+            return $document;
+        });
     }
 
     public function publish(User $actor): void

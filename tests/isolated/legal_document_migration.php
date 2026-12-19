@@ -61,6 +61,11 @@ try {
             throw $e;
         }
     }
+    $draft = LegalDocumentVersion::saveDraft($actor, ['type' => 'terms', 'title' => 'Draft terms', 'version' => 'test-v2', 'content' => 'Draft text', 'effective_date' => now()->toDateString()]);
+    LegalDocumentVersion::saveDraft($actor, ['type' => 'terms', 'title' => 'Revised terms', 'version' => 'test-v2', 'content' => 'Revised text', 'effective_date' => now()->toDateString()], $draft);
+    if ($draft->fresh()->title !== 'Revised terms' || $db->table('admin_audits')->whereIn('action', ['legal_document.created', 'legal_document.updated'])->count() !== 2) {
+        throw new RuntimeException('Legal draft management or audit failed');
+    }
     $document->publish($actor);
     if ($db->table('participant_consents')->whereNotNull('legal_document_version_id')->count() !== 1
         || $db->table('admin_audits')->where('action', 'legal_document.published')->count() !== 1) {
