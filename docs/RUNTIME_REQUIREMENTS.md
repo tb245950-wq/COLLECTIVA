@@ -1,6 +1,6 @@
 # Application runtime requirements — Phase 9.10
 
-This contract is derived from `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `config/`, `routes/console.php`, and the current source. Container architecture is documented in `docs/DOCKER_INFRASTRUCTURE.md`; campus VPS runtime evidence remains unverified.
+This contract is derived from `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `config/`, `routes/console.php`, and the current source. Current container architecture is documented in `docs/DEPLOYMENT.md`; campus VPS runtime evidence remains unverified.
 
 ## PHP and database
 
@@ -19,13 +19,13 @@ This contract is derived from `composer.json`, `composer.lock`, `package.json`, 
 ## Application services and writable paths
 
 - Keep `APP_ENV=production`, `APP_DEBUG=false`, account registration closed in the admin panel until intended, an approved HTTPS `APP_URL`, and a stable production `APP_KEY`. Use the secret-free `.env.example` as a checklist, never as a deployed file with placeholders.
-- Required persistent configuration: PostgreSQL `DB_*`, secure cookie/session settings, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `SESSION_DRIVER=database`, SMTP `MAIL_*`, and private document path `PARTICIPANT_PRIVATE_ROOT`. The default private document disk is `participant-private`; its root must be outside `public/` and persist across releases.
+- Required persistent configuration: PostgreSQL `DB_*`, secure cookie/session settings, `QUEUE_CONNECTION=redis`, `CACHE_STORE=redis`, `SESSION_DRIVER=database`, SMTP `MAIL_*`, and private document path `PARTICIPANT_PRIVATE_ROOT`. The default private document disk is `participant-private`; its root must be outside `public/` and persist across releases.
 - Writable shared paths include Laravel `storage/framework/{cache,sessions,views}`, `storage/logs`, `bootstrap/cache`, `storage/app/partner-logos`, and private participant documents. Keep release code read-only to FPM where possible. Never serve private participant files or organizer presentations from `public/`.
-- Run Laravel's database queue worker under a supervised service and restart workers after release switch. Run `php artisan schedule:run` every minute; the registered hourly task is `documents:cleanup-expired-uploads --execute`. Verify the `jobs`, `failed_jobs`, cache and session tables on the approved target before activation.
+- Run Laravel's Redis queue worker under a supervised service and restart workers after release switch. Run the scheduler service; the registered hourly task is `documents:cleanup-expired-uploads --execute`. Verify the `jobs`, `failed_jobs`, cache and session tables on the approved target before activation.
 - SMTP is needed for Fortify verification and password reset. Configure the ClamAV `clamd` TCP endpoint (`CLAMAV_HOST`, `CLAMAV_PORT`, connection and scan timeouts), current signatures, `pdfinfo` and `pdfdetach`; `ffprobe` is optional only where the accepted video policy allows its absence. Scanner failure must reject documents.
 - Source upload ceiling is 512000 KiB per file, with 5120 KiB target chunks, 24-hour upload sessions and configured rate limits. Effective FPM/Nginx request limits, timeouts, disk space and scanner stream size require isolated container and campus target measurement before participant uploads.
-- `TRUSTED_PROXIES=127.0.0.1` is opt-in only for an approved loopback-only Cloudflare Tunnel origin. The app trusts forwarded client IP, scheme and port, never forwarded host. Verify actual topology before setting it.
+- The combined app container forwards Nginx requests to PHP-FPM over loopback. Laravel trusts that loopback; the campus ingress must sanitize forwarded headers and isolate direct access. Verify the actual topology.
 
 ## Readiness boundaries
 
-The public information beta still requires approved production identity, hostname/HTTPS/Access policy, SMTP, private storage, backup and restore evidence, resource capacity and a sanitized release. Participant account registration and competition registration stay disabled until their separate gates are approved.
+Production still requires verified ingress, SMTP, private storage, backup and restore evidence and resource capacity. Account registration and legal publication are managed in the application; competition availability follows its own data and requirements.
