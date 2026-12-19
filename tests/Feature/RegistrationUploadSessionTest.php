@@ -12,7 +12,7 @@ use App\Models\RegistrationUploadSession;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
 use App\Services\RegistrationAvailability;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -22,7 +22,7 @@ use Tests\TestCase;
 
 class RegistrationUploadSessionTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     protected function setUp(): void
     {

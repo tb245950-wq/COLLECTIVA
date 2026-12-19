@@ -14,10 +14,10 @@ use App\Models\RegistrationMember;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('persists legacy draft identity through the Filament wizard using the shared action', function (): void {
     $event = Event::factory()->published()->create(['year' => 2026, 'registration_privacy_approved' => true]);

@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\LegalDocumentVersionResource\Pages\ListLegalDoc
 use App\Models\LegalDocumentVersion;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -24,6 +25,7 @@ class LegalDocumentVersionResource extends AdminReadOnlyResource
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
+    /** @return array<int, Field> */
     public static function fields(): array
     {
         return [

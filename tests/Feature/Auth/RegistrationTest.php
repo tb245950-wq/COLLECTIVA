@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\AccountRegistrationSetting;
+use App\Models\LegalDocumentVersion;
+use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -11,15 +14,13 @@ use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     private function legalDocumentFields(): array
     {
         return [
-            'privacy_version' => 'synthetic-test-v1',
-            'privacy_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
-            'terms_version' => 'synthetic-terms-v1',
-            'terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
+            'privacy_document_id' => LegalDocumentVersion::current('privacy')->id,
+            'terms_document_id' => LegalDocumentVersion::current('terms')->id,
         ];
     }
 
@@ -28,6 +29,14 @@ class RegistrationTest extends TestCase
         parent::setUp();
 
         $this->skipUnlessFortifyHas(Features::registration());
+        $this->withoutVite();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        foreach (['privacy' => ['synthetic-test-v1', 'synthetic-privacy-policy.txt'], 'terms' => ['synthetic-terms-v1', 'synthetic-terms.txt']] as $type => [$version, $file]) {
+            $document = LegalDocumentVersion::query()->where('type', $type)->firstOrFail();
+            $document->forceFill(['version' => $version, 'content' => file_get_contents(base_path('tests/Fixtures/'.$file)), 'effective_date' => now('Asia/Jakarta')->subDay()->toDateString()])->save();
+            $document->publish($admin);
+        }
+        AccountRegistrationSetting::setOpen($admin, true);
     }
 
     public function test_registration_screen_can_be_rendered()
@@ -36,10 +45,8 @@ class RegistrationTest extends TestCase
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('auth/Register')
-            ->where('legalDocuments.privacyVersion', 'synthetic-test-v1')
-            ->where('legalDocuments.privacyHash', $this->legalDocumentFields()['privacy_hash'])
-            ->where('legalDocuments.termsVersion', 'synthetic-terms-v1')
-            ->where('legalDocuments.termsHash', $this->legalDocumentFields()['terms_hash']));
+            ->where('legalDocuments.privacyId', $this->legalDocumentFields()['privacy_document_id'])
+            ->where('legalDocuments.termsId', $this->legalDocumentFields()['terms_document_id']));
     }
 
     public function test_new_users_can_register()
@@ -143,7 +150,7 @@ class RegistrationTest extends TestCase
     public function test_registration_rejects_a_document_changed_after_the_form_was_rendered(): void
     {
         $fields = $this->legalDocumentFields();
-        $fields['privacy_hash'] = str_repeat('0', 64);
+        $fields['privacy_document_id'] = 999999;
 
         $this->post(route('register.store'), [
             'name' => 'Test User',
@@ -153,7 +160,7 @@ class RegistrationTest extends TestCase
             'privacy_consent' => '1',
             'terms_consent' => '1',
             ...$fields,
-        ])->assertSessionHasErrors('privacy_hash');
+        ])->assertSessionHasErrors('privacy_document_id');
 
         $this->assertDatabaseMissing('users', ['email' => 'stale-document@example.invalid']);
     }

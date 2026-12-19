@@ -1,20 +1,28 @@
 <?php
 
 use App\Models\Competition;
+use App\Models\LegalDocumentVersion;
 use App\Models\OauthIdentity;
 use App\Models\ParticipantConsent;
 use App\Models\TermsAcceptance;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 beforeEach(function (): void {
     $this->withoutVite();
-    config(['collectiva.registration_launch.reacceptance_enforced' => true]);
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    foreach (['privacy' => ['synthetic-test-v1', 'synthetic-privacy-policy.txt'], 'terms' => ['synthetic-terms-v1', 'synthetic-terms.txt']] as $type => [$version, $file]) {
+        $document = LegalDocumentVersion::query()->where('type', $type)->firstOrFail();
+        $document->forceFill(['version' => $version, 'content' => file_get_contents(base_path('tests/Fixtures/'.$file)), 'effective_date' => now('Asia/Jakarta')->toDateString()])->save();
+        $document->publish($admin);
+    }
 });
 
 function legalFields(bool $privacy = true, bool $terms = true): array
@@ -22,13 +30,11 @@ function legalFields(bool $privacy = true, bool $terms = true): array
     return [
         ...($privacy ? [
             'privacy_acknowledged' => '1',
-            'privacy_version' => 'synthetic-test-v1',
-            'privacy_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
+            'privacy_document_id' => LegalDocumentVersion::current('privacy')->id,
         ] : []),
         ...($terms ? [
             'terms_accepted' => '1',
-            'terms_version' => 'synthetic-terms-v1',
-            'terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
+            'terms_document_id' => LegalDocumentVersion::current('terms')->id,
         ] : []),
     ];
 }
@@ -105,19 +111,18 @@ it('preserves old evidence and requires renewed acceptance when approved text ch
     $this->assertDatabaseHas('terms_acceptances', ['user_id' => $user->id, 'content_sha256' => str_repeat('b', 64)]);
 });
 
-it('rejects a stale or manipulated document hash before recording acceptance', function (): void {
+it('rejects a stale or manipulated document ID before recording acceptance', function (): void {
     $user = User::factory()->create();
     $fields = legalFields();
-    $fields['privacy_hash'] = str_repeat('0', 64);
+    $fields['privacy_document_id'] = 999999;
 
-    $this->actingAs($user)->post('/legal/acceptance', $fields)->assertSessionHasErrors('privacy_hash');
+    $this->actingAs($user)->post('/legal/acceptance', $fields)->assertSessionHasErrors('privacy_document_id');
     $this->assertDatabaseCount('participant_consents', 0);
     $this->assertDatabaseCount('terms_acceptances', 0);
 });
 
 it('does not demand acceptance of drafts or silently accept them', function (): void {
-    config(['collectiva.registration_launch.privacy_policy_approved' => false,
-        'collectiva.registration_launch.terms_approved' => false]);
+    $this->travelTo(now()->subDay());
     $user = User::factory()->create();
 
     $this->actingAs($user)->get('/dashboard')->assertOk();
@@ -133,13 +138,16 @@ it('keeps logout available before a participant reaccepts', function (): void {
     $this->assertGuest();
 });
 
-it('fails closed if a declared approved document cannot be verified', function (): void {
-    config(['collectiva.registration_launch.privacy_policy_sha256' => str_repeat('0', 64)]);
-    $user = User::factory()->create();
-
-    $this->actingAs($user)->get('/dashboard')->assertStatus(503);
-    $this->get('/legal/acceptance')->assertStatus(503);
-    $this->get('/contact')->assertOk();
+it('prevents modification of published legal content', function (): void {
+    $id = LegalDocumentVersion::current('privacy')->id;
+    DB::statement('SAVEPOINT legal_immutability_check');
+    try {
+        DB::table('legal_document_versions')->where('id', $id)->update(['content' => 'changed']);
+        $this->fail('Published content must be immutable.');
+    } catch (QueryException) {
+        DB::statement('ROLLBACK TO SAVEPOINT legal_immutability_check');
+    }
+    expect(LegalDocumentVersion::current('privacy')->content)->not->toBe('changed');
 });
 
 it('requires the same updated acceptance after an existing Google OAuth login', function (): void {

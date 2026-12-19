@@ -18,7 +18,7 @@ This contract is derived from `composer.json`, `composer.lock`, `package.json`, 
 
 ## Application services and writable paths
 
-- Keep `APP_ENV=production`, `APP_DEBUG=false`, `ACCOUNT_REGISTRATION_ENABLED=false`, an approved HTTPS `APP_URL`, and a stable production `APP_KEY`. Use the secret-free `.env.example` as a checklist, never as a deployed file with placeholders.
+- Keep `APP_ENV=production`, `APP_DEBUG=false`, account registration closed in the admin panel until intended, an approved HTTPS `APP_URL`, and a stable production `APP_KEY`. Use the secret-free `.env.example` as a checklist, never as a deployed file with placeholders.
 - Required persistent configuration: PostgreSQL `DB_*`, secure cookie/session settings, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `SESSION_DRIVER=database`, SMTP `MAIL_*`, and private document path `PARTICIPANT_PRIVATE_ROOT`. The default private document disk is `participant-private`; its root must be outside `public/` and persist across releases.
 - Writable shared paths include Laravel `storage/framework/{cache,sessions,views}`, `storage/logs`, `bootstrap/cache`, `storage/app/partner-logos`, and private participant documents. Keep release code read-only to FPM where possible. Never serve private participant files or organizer presentations from `public/`.
 - Run Laravel's database queue worker under a supervised service and restart workers after release switch. Run `php artisan schedule:run` every minute; the registered hourly task is `documents:cleanup-expired-uploads --execute`. Verify the `jobs`, `failed_jobs`, cache and session tables on the approved target before activation.

@@ -2,14 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountRegistrationSetting;
 use App\Models\Event;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PublicContactPublicationTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     public function test_configured_contact_persons_stay_unpublished_until_operator_approval(): void
     {
@@ -29,16 +31,17 @@ class PublicContactPublicationTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('contactPersons', $approved));
     }
 
-    public function test_publication_flag_cannot_expose_unapproved_contact_data(): void
+    public function test_publication_requires_admin_and_can_be_reversed(): void
     {
         Event::factory()->published()->create(['year' => 2027]);
-        config(['collectiva.contact_persons_published' => true]);
-
-        $this->get(route('contact'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('public/Contact')
-                ->where('contactPersons', config('collectiva.public_admin_contacts')),
-            );
+        $contact = ['name' => 'Contact'];
+        config(['collectiva.contact_persons' => [$contact]]);
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        AccountRegistrationSetting::setContactsPublished($admin, true);
+        $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page
+            ->where('contactPersons', [...config('collectiva.public_admin_contacts'), $contact]));
+        AccountRegistrationSetting::setContactsPublished($admin, false);
+        $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page
+            ->where('contactPersons', config('collectiva.public_admin_contacts')));
     }
 }

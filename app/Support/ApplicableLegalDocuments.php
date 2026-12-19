@@ -27,6 +27,11 @@ class ApplicableLegalDocuments
         ];
     }
 
+    /**
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     */
     private function accepted(Builder $query, User $user, LegalDocumentVersion $document, string $versionColumn): bool
     {
         return $query->where('user_id', $user->id)->where(function (Builder $query) use ($document, $versionColumn): void {

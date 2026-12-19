@@ -9,15 +9,16 @@ use App\Models\Announcement;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
+use App\Models\LegalDocumentVersion;
 use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Models\Timeline;
 use App\Models\User;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('uses the existing Fortify login for both temporary panels', function (): void {
     $this->get('/admin-v2')->assertRedirect(route('login'));
@@ -61,7 +62,11 @@ it('keeps the original dashboards available during migration', function (): void
 });
 
 it('requires current legal acceptance on the participant panel', function (): void {
-    config(['collectiva.registration_launch.reacceptance_enforced' => true]);
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $document = LegalDocumentVersion::query()->where('type', 'privacy')->firstOrFail();
+    $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+    $document->save();
+    $document->publish($admin);
     $participant = User::factory()->create(['email_verified_at' => now()]);
 
     $this->actingAs($participant)->get('/participant-v2')->assertRedirect(route('legal.acceptance.show'));

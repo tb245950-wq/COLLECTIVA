@@ -27,7 +27,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     Route::patch('/events/{event}', [EventController::class, 'update'])->name('events.update');
     Route::post('/events/{event}/publish', [EventController::class, 'publish'])->name('events.publish');
     Route::post('/events/{event}/unpublish', [EventController::class, 'unpublish'])->name('events.unpublish');
-    Route::post('/events/{event}/approve-registration-privacy', [EventController::class, 'approveRegistrationPrivacy'])->name('events.approve-registration-privacy');
 
     Route::get('/competitions', [CompetitionController::class, 'index'])->name('competitions.index');
     Route::post('/competitions', [CompetitionController::class, 'store'])->name('competitions.store');

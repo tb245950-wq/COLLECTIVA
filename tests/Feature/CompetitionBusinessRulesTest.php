@@ -21,16 +21,17 @@ use App\Notifications\RegistrationSubmittedNotification;
 use App\Services\Documents\DocumentScanner;
 use App\Services\RegistrationAvailability;
 use Database\Seeders\CompetitionBusinessRulesSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class CompetitionBusinessRulesTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     public function test_registration_window_uses_inclusive_open_and_exclusive_close(): void
     {
@@ -74,6 +75,7 @@ class CompetitionBusinessRulesTest extends TestCase
 
     public function test_submission_counts_only_main_roster_against_maximum_and_records_status_history(): void
     {
+        LegalFixtures::publish();
         Notification::fake();
         $event = Event::factory()->published()->create([
             'year' => 2027,
@@ -85,6 +87,7 @@ class CompetitionBusinessRulesTest extends TestCase
             'teacher_advisor_required' => true,
         ]);
         $user = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($user);
         $registration = Registration::factory()->create([
             'competition_id' => $competition->id,
             'user_id' => $user->id,

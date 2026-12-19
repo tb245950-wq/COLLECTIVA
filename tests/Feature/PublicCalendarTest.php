@@ -6,13 +6,13 @@ use App\Enums\CompetitionStatus;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use Database\Seeders\OfficialEventInformationSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PublicCalendarTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     public function test_schedule_page_receives_official_calendar_data_only_after_publication(): void
     {

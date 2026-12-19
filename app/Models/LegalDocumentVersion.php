@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
+/** @property CarbonImmutable|null $effective_date */
 #[Fillable(['type', 'title', 'version', 'content', 'effective_date'])]
 class LegalDocumentVersion extends Model
 {

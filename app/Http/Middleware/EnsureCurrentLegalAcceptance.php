@@ -16,7 +16,7 @@ class EnsureCurrentLegalAcceptance
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if ($user?->hasRole(UserRole::Participant) && config('collectiva.registration_launch.reacceptance_enforced') === true) {
+        if ($user?->hasRole(UserRole::Participant)) {
             $missing = $this->documents->missing($user);
             if ($missing['privacy'] || $missing['terms']) {
                 return redirect()->route('legal.acceptance.show');

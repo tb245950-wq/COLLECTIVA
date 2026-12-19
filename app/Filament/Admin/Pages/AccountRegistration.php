@@ -28,11 +28,17 @@ class AccountRegistration extends Page
 
     protected function getHeaderActions(): array
     {
-        return [Action::make('setRegistration')->label('Ubah registrasi akun')
+        return [Action::make('setContacts')->label('Ubah publikasi kontak')
             ->authorize(fn (): bool => self::canAccess())
-            ->schema([Toggle::make('is_open')->label('Buka registrasi akun')->required()])
-            ->fillForm(fn (): array => ['is_open' => AccountRegistrationSetting::isOpen()])
+            ->schema([Toggle::make('published')->label('Publikasikan kontak peserta')])
+            ->fillForm(fn (): array => ['published' => AccountRegistrationSetting::contactsPublished()])
             ->requiresConfirmation()
-            ->action(fn (array $data) => AccountRegistrationSetting::setOpen(auth()->user(), (bool) $data['is_open']))];
+            ->action(fn (array $data) => AccountRegistrationSetting::setContactsPublished(auth()->user(), (bool) $data['published'])),
+            Action::make('setRegistration')->label('Ubah registrasi akun')
+                ->authorize(fn (): bool => self::canAccess())
+                ->schema([Toggle::make('is_open')->label('Buka registrasi akun')->required()])
+                ->fillForm(fn (): array => ['is_open' => AccountRegistrationSetting::isOpen()])
+                ->requiresConfirmation()
+                ->action(fn (array $data) => AccountRegistrationSetting::setOpen(auth()->user(), (bool) $data['is_open']))];
     }
 }

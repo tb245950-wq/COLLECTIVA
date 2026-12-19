@@ -6,6 +6,8 @@ use App\Filament\Participant\Pages\ProfilePage;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
+use App\Models\LegalDocumentVersion;
+use App\Models\ParticipantConsent;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\RegistrationMember;
@@ -14,14 +16,14 @@ use App\Services\RegistrationAvailability;
 use App\Support\AuthenticatedDestination;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('shows only the available leader photo on the participant profile', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
@@ -135,10 +137,14 @@ it('requires the current password and preserves hashing on native password chang
 
 it('keeps legal enforcement and uses native account navigation without legacy destinations', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
-    config(['collectiva.registration_launch.reacceptance_enforced' => true]);
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $document = LegalDocumentVersion::query()->where('type', 'privacy')->firstOrFail();
+    $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+    $document->save();
+    $document->publish($admin);
     $this->actingAs($participant)->get('/participant-v2/profile')->assertRedirect(route('legal.acceptance.show'));
 
-    config(['collectiva.registration_launch.reacceptance_enforced' => false]);
+    ParticipantConsent::create(['user_id' => $participant->id, 'privacy_policy_version' => $document->version, 'legal_document_version_id' => $document->id, 'accepted_at' => now()]);
     $this->actingAs($participant)->get('/participant-v2/account-settings')
         ->assertOk()->assertSee('/participant-v2/profile', false)->assertSee('/participant-v2/security', false)
         ->assertDontSee('/settings/profile', false)->assertDontSee('/settings/security', false);

@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property CompetitionStatus $status
  * @property int|null $minimum_members
  * @property int|null $maximum_members
+ * @property int|null $registration_fee_idr
  * @property int|null $quota
  * @property Carbon|null $registration_opens_at
  * @property Carbon|null $registration_closes_at

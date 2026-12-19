@@ -11,21 +11,33 @@ use App\Models\AdminAudit;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
+use App\Models\LegalDocumentVersion;
+use App\Models\ParticipantConsent;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\RegistrationMember;
+use App\Models\TermsAcceptance;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('preserves configured roster behavior for other event editions', function (string $slug, int $maximum, int $count, bool $accepted, ?string $missing = null): void {
     Notification::fake();
+    Storage::fake('participant-private');
+    $legalAdmin = User::factory()->admin()->withTwoFactor()->create();
+    foreach (['privacy', 'terms', 'school_consent'] as $type) {
+        $document = LegalDocumentVersion::query()->where('type', $type)->firstOrFail();
+        $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+        $document->save();
+        $document->publish($legalAdmin);
+    }
     $scanner = Mockery::mock(DocumentScanner::class);
     $scanner->shouldReceive('isAvailable')->andReturn($missing !== 'scanner');
     $this->app->instance(DocumentScanner::class, $scanner);
@@ -50,6 +62,12 @@ it('preserves configured roster behavior for other event editions', function (st
         'applies_to' => $definition[1], 'is_required' => true, 'allowed_mime_types' => $definition[2], 'maximum_file_size_kb' => $definition[3],
     ]));
     $user = User::factory()->create();
+    $privacy = LegalDocumentVersion::current('privacy');
+    $terms = LegalDocumentVersion::current('terms');
+    ParticipantConsent::create(['user_id' => $user->id, 'privacy_policy_version' => $privacy->version, 'legal_document_version_id' => $privacy->id, 'accepted_at' => now()]);
+    if ($missing !== 'legal') {
+        TermsAcceptance::create(['user_id' => $user->id, 'terms_version' => $terms->version, 'legal_document_version_id' => $terms->id, 'accepted_at' => now()]);
+    }
     $registration = Registration::factory()->create([
         'competition_id' => $competition->id, 'user_id' => $user->id, 'team_name' => 'Tim Uji',
         'school_name' => 'SMA Uji', 'province' => 'DIY', 'regency_city' => 'Sleman', 'contact_phone' => '081234567890',
@@ -71,6 +89,9 @@ it('preserves configured roster behavior for other event editions', function (st
         RegistrationMember::factory()->create(['registration_id' => $registration->id, 'member_role' => MemberRole::Advisor,
             'school_name' => 'SMA Uji', 'nip' => '1980010100000001', 'sort_order' => 20]);
     }
+    foreach ($registration->documents()->get() as $document) {
+        Storage::disk('participant-private')->put($document->file_path, 'test document');
+    }
     if ($missing === 'photo') {
         $registration->documents()->where('competition_requirement_id', $requirements[1]->id)->firstOrFail()->update(['security_status' => 'pending']);
     }
@@ -80,8 +101,8 @@ it('preserves configured roster behavior for other event editions', function (st
     if ($missing === 'school_consent') {
         $registration->forceFill(['school_consent_declared_at' => null, 'school_consent_declared_by' => null, 'school_consent_sop_sha256' => null])->save();
     }
-    if ($missing === 'legal') {
-        config(['collectiva.registration_launch.terms_approved' => false]);
+    if ($missing === 'scanner') {
+        $registration->documents()->where('competition_requirement_id', $requirements[0]->id)->update(['security_status' => 'unavailable']);
     }
 
     if ($accepted) {

@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-use App\Support\LocalSyntheticRegistration;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -19,10 +18,9 @@ $dedicatedProxy = is_string($expectedProxy)
     && is_array($trustedProxies)
     && $trustedProxies === [$expectedProxy];
 $production = $app->environment('production');
-$uat = $app->environment('uat');
 
 $checks = [
-    'recognized runtime profile' => $production || $uat,
+    'recognized runtime profile' => $production,
     'debug disabled' => config('app.debug') === false,
     'HTTPS origin' => str_starts_with((string) config('app.url'), 'https://'),
     'application key' => is_string(config('app.key')) && config('app.key') !== '',
@@ -33,11 +31,6 @@ $checks = [
     'PostgreSQL extension' => extension_loaded('pdo_pgsql'),
     'dedicated proxy' => $dedicatedProxy,
     'Redis queue' => config('queue.default') === 'redis',
-    'production synthetic registration disabled' => ! $production || (
-        config('collectiva.local_synthetic_registration') === false
-        && config('collectiva.synthetic_uat_instance_id') === null
-    ),
-    'isolated UAT runtime identity' => ! $uat || app(LocalSyntheticRegistration::class)->uatRuntimeEligible(),
     'secure cookies' => config('session.secure') === true,
 ];
 

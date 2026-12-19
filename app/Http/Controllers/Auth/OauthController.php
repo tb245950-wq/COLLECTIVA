@@ -114,11 +114,9 @@ class OauthController
             if ($intent === 'link') {
                 $user = $request->user();
                 abort_unless($user?->hasRole(UserRole::Participant) && $user->hasVerifiedEmail(), 403);
-                if (config('collectiva.registration_launch.reacceptance_enforced') === true) {
-                    $missing = app(ApplicableLegalDocuments::class)->missing($user);
-                    if ($missing['privacy'] || $missing['terms']) {
-                        return to_route('legal.acceptance.show');
-                    }
+                $missing = app(ApplicableLegalDocuments::class)->missing($user);
+                if ($missing['privacy'] || $missing['terms']) {
+                    return to_route('legal.acceptance.show');
                 }
                 DB::transaction(function () use ($provider, $providerId, $user): void {
                     if (OauthIdentity::query()->where('provider', $provider)->where('provider_user_id', $providerId)->exists()

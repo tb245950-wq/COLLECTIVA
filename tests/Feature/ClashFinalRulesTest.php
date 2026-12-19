@@ -12,13 +12,16 @@ use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\LegalFixtures;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 function clashReadyRegistration(int $main = 5, int $substitutes = 0, array $overrides = []): Registration
 {
+    Storage::fake('participant-private');
     $scanner = Mockery::mock(DocumentScanner::class);
     $scanner->shouldReceive('isAvailable')->andReturn(true);
     app()->instance(DocumentScanner::class, $scanner);
@@ -61,6 +64,7 @@ function clashReadyRegistration(int $main = 5, int $substitutes = 0, array $over
         'maximum_file_size_kb' => 20480,
     ]);
     $user = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($user);
     $registration = Registration::factory()->create([
         'competition_id' => $competition->id,
         'user_id' => $user->id,
@@ -91,11 +95,13 @@ function clashReadyRegistration(int $main = 5, int $substitutes = 0, array $over
         'full_name' => 'Guru Pendamping', 'member_role' => 'advisor', 'nip' => '1980010100000001',
         'sort_order' => $main + $substitutes,
     ]);
-    RegistrationDocument::factory()->create([
+    $document = RegistrationDocument::factory()->create([
         'registration_id' => $registration->id,
         'competition_id' => $competition->id,
         'competition_requirement_id' => $requirement->id,
     ]);
+
+    Storage::disk('participant-private')->put($document->file_path, 'test document');
 
     return $registration;
 }
@@ -136,6 +142,7 @@ function secondCompetitionRegistration(Registration $first, bool $reuseNisn): Re
         'allowed_mime_types' => ['application/pdf'], 'maximum_file_size_kb' => 20480,
     ]);
     $user = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($user);
     $second = Registration::factory()->create([
         'competition_id' => $competition->id, 'user_id' => $user->id,
         'status' => RegistrationStatus::Draft,
@@ -154,10 +161,12 @@ function secondCompetitionRegistration(Registration $first, bool $reuseNisn): Re
         ]);
     }
     $second->members()->create(['full_name' => 'Guru Kedua', 'member_role' => 'advisor', 'nip' => '1980010100000002', 'sort_order' => 3]);
-    RegistrationDocument::factory()->create([
+    $document = RegistrationDocument::factory()->create([
         'registration_id' => $second->id, 'competition_id' => $competition->id,
         'competition_requirement_id' => $requirement->id,
     ]);
+
+    Storage::disk('participant-private')->put($document->file_path, 'test document');
 
     return $second;
 }
