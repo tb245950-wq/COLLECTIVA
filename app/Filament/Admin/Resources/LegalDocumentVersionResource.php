@@ -27,7 +27,7 @@ class LegalDocumentVersionResource extends AdminReadOnlyResource
     public static function fields(): array
     {
         return [
-            Select::make('type')->label('Jenis')->options(['privacy' => 'Privasi', 'terms' => 'Ketentuan'])->required(),
+            Select::make('type')->label('Jenis')->options(['privacy' => 'Privasi', 'terms' => 'Ketentuan', 'school_consent' => 'SOP persetujuan sekolah'])->required(),
             TextInput::make('title')->label('Judul')->required()->maxLength(255),
             TextInput::make('version')->label('Versi')->required()->maxLength(80),
             DatePicker::make('effective_date')->label('Tanggal berlaku')->required(),

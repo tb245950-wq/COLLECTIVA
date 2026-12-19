@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Registrations\VerifySchoolConsent;
 use App\Http\Requests\Auth\StartOauthRegistrationRequest;
 use App\Models\AccountRegistrationSetting;
 use App\Models\LegalDocumentVersion;
@@ -90,9 +91,26 @@ try {
     if (AccountRegistrationSetting::isOpen() || $db->table('admin_audits')->whereIn('action', ['account_registration.opened', 'account_registration.closed'])->count() !== 2) {
         throw new RuntimeException('Account registration close or audit failed');
     }
+    $schoolMigration = require base_path('database/migrations/2026_12_19_000003_add_school_consent_legal_draft.php');
+    $schoolMigration->up();
+    try {
+        VerifySchoolConsent::sopHash();
+        throw new RuntimeException('Unpublished school SOP was accepted');
+    } catch (HttpException $e) {
+        if ($e->getStatusCode() !== 422) {
+            throw $e;
+        }
+    }
+    $school = LegalDocumentVersion::query()->where('type', 'school_consent')->firstOrFail();
+    $school->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+    $school->save();
+    $school->publish($actor);
+    if (VerifySchoolConsent::sopHash() !== hash_file('sha256', base_path('SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md'))) {
+        throw new RuntimeException('Published school SOP identity did not match historical content');
+    }
     $document->publish($actor);
     if ($db->table('participant_consents')->whereNotNull('legal_document_version_id')->count() !== 1
-        || $db->table('admin_audits')->where('action', 'legal_document.published')->count() !== 1) {
+        || $db->table('admin_audits')->where('action', 'legal_document.published')->where('subject_id', $document->id)->count() !== 1) {
         throw new RuntimeException('Historical matching or audit failed');
     }
     $participant = new User;

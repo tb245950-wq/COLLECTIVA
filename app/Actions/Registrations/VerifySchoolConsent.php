@@ -5,11 +5,11 @@ namespace App\Actions\Registrations;
 use App\Enums\MemberRole;
 use App\Enums\RegistrationStatus;
 use App\Models\AdminAudit;
+use App\Models\LegalDocumentVersion;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\User;
 use App\Services\Documents\PrivateDocumentStorage;
-use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -21,11 +21,10 @@ class VerifySchoolConsent
 
     public static function sopHash(): string
     {
-        if (! app(RegistrationLaunchGate::class)->approvedChildConsentSopPresent()) {
-            abort(503, 'Dokumen SOP persetujuan tidak tersedia.');
-        }
+        $document = LegalDocumentVersion::current('school_consent');
+        abort_unless($document !== null, 422, 'SOP persetujuan sekolah belum diterbitkan.');
 
-        return (string) config('collectiva.registration_launch.child_consent_sop_sha256');
+        return hash('sha256', $document->content);
     }
 
     public function declare(User $actor, Registration $registration): void

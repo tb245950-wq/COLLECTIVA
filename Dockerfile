@@ -52,6 +52,7 @@ COPY --from=builder /var/www/html/database ./database
 COPY --from=builder /var/www/html/lang ./lang
 COPY --from=builder /var/www/html/public ./public
 COPY --from=builder /var/www/html/resources ./resources
+COPY SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md ./SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md
 COPY --from=builder /var/www/html/routes ./routes
 COPY --from=builder /var/www/html/vendor ./vendor
 COPY infra/docker/entrypoint.sh /usr/local/bin/collectiva-entrypoint

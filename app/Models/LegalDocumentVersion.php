@@ -29,7 +29,7 @@ class LegalDocumentVersion extends Model
     {
         abort_unless($actor->canAccessAdministration(), 403);
         $data = Validator::make($input, [
-            'type' => ['required', Rule::in(['privacy', 'terms'])],
+            'type' => ['required', Rule::in(['privacy', 'terms', 'school_consent'])],
             'title' => ['required', 'string', 'max:255'],
             'version' => ['required', 'string', 'max:80', Rule::unique('legal_document_versions')->where('type', $input['type'] ?? null)->ignore($existing?->id)],
             'content' => ['required', 'string'],
@@ -57,16 +57,16 @@ class LegalDocumentVersion extends Model
                 throw new \LogicException('Only complete draft legal documents can be published.');
             }
             $document->forceFill(['published_at' => now(), 'approved_by' => $actor->id])->save();
-            $table = match ($document->type) {
-                'privacy' => 'participant_consents',
-                'terms' => 'terms_acceptances',
-                default => throw new \LogicException('Unsupported legal document type.'),
-            };
-            $versionColumn = $document->type === 'privacy' ? 'privacy_policy_version' : 'terms_version';
-            DB::table($table)->whereNull('legal_document_version_id')
-                ->where($versionColumn, $document->version)
-                ->where('content_sha256', hash('sha256', $document->content))
-                ->update(['legal_document_version_id' => $document->id]);
+            if (in_array($document->type, ['privacy', 'terms'], true)) {
+                $table = $document->type === 'privacy' ? 'participant_consents' : 'terms_acceptances';
+                $versionColumn = $document->type === 'privacy' ? 'privacy_policy_version' : 'terms_version';
+                DB::table($table)->whereNull('legal_document_version_id')
+                    ->where($versionColumn, $document->version)
+                    ->where('content_sha256', hash('sha256', $document->content))
+                    ->update(['legal_document_version_id' => $document->id]);
+            } elseif ($document->type !== 'school_consent') {
+                throw new \LogicException('Unsupported legal document type.');
+            }
             AdminAudit::create(['user_id' => $actor->id, 'action' => 'legal_document.published',
                 'subject_type' => self::class, 'subject_id' => $document->id]);
         });
