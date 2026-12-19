@@ -3,7 +3,7 @@
 namespace App\Filament\Participant\Pages;
 
 use App\Enums\UserRole;
-use App\Support\RegistrationLaunchGate;
+use App\Models\LegalDocumentVersion;
 use Filament\Pages\Page;
 
 class LegalDocuments extends Page
@@ -23,9 +23,10 @@ class LegalDocuments extends Page
 
     protected function getViewData(): array
     {
-        $gate = app(RegistrationLaunchGate::class);
+        $privacy = LegalDocumentVersion::current('privacy');
+        $terms = LegalDocumentVersion::current('terms');
 
-        return ['policy' => $gate->policyText(), 'terms' => $gate->termsText(),
-            'policyVersion' => $gate->policyVersion(), 'termsVersion' => $gate->termsVersion()];
+        return ['policy' => $privacy?->content, 'terms' => $terms?->content,
+            'policyVersion' => $privacy?->version, 'termsVersion' => $terms?->version];
     }
 }

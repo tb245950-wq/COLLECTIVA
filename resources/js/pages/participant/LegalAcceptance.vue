@@ -9,7 +9,7 @@ defineOptions({ layout: ParticipantLayout });
 defineProps<{
     missing: { privacy: boolean; terms: boolean };
     versions: { privacy: string | null; terms: string | null };
-    hashes: { privacy: string | null; terms: string | null };
+    documentIds: { privacy: number | null; terms: number | null };
 }>();
 </script>
 
@@ -42,16 +42,7 @@ defineProps<{
             class="mt-8 space-y-6 rounded-2xl border-2 border-brand-deep-purple bg-white p-6 shadow-[6px_6px_0_#FBB83B] sm:p-8"
         >
             <div v-if="missing.privacy">
-                <input
-                    type="hidden"
-                    name="privacy_version"
-                    :value="versions.privacy ?? ''"
-                />
-                <input
-                    type="hidden"
-                    name="privacy_hash"
-                    :value="hashes.privacy ?? ''"
-                />
+                <input type="hidden" name="privacy_document_id" :value="documentIds.privacy ?? ''" />
                 <label class="flex items-start gap-3 leading-relaxed">
                     <input
                         type="checkbox"
@@ -73,20 +64,11 @@ defineProps<{
                 </label>
                 <InputError :message="errors.privacy_acknowledged" />
                 <InputError
-                    :message="errors.privacy_version ?? errors.privacy_hash"
+                    :message="errors.privacy_document_id"
                 />
             </div>
             <div v-if="missing.terms">
-                <input
-                    type="hidden"
-                    name="terms_version"
-                    :value="versions.terms ?? ''"
-                />
-                <input
-                    type="hidden"
-                    name="terms_hash"
-                    :value="hashes.terms ?? ''"
-                />
+                <input type="hidden" name="terms_document_id" :value="documentIds.terms ?? ''" />
                 <label class="flex items-start gap-3 leading-relaxed">
                     <input
                         type="checkbox"
@@ -108,7 +90,7 @@ defineProps<{
                 </label>
                 <InputError :message="errors.terms_accepted" />
                 <InputError
-                    :message="errors.terms_version ?? errors.terms_hash"
+                    :message="errors.terms_document_id"
                 />
             </div>
             <Button type="submit" :disabled="processing"

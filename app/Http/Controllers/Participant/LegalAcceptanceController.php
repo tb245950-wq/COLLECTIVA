@@ -28,12 +28,12 @@ class LegalAcceptanceController
         return Inertia::render('participant/LegalAcceptance', [
             'missing' => $missing,
             'versions' => [
-                'privacy' => $current['privacy']['version'] ?? null,
-                'terms' => $current['terms']['version'] ?? null,
+                'privacy' => $current['privacy']?->version,
+                'terms' => $current['terms']?->version,
             ],
-            'hashes' => [
-                'privacy' => $current['privacy']['hash'] ?? null,
-                'terms' => $current['terms']['hash'] ?? null,
+            'documentIds' => [
+                'privacy' => $current['privacy']?->id,
+                'terms' => $current['terms']?->id,
             ],
         ]);
     }
@@ -50,18 +50,17 @@ class LegalAcceptanceController
         Validator::make($request->all(), [
             'privacy_acknowledged' => [$missing['privacy'] ? 'accepted' : 'prohibited'],
             'terms_accepted' => [$missing['terms'] ? 'accepted' : 'prohibited'],
-            'privacy_version' => $missing['privacy'] ? ['required', Rule::in([$current['privacy']['version']])] : ['prohibited'],
-            'privacy_hash' => $missing['privacy'] ? ['required', Rule::in([$current['privacy']['hash']])] : ['prohibited'],
-            'terms_version' => $missing['terms'] ? ['required', Rule::in([$current['terms']['version']])] : ['prohibited'],
-            'terms_hash' => $missing['terms'] ? ['required', Rule::in([$current['terms']['hash']])] : ['prohibited'],
+            'privacy_document_id' => $missing['privacy'] ? ['required', Rule::in([$current['privacy']->id])] : ['prohibited'],
+            'terms_document_id' => $missing['terms'] ? ['required', Rule::in([$current['terms']->id])] : ['prohibited'],
         ])->validate();
 
         DB::transaction(function () use ($user, $missing, $current): void {
             if ($missing['privacy'] && $current['privacy'] !== null) {
                 ParticipantConsent::query()->insertOrIgnore([
                     'user_id' => $user->id,
-                    'privacy_policy_version' => $current['privacy']['version'],
-                    'content_sha256' => $current['privacy']['hash'],
+                    'privacy_policy_version' => $current['privacy']->version,
+                    'legal_document_version_id' => $current['privacy']->id,
+                    'content_sha256' => hash('sha256', $current['privacy']->content),
                     'accepted_at' => now(),
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -70,8 +69,9 @@ class LegalAcceptanceController
             if ($missing['terms'] && $current['terms'] !== null) {
                 TermsAcceptance::query()->insertOrIgnore([
                     'user_id' => $user->id,
-                    'terms_version' => $current['terms']['version'],
-                    'content_sha256' => $current['terms']['hash'],
+                    'terms_version' => $current['terms']->version,
+                    'legal_document_version_id' => $current['terms']->id,
+                    'content_sha256' => hash('sha256', $current['terms']->content),
                     'accepted_at' => now(),
                     'created_at' => now(),
                     'updated_at' => now(),

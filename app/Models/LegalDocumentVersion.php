@@ -14,6 +14,14 @@ class LegalDocumentVersion extends Model
         return ['effective_date' => 'immutable_date', 'published_at' => 'immutable_datetime'];
     }
 
+    public static function current(string $type): ?self
+    {
+        return self::query()->where('type', $type)->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
+            ->whereDate('effective_date', '<=', now('Asia/Jakarta')->toDateString())
+            ->orderByDesc('effective_date')->orderByDesc('published_at')->orderByDesc('id')->first();
+    }
+
     public function publish(User $actor): void
     {
         abort_unless($actor->canAccessAdministration(), 403);

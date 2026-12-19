@@ -2,6 +2,8 @@
 
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
+use App\Support\ApplicableLegalDocuments;
+use App\Support\LegalDocument;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -28,13 +30,13 @@ try {
     $db->statement('CREATE TABLE users (id bigint PRIMARY KEY)');
     $db->statement('CREATE TABLE admin_audits (id bigserial PRIMARY KEY, user_id bigint, action text, subject_type text, subject_id bigint, metadata jsonb, created_at timestamptz DEFAULT now())');
     foreach (['participant_consents' => 'privacy_policy_version', 'terms_acceptances' => 'terms_version'] as $table => $column) {
-        $db->statement("CREATE TABLE $table (id bigserial PRIMARY KEY, $column varchar(80), content_sha256 char(64))");
+        $db->statement("CREATE TABLE $table (id bigserial PRIMARY KEY, user_id bigint, $column varchar(80), content_sha256 char(64))");
     }
     $content = file_get_contents(resource_path('legal/privacy-policy-v1.0.md'));
     $db->table('participant_consents')->insert([
-        ['privacy_policy_version' => '1.0', 'content_sha256' => hash('sha256', $content)],
-        ['privacy_policy_version' => '1.0', 'content_sha256' => str_repeat('0', 64)],
-        ['privacy_policy_version' => 'old', 'content_sha256' => null],
+        ['user_id' => 1, 'privacy_policy_version' => '1.0', 'content_sha256' => hash('sha256', $content)],
+        ['user_id' => 2, 'privacy_policy_version' => '1.0', 'content_sha256' => str_repeat('0', 64)],
+        ['user_id' => 3, 'privacy_policy_version' => 'old', 'content_sha256' => null],
     ]);
     $migration = require base_path('database/migrations/2026_12_19_000001_create_legal_document_versions.php');
     $migration->up();
@@ -46,7 +48,7 @@ try {
     $actor->forceFill(['id' => 1, 'role' => 'admin', 'two_factor_confirmed_at' => now(), 'two_factor_secret' => 'test', 'two_factor_recovery_codes' => 'test']);
     $actor->syncOriginal();
     $document = LegalDocumentVersion::query()->where('type', 'privacy')->firstOrFail();
-    $document->effective_date = '2026-12-19';
+    $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
     $document->save();
     $unauthorized = new User;
     $unauthorized->forceFill(['role' => 'participant']);
@@ -63,6 +65,31 @@ try {
     if ($db->table('participant_consents')->whereNotNull('legal_document_version_id')->count() !== 1
         || $db->table('admin_audits')->where('action', 'legal_document.published')->count() !== 1) {
         throw new RuntimeException('Historical matching or audit failed');
+    }
+    $participant = new User;
+    $participant->forceFill(['id' => 1]);
+    $legal = new ApplicableLegalDocuments;
+    if ($legal->missing($participant)['privacy'] || LegalDocumentVersion::current('privacy')?->id !== $document->id) {
+        throw new RuntimeException('Matching historical acceptance was not recognized');
+    }
+    $participant->forceFill(['id' => 2]);
+    if (! $legal->missing($participant)['privacy']) {
+        throw new RuntimeException('Unmatched historical acceptance was incorrectly accepted');
+    }
+    $db->table('participant_consents')->insert(['user_id' => 4, 'privacy_policy_version' => '1.0', 'content_sha256' => hash('sha256', $content)]);
+    $participant->forceFill(['id' => 4]);
+    if ($legal->missing($participant)['privacy']) {
+        throw new RuntimeException('Unlinked matching historical acceptance was not recognized');
+    }
+    $future = LegalDocumentVersion::create(['type' => 'privacy', 'title' => 'Future', 'version' => '2.0',
+        'content' => 'Future text', 'effective_date' => now('Asia/Jakarta')->addDay()->toDateString()]);
+    $future->publish($actor);
+    if (LegalDocumentVersion::current('privacy')?->id !== $document->id || $legal->missing($participant)['privacy']) {
+        throw new RuntimeException('Future legal document became effective early');
+    }
+    $view = (new LegalDocument)->present('privacy', $document->content, $document->version, $document->effective_date->toDateString(), true);
+    if (! $view['approved'] || $view['version'] !== $document->version || $view['sha256'] !== hash('sha256', $content)) {
+        throw new RuntimeException('Published legal presentation failed');
     }
     $db->statement('SAVEPOINT immutable_test');
     try {

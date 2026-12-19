@@ -2,8 +2,8 @@
 
 use App\Http\Controllers\Auth\OauthController;
 use App\Http\Controllers\Public\PublicWebsiteController;
+use App\Models\LegalDocumentVersion;
 use App\Support\LegalDocument;
-use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -16,12 +16,16 @@ Route::get('/settings/oauth/{provider}/link', [OauthController::class, 'linkRedi
 Route::post('/auth/{provider}/register', [OauthController::class, 'registerRedirect'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.register');
 Route::get('/auth/{provider}/callback', [OauthController::class, 'callback'])->where('provider', 'google')->middleware('throttle:oauth')->name('oauth.callback');
 Route::redirect('/privacy', '/privacy-policy');
-Route::get('/privacy-policy', fn (RegistrationLaunchGate $gate, LegalDocument $document) => Inertia::render('public/Privacy', [
-    'document' => $document->present('privacy', $gate->policyText(), $gate->policyVersion(), config('collectiva.registration_launch.privacy_policy_effective_date'), config('collectiva.registration_launch.privacy_policy_approved') === true),
-]))->name('privacy');
-Route::get('/terms-of-service', fn (RegistrationLaunchGate $gate, LegalDocument $document) => Inertia::render('public/Terms', [
-    'document' => $document->present('terms', $gate->termsText(), $gate->termsVersion(), config('collectiva.registration_launch.terms_effective_date'), config('collectiva.registration_launch.terms_approved') === true),
-]))->name('terms');
+Route::get('/privacy-policy', function (LegalDocument $presenter) {
+    $document = LegalDocumentVersion::current('privacy');
+
+    return Inertia::render('public/Privacy', ['document' => $presenter->present('privacy', $document?->content, $document?->version, $document?->effective_date?->toDateString(), $document !== null)]);
+})->name('privacy');
+Route::get('/terms-of-service', function (LegalDocument $presenter) {
+    $document = LegalDocumentVersion::current('terms');
+
+    return Inertia::render('public/Terms', ['document' => $presenter->present('terms', $document?->content, $document?->version, $document?->effective_date?->toDateString(), $document !== null)]);
+})->name('terms');
 
 Route::controller(PublicWebsiteController::class)->group(function () {
     Route::get('/', 'home')->name('home');
