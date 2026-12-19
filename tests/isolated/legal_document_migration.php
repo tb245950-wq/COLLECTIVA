@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AccountRegistrationSetting;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
 use App\Support\ApplicableLegalDocuments;
@@ -65,6 +66,27 @@ try {
     LegalDocumentVersion::saveDraft($actor, ['type' => 'terms', 'title' => 'Revised terms', 'version' => 'test-v2', 'content' => 'Revised text', 'effective_date' => now()->toDateString()], $draft);
     if ($draft->fresh()->title !== 'Revised terms' || $db->table('admin_audits')->whereIn('action', ['legal_document.created', 'legal_document.updated'])->count() !== 2) {
         throw new RuntimeException('Legal draft management or audit failed');
+    }
+    $settingMigration = require base_path('database/migrations/2026_12_19_000002_create_account_registration_settings.php');
+    $settingMigration->up();
+    if (AccountRegistrationSetting::isOpen()) {
+        throw new RuntimeException('Account registration opened by migration');
+    }
+    try {
+        AccountRegistrationSetting::setOpen($unauthorized, true);
+        throw new RuntimeException('Unauthorized account registration change succeeded');
+    } catch (HttpException $e) {
+        if ($e->getStatusCode() !== 403) {
+            throw $e;
+        }
+    }
+    AccountRegistrationSetting::setOpen($actor, true);
+    if (! AccountRegistrationSetting::isOpen()) {
+        throw new RuntimeException('Account registration did not open');
+    }
+    AccountRegistrationSetting::setOpen($actor, false);
+    if (AccountRegistrationSetting::isOpen() || $db->table('admin_audits')->whereIn('action', ['account_registration.opened', 'account_registration.closed'])->count() !== 2) {
+        throw new RuntimeException('Account registration close or audit failed');
     }
     $document->publish($actor);
     if ($db->table('participant_consents')->whereNotNull('legal_document_version_id')->count() !== 1
