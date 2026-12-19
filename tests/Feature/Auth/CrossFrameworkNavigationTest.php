@@ -1,12 +1,26 @@
 <?php
 
+use App\Models\AccountRegistrationSetting;
+use App\Models\LegalDocumentVersion;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use PragmaRX\Google2FA\Google2FA;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
+
+function navigationLegalDocuments(): void
+{
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    foreach (['privacy', 'terms'] as $type) {
+        $document = LegalDocumentVersion::query()->where('type', $type)->firstOrFail();
+        $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+        $document->save();
+        $document->publish($admin);
+    }
+    AccountRegistrationSetting::setOpen($admin, true);
+}
 
 function inertiaHeaders(): array
 {
@@ -97,6 +111,7 @@ it('returns a full-page location for an authenticated Inertia guest-page request
 });
 
 it('returns a full-page location after Inertia account registration', function (): void {
+    navigationLegalDocuments();
     $this->withHeaders(inertiaHeaders())->post(route('register.store'), [
         'name' => 'Synthetic Participant',
         'email' => 'synthetic-nav@example.invalid',
@@ -104,26 +119,22 @@ it('returns a full-page location after Inertia account registration', function (
         'password_confirmation' => 'password',
         'privacy_consent' => '1',
         'terms_consent' => '1',
-        'privacy_version' => 'synthetic-test-v1',
-        'privacy_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
-        'terms_version' => 'synthetic-terms-v1',
-        'terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
+        'privacy_document_id' => LegalDocumentVersion::current('privacy')->id,
+        'terms_document_id' => LegalDocumentVersion::current('terms')->id,
     ])->assertStatus(409)->assertHeader('X-Inertia-Location', '/participant-v2');
 
     $this->assertAuthenticated();
 });
 
 it('returns a full-page location after Inertia legal acceptance', function (): void {
-    config(['collectiva.registration_launch.reacceptance_enforced' => true]);
+    navigationLegalDocuments();
     $participant = User::factory()->create();
 
     $this->actingAs($participant)->withHeaders(inertiaHeaders())->post(route('legal.acceptance.store'), [
         'privacy_acknowledged' => '1',
-        'privacy_version' => 'synthetic-test-v1',
-        'privacy_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-privacy-policy.txt')),
+        'privacy_document_id' => LegalDocumentVersion::current('privacy')->id,
         'terms_accepted' => '1',
-        'terms_version' => 'synthetic-terms-v1',
-        'terms_hash' => hash_file('sha256', base_path('tests/Fixtures/synthetic-terms.txt')),
+        'terms_document_id' => LegalDocumentVersion::current('terms')->id,
     ])->assertStatus(409)->assertHeader('X-Inertia-Location', '/participant-v2');
 });
 

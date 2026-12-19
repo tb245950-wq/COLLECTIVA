@@ -15,6 +15,7 @@ use App\Models\RegistrationStatusHistory;
 use App\Notifications\RegistrationSubmittedNotification;
 use App\Services\Documents\PrivateDocumentStorage;
 use App\Services\RegistrationAvailability;
+use App\Support\ApplicableLegalDocuments;
 use App\Support\CompetitionWizardRules;
 use App\Support\GoogleDriveVideoLink;
 use App\Support\IndonesianRegions;
@@ -53,6 +54,13 @@ class SubmitRegistration
             if ($locked->status === RegistrationStatus::RevisionRequired
                 && ($competition->revision_deadline_at === null || $competition->revision_deadline_at->lessThanOrEqualTo(now()))) {
                 throw ValidationException::withMessages(['registration' => 'Batas waktu perbaikan belum dikonfirmasi atau telah berakhir.']);
+            }
+
+            $legal = app(ApplicableLegalDocuments::class);
+            $documents = $legal->current();
+            $missing = $legal->missing($locked->user);
+            if ($documents['privacy'] === null || $documents['terms'] === null || $missing['privacy'] || $missing['terms']) {
+                throw ValidationException::withMessages(['legal' => 'Dokumen legal yang berlaku harus disetujui sebelum pengiriman.']);
             }
 
             $availability = $this->availability->forCompetition($competition);

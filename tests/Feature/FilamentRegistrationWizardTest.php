@@ -14,10 +14,11 @@ use App\Models\RegistrationMember;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
+use Tests\Support\LegalFixtures;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('persists legacy draft identity through the Filament wizard using the shared action', function (): void {
     $event = Event::factory()->published()->create(['year' => 2026, 'registration_privacy_approved' => true]);
@@ -87,6 +88,7 @@ it('persists legacy draft identity through the Filament wizard using the shared 
 
 it('places member management and private document uploads in the owned wizard', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
     $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
@@ -98,6 +100,7 @@ it('places member management and private document uploads in the owned wizard', 
         ->assertSee('data-collectiva-upload', false)->assertSee('Tinjau dan kirim')->assertDontSee('Buka unggah dokumen aman');
 
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
     Livewire::actingAs($other)->test(MembersRelationManager::class, ['ownerRecord' => $registration, 'pageClass' => EditRegistration::class])->assertForbidden();
 });

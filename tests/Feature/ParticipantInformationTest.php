@@ -11,6 +11,7 @@ use App\Models\Timeline;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class ParticipantInformationTest extends TestCase
@@ -32,6 +33,8 @@ class ParticipantInformationTest extends TestCase
     public function test_participant_information_excludes_drafts_and_competitions_from_another_event(): void
     {
         $participant = User::factory()->create();
+
+        LegalFixtures::accept($participant);
         $event = Event::factory()->published()->create(['year' => 2027, 'published_at' => now()->subDay()]);
         $otherEvent = Event::factory()->create(['year' => 2028]);
         $visible = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'visible-competition', 'status' => CompetitionStatus::Published]);
@@ -63,7 +66,10 @@ class ParticipantInformationTest extends TestCase
     public function test_profile_contains_only_the_authenticated_participants_account_summary(): void
     {
         $participant = User::factory()->create();
+
+        LegalFixtures::accept($participant);
         $other = User::factory()->create();
+        LegalFixtures::accept($other);
         Registration::factory()->create(['user_id' => $participant->id]);
         Registration::factory()->create(['user_id' => $other->id]);
 

@@ -4,7 +4,8 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
-use App\Support\RegistrationLaunchGate;
+use App\Models\AccountRegistrationSetting;
+use App\Support\ApplicableLegalDocuments;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -50,7 +51,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
-            'canRegister' => app(RegistrationLaunchGate::class)->accountCreationAllowed(),
+            'canRegister' => AccountRegistrationSetting::isOpen(),
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
             'oauthProviders' => $this->availableOauthProviders(),
@@ -70,16 +71,19 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/Register', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-            'oauthProviders' => $this->availableOauthProviders(),
-            'legalDocuments' => [
-                'privacyVersion' => app(RegistrationLaunchGate::class)->policyVersion(),
-                'privacyHash' => app(RegistrationLaunchGate::class)->policyHash(),
-                'termsVersion' => app(RegistrationLaunchGate::class)->termsVersion(),
-                'termsHash' => app(RegistrationLaunchGate::class)->termsHash(),
-            ],
-        ]));
+        Fortify::registerView(function () {
+            $documents = app(ApplicableLegalDocuments::class)->current();
+            abort_unless($documents['privacy'] !== null && $documents['terms'] !== null, 404);
+
+            return Inertia::render('auth/Register', [
+                'passwordRules' => Password::defaults()->toPasswordRulesString(),
+                'oauthProviders' => $this->availableOauthProviders(),
+                'legalDocuments' => [
+                    'privacyId' => $documents['privacy']->id,
+                    'termsId' => $documents['terms']->id,
+                ],
+            ]);
+        });
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));
 

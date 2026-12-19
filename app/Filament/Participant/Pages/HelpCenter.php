@@ -3,6 +3,7 @@
 namespace App\Filament\Participant\Pages;
 
 use App\Enums\UserRole;
+use App\Models\AccountRegistrationSetting;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -31,7 +32,7 @@ class HelpCenter extends Page
 
     protected function getViewData(): array
     {
-        return ['contactPersons' => config('collectiva.contact_persons_published')
+        return ['contactPersons' => AccountRegistrationSetting::contactsPublished()
             ? config('collectiva.contact_persons', []) : []];
     }
 }

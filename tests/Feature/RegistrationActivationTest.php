@@ -4,6 +4,7 @@ use App\Enums\CompetitionStatus;
 use App\Enums\RegistrationType;
 use App\Enums\RequirementScope;
 use App\Enums\RequirementType;
+use App\Models\AccountRegistrationSetting;
 use App\Models\AdminAudit;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
@@ -11,9 +12,9 @@ use App\Models\Event;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
 use App\Services\RegistrationAvailability;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 function activationCompetition(Event $event): Competition
 {
@@ -56,36 +57,26 @@ function activationCompetition(Event $event): Competition
     return $competition;
 }
 
-it('keeps production activation separate from publication and audits each approval', function (): void {
+it('activates and deactivates competition registration independently of account opening', function (): void {
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
     $event = Event::factory()->published()->create(['year' => 2027, 'registration_privacy_approved' => false]);
     $competition = activationCompetition($event);
 
-    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertStatus(422);
-    $this->assertFalse($competition->fresh()->registration_enabled);
-
-    $this->post(route('admin.events.approve-registration-privacy', $event))->assertRedirect();
-    $this->assertTrue($event->fresh()->registration_privacy_approved);
-    $this->assertDatabaseHas('admin_audits', ['action' => 'event.registration_privacy_approved', 'subject_id' => $event->id]);
-
-    $this->post(route('admin.competitions.activate-registration', $competition))->assertRedirect();
+    expect(AccountRegistrationSetting::isOpen())->toBeFalse();
+    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertRedirect();
     $this->assertTrue($competition->fresh()->registration_enabled);
     $this->assertDatabaseHas('admin_audits', ['action' => 'competition.registration_activated', 'subject_id' => $competition->id]);
-
     $this->post(route('admin.competitions.deactivate-registration', $competition))->assertRedirect();
     $this->assertFalse($competition->fresh()->registration_enabled);
     expect(AdminAudit::query()->where('action', 'competition.registration_deactivated')->count())->toBe(1);
 });
 
-it('denies approval when launch policy or administrator two-factor is missing', function (): void {
+it('requires administrator two-factor confirmation for competition activation', function (): void {
     $event = Event::factory()->published()->create(['year' => 2027]);
+    $competition = activationCompetition($event);
     $admin = User::factory()->admin()->create(['email_verified_at' => now()]);
-    $this->actingAs($admin)->post(route('admin.events.approve-registration-privacy', $event))->assertRedirect(route('security.edit'));
-
-    $approvedAdmin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
-    config(['collectiva.registration_launch.privacy_policy_approved' => false]);
-    $this->actingAs($approvedAdmin)->post(route('admin.events.approve-registration-privacy', $event))->assertStatus(422);
-    $this->assertFalse($event->fresh()->registration_privacy_approved);
+    $this->actingAs($admin)->post(route('admin.competitions.activate-registration', $competition))->assertRedirect(route('security.edit'));
+    $this->assertFalse($competition->fresh()->registration_enabled);
 });
 
 it('denies competition activation while its registration configuration is incomplete', function (): void {

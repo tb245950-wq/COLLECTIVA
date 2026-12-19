@@ -26,8 +26,6 @@ env.write_text("\n".join((
     "APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "APP_DEBUG=false",
     "APP_URL=https://collectiva.plai.ac.id",
-    "ACCOUNT_REGISTRATION_ENABLED=false",
-    "LOCAL_SYNTHETIC_REGISTRATION_ENABLED=false",
     "DB_CONNECTION=pgsql",
     "DB_DATABASE=collectiva",
     "DB_USERNAME=collectiva_app",

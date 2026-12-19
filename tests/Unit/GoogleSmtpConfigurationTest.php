@@ -1,13 +1,17 @@
 <?php
 
+use App\Models\AccountRegistrationSetting;
+use App\Models\User;
 use App\Providers\AppServiceProvider;
-use App\Support\RegistrationLaunchGate;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+
+uses(DatabaseTransactions::class);
 
 it('requires STARTTLS and peer verification for the SMTP transport', function (): void {
     $config = config('mail.mailers.smtp');
@@ -48,24 +52,11 @@ it('renders branded HTML and text notifications without sending mail', function 
         ->and($text)->toContain('PLAI COLLECTIVA 2027', 'Kebijakan Privasi:', 'Ketentuan Layanan:');
 });
 
-it('keeps production account creation closed until Google SMTP is configured', function (): void {
-    app()->detectEnvironment(fn (): string => 'production');
-    $gate = app(RegistrationLaunchGate::class);
-
-    expect($gate->accountCreationAllowed())->toBeFalse();
-
-    config([
-        'mail.default' => 'smtp',
-        'mail.mailers.smtp.scheme' => 'smtp',
-        'mail.mailers.smtp.host' => 'smtp.gmail.com',
-        'mail.mailers.smtp.port' => 587,
-        'mail.mailers.smtp.username' => 'sender@example.test',
-        'mail.mailers.smtp.password' => 'synthetic-app-password',
-        'mail.from.address' => 'sender@example.test',
-    ]);
-
-    expect($gate->accountCreationAllowed())->toBeTrue();
-
-    config(['mail.mailers.smtp.require_tls' => false]);
-    expect($gate->accountCreationAllowed())->toBeFalse();
+it('does not tie account registration to SMTP configuration', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    AccountRegistrationSetting::setOpen($admin, true);
+    config(['mail.default' => 'log', 'mail.mailers.smtp.host' => null]);
+    expect(AccountRegistrationSetting::isOpen())->toBeTrue();
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.require_tls' => false]);
+    expect(AccountRegistrationSetting::isOpen())->toBeTrue();
 });

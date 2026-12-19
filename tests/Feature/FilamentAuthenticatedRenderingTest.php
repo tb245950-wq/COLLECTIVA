@@ -34,11 +34,13 @@ use App\Support\AdminEditionSelection;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
 it('shows a historical document submission for an accepted registration without hiding current missing requirements', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $reviewer = User::factory()->admin()->create();
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
@@ -53,6 +55,7 @@ it('shows a historical document submission for an accepted registration without 
 
 it('filters participant announcements without showing unpublished records', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     Announcement::factory()->published()->create(['event_id' => $event->id, 'title' => 'Jadwal resmi unik', 'category' => 'schedule']);
     Announcement::factory()->published()->create(['event_id' => $event->id, 'title' => 'Kabar pendaftaran unik', 'category' => 'registration']);
@@ -66,6 +69,7 @@ it('filters participant announcements without showing unpublished records', func
 
 it('only shows published competitions in the active participant edition', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     $visible = Competition::factory()->create(['event_id' => $event->id, 'status' => CompetitionStatus::Published]);
     $draft = Competition::factory()->create(['event_id' => $event->id]);
@@ -164,6 +168,7 @@ it('filters populated admin tables by registration status and partner edition', 
 
 it('renders every participant page with an owned synthetic draft and native widgets', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create(['name' => 'Edisi Sintetis 2027', 'year' => 2027]);
     $competition = Competition::factory()->create(['event_id' => $event->id, 'name' => 'Kompetisi Sintetis']);
     $registration = Registration::factory()->create(['competition_id' => $competition->id, 'user_id' => $participant->id]);
@@ -191,6 +196,7 @@ it('renders every participant page with an owned synthetic draft and native widg
 
 it('shows the owned registration summary with participant and advisor sections', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
     $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
@@ -200,12 +206,14 @@ it('shows the owned registration summary with participant and advisor sections',
     $this->actingAs($participant)->get('/participant-v2/registrations/'.$registration->id)
         ->assertOk()->assertSee('Perjalanan pendaftaran')->assertSee('Ketua Contoh')->assertSee('Guru Contoh')
         ->assertSee('Dokumen tim')->assertSee('Dokumen individual peserta');
-    $this->actingAs(User::factory()->create(['email_verified_at' => now()]))
-        ->get('/participant-v2/registrations/'.$registration->id)->assertNotFound();
+    $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
+    $this->actingAs($other)->get('/participant-v2/registrations/'.$registration->id)->assertNotFound();
 });
 
 it('offers private document links only after the security inspection succeeds', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
     $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
@@ -222,6 +230,7 @@ it('offers private document links only after the security inspection succeeds', 
 
 it('keeps unpublished and other-edition announcements out of the participant panel', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $current = Event::factory()->published()->create(['year' => 2027]);
     $older = Event::factory()->published()->create(['year' => 2026]);
     $draft = Announcement::factory()->create(['event_id' => $current->id, 'slug' => 'draft-only']);
@@ -235,6 +244,7 @@ it('keeps unpublished and other-edition announcements out of the participant pan
 
 it('shows dashboard cards using the participant current-edition records', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create(['name' => 'PLAI COLLECTIVA 2027', 'year' => 2027]);
     $competition = Competition::factory()->create(['event_id' => $event->id, 'name' => 'PLAI FLAGHUNT', 'slug' => 'plai-flaghunt']);
     $reviewer = User::factory()->admin()->create();

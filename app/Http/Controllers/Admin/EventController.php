@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Actions\Events\ApproveRegistrationPrivacy;
 use App\Actions\Events\ManageEvent;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
@@ -47,12 +46,5 @@ class EventController extends Controller
         $events->setPublished($request->user(), $event, false);
 
         return back()->with('status', 'Event dikembalikan menjadi draf.');
-    }
-
-    public function approveRegistrationPrivacy(Request $request, Event $event, ApproveRegistrationPrivacy $approval): RedirectResponse
-    {
-        $approval->handle($request->user(), $event);
-
-        return back()->with('status', 'Kesiapan kebijakan edisi dicatat. Pendaftaran lomba tetap perlu diaktifkan terpisah.');
     }
 }

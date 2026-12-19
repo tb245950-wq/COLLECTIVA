@@ -10,10 +10,11 @@ use App\Models\Registration;
 use App\Models\RegistrationMember;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\LegalFixtures;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('saves canonical region names and rejects a regency from another province', function (): void {
     $event = Event::factory()->create(['year' => 2027]);
@@ -63,6 +64,7 @@ it('rejects official submissions without an explicit competition agreement', fun
     $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
     $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-flaghunt']);
     $owner = User::factory()->create();
+    LegalFixtures::accept($owner);
     $registration = Registration::factory()->create(['competition_id' => $competition->id, 'user_id' => $owner->id,
         'school_consent_declared_at' => now(), 'school_consent_declared_by' => $owner->id,
         'school_consent_sop_sha256' => VerifySchoolConsent::sopHash()]);

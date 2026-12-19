@@ -2,7 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Support\RegistrationLaunchGate;
+use App\Models\AccountRegistrationSetting;
+use App\Support\ApplicableLegalDocuments;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,16 +17,15 @@ class StartOauthRegistrationRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        $documents = app(RegistrationLaunchGate::class);
-        abort_unless($documents->accountCreationAllowed(), 404);
+        abort_unless(AccountRegistrationSetting::isOpen(), 404);
+        $documents = app(ApplicableLegalDocuments::class)->current();
+        abort_unless($documents['privacy'] !== null && $documents['terms'] !== null, 404);
 
         return [
             'privacy_consent' => ['accepted'],
             'terms_consent' => ['accepted'],
-            'privacy_version' => ['required', Rule::in([$documents->policyVersion()])],
-            'privacy_hash' => ['required', Rule::in([$documents->policyHash()])],
-            'terms_version' => ['required', Rule::in([$documents->termsVersion()])],
-            'terms_hash' => ['required', Rule::in([$documents->termsHash()])],
+            'privacy_document_id' => ['required', Rule::in([$documents['privacy']->id])],
+            'terms_document_id' => ['required', Rule::in([$documents['terms']->id])],
         ];
     }
 }

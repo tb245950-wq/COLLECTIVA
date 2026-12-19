@@ -12,11 +12,13 @@ use App\Services\RegistrationAvailability;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
 it('shows competition cards without exposing availability diagnostics to participants', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create(['name' => 'PLAI COLLECTIVA 2027', 'year' => 2027]);
     Competition::factory()->create([
         'event_id' => $event->id,
@@ -44,6 +46,7 @@ it('shows competition cards without exposing availability diagnostics to partici
 
 it('renders approved roster sizes and starts a registration when availability permits', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create(['name' => 'PLAI COLLECTIVA 2027', 'year' => 2027]);
     $rosters = [
         ['PLAI FLAGHUNT', 'plai-flaghunt', 2, 2, 0, '2 peserta'],
@@ -94,6 +97,7 @@ it('renders approved roster sizes and starts a registration when availability pe
 
 it('renders the configured clash roster rather than a fixed label', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     Competition::factory()->create(['event_id' => $event->id, 'slug' => 'plai-clash', 'status' => CompetitionStatus::Published,
         'minimum_members' => 4, 'maximum_members' => 4, 'substitute_limit' => 2, 'substitutes_required' => false]);
@@ -103,6 +107,7 @@ it('renders the configured clash roster rather than a fixed label', function ():
 
 it('opens the chosen competition wizard after school consent', function (string $slug): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create(['year' => 2027]);
     $competition = Competition::factory()->create(['event_id' => $event->id, 'slug' => $slug, 'status' => CompetitionStatus::Published]);
     $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')
@@ -122,6 +127,7 @@ it('opens the chosen competition wizard after school consent', function (string 
 
 it('uses the participant dashboard title and an edition name only once', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     Event::factory()->published()->create(['name' => 'PLAI COLLECTIVA 2027', 'year' => 2027]);
 
     $this->actingAs($participant)->get('/participant-v2')

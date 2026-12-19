@@ -41,7 +41,6 @@ class AdminPanelProvider extends PanelProvider
             ->font('Plus Jakarta Sans', url: asset('fonts/collectiva/filament.css'))
             ->defaultThemeMode(ThemeMode::Light)
             ->themeSwitcher()
-            ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('components.synthetic-uat-banner')->render())
             ->renderHook(PanelsRenderHook::HEAD_START, fn (): string => view('filament.participant.appearance-bridge')->render())
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('components.favicon')->render())
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): string => view('filament.panel-theme')->render())

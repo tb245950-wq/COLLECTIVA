@@ -1,21 +1,18 @@
 <?php
 
+use App\Models\LegalDocumentVersion;
 use App\Models\ParticipantConsent;
 use App\Models\TermsAcceptance;
 use App\Models\User;
 use App\Support\LegalDocument;
-use App\Support\RegistrationLaunchGate;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('publishes the complete supplied draft documents without declaring approval', function (): void {
-    config([
-        'collectiva.registration_launch.privacy_policy_approved' => false,
-        'collectiva.registration_launch.terms_approved' => false,
-    ]);
-
     $this->get('/privacy-policy')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('public/Privacy')
         ->where('document.approved', false)
@@ -47,14 +44,20 @@ it('strips raw HTML and unsafe links from approved markdown', function (): void 
         ->and($document['sections'][0]['html'])->not->toContain('<script', 'href="javascript:');
 });
 
-it('refuses altered private text when version 1.0 is claimed', function (): void {
-    config([
-        'collectiva.registration_launch.privacy_policy_version' => '1.0',
-        'collectiva.registration_launch.privacy_policy_approved' => true,
-    ]);
-
-    expect(app(RegistrationLaunchGate::class)->policyText())->toBeNull()
-        ->and(app(RegistrationLaunchGate::class)->accountCreationAllowed())->toBeFalse();
+it('refuses alteration of a published legal version', function (): void {
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $document = LegalDocumentVersion::query()->where('type', 'privacy')->firstOrFail();
+    $document->effective_date = now('Asia/Jakarta')->toDateString();
+    $document->save();
+    $document->publish($admin);
+    DB::statement('SAVEPOINT legal_document_test');
+    try {
+        DB::table('legal_document_versions')->where('id', $document->id)->update(['content' => 'altered']);
+        $this->fail('Published document was altered');
+    } catch (QueryException) {
+        DB::statement('ROLLBACK TO SAVEPOINT legal_document_test');
+    }
+    expect($document->fresh()->content)->not->toBe('altered');
 });
 
 it('preserves historical acceptance without accepting a new version automatically', function (): void {

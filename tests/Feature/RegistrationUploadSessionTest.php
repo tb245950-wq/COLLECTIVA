@@ -12,17 +12,18 @@ use App\Models\RegistrationUploadSession;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
 use App\Services\RegistrationAvailability;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Mockery;
+use Tests\Support\LegalFixtures;
 use Tests\Support\SyntheticPdf;
 use Tests\TestCase;
 
 class RegistrationUploadSessionTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     protected function setUp(): void
     {
@@ -157,6 +158,7 @@ class RegistrationUploadSessionTest extends TestCase
         $contents = $this->pdfBytes(1024);
         $sessionId = $this->createUploadSession($owner, $registration, $requirement, $contents)->json('id');
         $other = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($other);
 
         $this->actingAs($other)->getJson(route('participant.registrations.uploads.show', [$registration, $sessionId]))->assertNotFound();
         $this->assertChunk($other, $registration, $sessionId, 0, $contents)->assertNotFound();
@@ -229,6 +231,7 @@ class RegistrationUploadSessionTest extends TestCase
     private function fixture(): array
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($user);
         $registration = Registration::factory()->create(['user_id' => $user->id]);
         $requirement = CompetitionRequirement::factory()->create([
             'competition_id' => $registration->competition_id,

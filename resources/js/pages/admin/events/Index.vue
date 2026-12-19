@@ -17,7 +17,6 @@ type EventRow = {
     end_at: string | null;
     status: string;
     published_at: string | null;
-    registration_privacy_approved: boolean;
     competitions_count: number;
 };
 const props = defineProps<{
@@ -51,14 +50,11 @@ function edit(row: EventRow) {
 }
 const pendingAction = ref<{
     row: EventRow;
-    action: 'publish' | 'unpublish' | 'approve-registration-privacy';
+    action: 'publish' | 'unpublish';
 } | null>(null);
 const actionForm = useForm({});
 function publish(row: EventRow, action: 'publish' | 'unpublish'): void {
     pendingAction.value = { row, action };
-}
-function approveRegistrationPrivacy(row: EventRow): void {
-    pendingAction.value = { row, action: 'approve-registration-privacy' };
 }
 function confirmAction(): void {
     if (!pendingAction.value) return;
@@ -174,14 +170,6 @@ const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
                         }}
                         · {{ event.competitions_count }} perlombaan
                     </p>
-                    <p class="mt-1 text-sm">
-                        Kebijakan pendaftaran:
-                        {{
-                            event.registration_privacy_approved
-                                ? 'disahkan'
-                                : 'belum disahkan'
-                        }}
-                    </p>
                 </div>
                 <div class="flex gap-2">
                     <button
@@ -196,17 +184,6 @@ const input = 'min-h-11 w-full border-2 border-brand-ink bg-white px-3';
                         @click="publish(event, 'unpublish')"
                     >
                         Kembalikan ke draf
-                    </button>
-                    <button
-                        v-if="
-                            event.year === 2027 &&
-                            event.status === 'published' &&
-                            !event.registration_privacy_approved
-                        "
-                        class="min-h-11 border-2 border-brand-ink bg-brand-gold px-3 font-bold"
-                        @click="approveRegistrationPrivacy(event)"
-                    >
-                        Catat kesiapan kebijakan
                     </button>
                 </div>
             </div>

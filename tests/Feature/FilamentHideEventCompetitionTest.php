@@ -17,6 +17,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -25,6 +26,7 @@ it('hides a used competition while preserving registrations and documents', func
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id, 'status' => CompetitionStatus::Published, 'registration_enabled' => true]);
     $registration = Registration::factory()->create(['competition_id' => $competition->id]);
+    LegalFixtures::accept($registration->user);
     $document = RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id]);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 
@@ -50,6 +52,7 @@ it('archives a used event without removing records and restores it only as a dra
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id, 'status' => CompetitionStatus::Published, 'registration_enabled' => true]);
     $registration = Registration::factory()->create(['competition_id' => $competition->id]);
+    LegalFixtures::accept($registration->user);
     $document = RegistrationDocument::factory()->create(['registration_id' => $registration->id, 'competition_id' => $competition->id]);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 

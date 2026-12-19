@@ -2,8 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\AccountRegistrationSetting;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -13,19 +14,14 @@ use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     #[TestWith([true])]
     #[TestWith([false])]
     public function test_login_screen_shares_the_current_account_registration_setting(bool $enabled): void
     {
-        $features = array_diff(config('fortify.features'), [Features::registration()]);
-
-        if ($enabled) {
-            $features[] = Features::registration();
-        }
-
-        config(['fortify.features' => array_values($features)]);
+        $admin = User::factory()->admin()->withTwoFactor()->create();
+        AccountRegistrationSetting::setOpen($admin, $enabled);
 
         $this->get(route('login'))
             ->assertOk()

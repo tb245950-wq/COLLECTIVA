@@ -12,11 +12,12 @@ use App\Models\RegistrationMember;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
 use App\Support\RegistrationChecklist;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\LegalFixtures;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('adds the approved individual requirements without changing historical registrations', function (): void {
     $event = Event::factory()->create(['year' => 2027, 'slug' => 'plai-collectiva-2027']);
@@ -78,6 +79,7 @@ it('blocks submission until the individual photo and student card are present', 
         'is_required' => true, 'allowed_mime_types' => ['application/pdf'], 'maximum_file_size_kb' => 20480,
     ]);
     $user = User::factory()->create();
+    LegalFixtures::accept($user);
     $registration = Registration::factory()->create([
         'competition_id' => $competition->id, 'user_id' => $user->id,
         'team_name' => 'Tim Uji', 'school_name' => 'Sekolah Contoh', 'province' => 'Daerah Istimewa Yogyakarta',

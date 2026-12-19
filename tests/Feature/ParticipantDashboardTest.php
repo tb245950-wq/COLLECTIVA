@@ -13,6 +13,7 @@ use App\Models\Timeline;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class ParticipantDashboardTest extends TestCase
@@ -33,7 +34,10 @@ class ParticipantDashboardTest extends TestCase
     public function test_dashboard_summary_and_recent_registrations_are_limited_to_the_owner_across_editions(): void
     {
         $participant = User::factory()->create();
+
+        LegalFixtures::accept($participant);
         $other = User::factory()->create();
+        LegalFixtures::accept($other);
         $reviewer = User::factory()->admin()->create();
         Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Draft]);
         Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Submitted, 'submitted_at' => now()]);
@@ -76,6 +80,8 @@ class ParticipantDashboardTest extends TestCase
     {
         $participant = User::factory()->create();
 
+        LegalFixtures::accept($participant);
+
         $this->actingAs($participant)
             ->get(route('dashboard'))
             ->assertOk()
@@ -95,6 +101,8 @@ class ParticipantDashboardTest extends TestCase
     public function test_dashboard_shows_only_upcoming_public_schedules_and_reached_announcements_for_latest_public_event(): void
     {
         $participant = User::factory()->create();
+
+        LegalFixtures::accept($participant);
         $older = Event::factory()->published()->create(['year' => 2025]);
         $event = Event::factory()->published()->create(['year' => 2026]);
         $visibleCompetition = Competition::factory()->create([
@@ -177,6 +185,8 @@ class ParticipantDashboardTest extends TestCase
     public function test_dashboard_revision_feedback_is_limited_to_revision_required_registrations(): void
     {
         $participant = User::factory()->create();
+
+        LegalFixtures::accept($participant);
         $reviewer = User::factory()->admin()->create();
         Registration::factory()->create([
             'user_id' => $participant->id,

@@ -4,12 +4,12 @@ use App\Enums\CompetitionStatus;
 use App\Enums\EventStatus;
 use App\Models\Competition;
 use App\Models\Event;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Inertia\Testing\AssertableInertia as Assert;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
-it('shows the welcome announcement only for an explicitly approved future opening', function (): void {
+it('shows the welcome announcement automatically for a future opening', function (): void {
     $event = Event::factory()->published()->create(['year' => 2027]);
     Competition::factory()->create([
         'event_id' => $event->id,
@@ -18,19 +18,15 @@ it('shows the welcome announcement only for an explicitly approved future openin
         'registration_closes_at' => now()->addDays(20),
     ]);
 
-    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('welcomeAnnouncement.show', false));
-
-    config(['collectiva.welcome_announcement_state' => 'upcoming']);
     $this->get('/')->assertInertia(fn (Assert $page) => $page
         ->where('welcomeAnnouncement.show', true)
         ->where('registration.available', false));
 
     $this->travel(2)->days();
-    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('welcomeAnnouncement.show', false));
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('welcomeAnnouncement.show', true));
 });
 
 it('never announces a draft event or an already closed registration window', function (): void {
-    config(['collectiva.welcome_announcement_state' => 'upcoming']);
     $event = Event::factory()->create(['year' => 2027]);
     Competition::factory()->create([
         'event_id' => $event->id,
@@ -45,8 +41,7 @@ it('never announces a draft event or an already closed registration window', fun
     $this->get('/')->assertInertia(fn (Assert $page) => $page->where('welcomeAnnouncement.show', false));
 });
 
-it('announces an operator-declared prelaunch after opening while registration remains inactive', function (): void {
-    config(['collectiva.welcome_announcement_state' => 'prelaunch']);
+it('announces an prelaunch automatically after opening while registration remains inactive', function (): void {
     $event = Event::factory()->published()->create(['year' => 2027, 'end_at' => now()->addMonth()]);
     $competition = Competition::factory()->create([
         'event_id' => $event->id,

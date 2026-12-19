@@ -7,8 +7,6 @@ use App\Models\AdminAudit;
 use App\Models\Competition;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
-use App\Support\LocalSyntheticRegistration;
-use App\Support\RegistrationLaunchGate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -16,19 +14,15 @@ class SetRegistrationActivation
 {
     public function __construct(
         private RegistrationAvailability $availability,
-        private RegistrationLaunchGate $gate,
-        private LocalSyntheticRegistration $synthetic,
     ) {}
 
     public function activate(User $actor, Competition $competition): void
     {
         Gate::forUser($actor)->authorize('update', $competition);
-        abort_if($this->synthetic->enabled() || ! $this->gate->accountCreationAllowed(), 422, 'Gerbang kebijakan pendaftaran belum lengkap.');
 
         DB::transaction(function () use ($actor, $competition): void {
             $locked = Competition::query()->with('event')->lockForUpdate()->findOrFail($competition->id);
             abort_unless($locked->event?->year === 2027, 422, 'Aktivasi ini hanya berlaku untuk edisi 2027.');
-            abort_unless($locked->event->registration_privacy_approved, 422, 'Setujui kesiapan privasi edisi pada detail Edisi Acara terlebih dahulu.');
             abort_unless($locked->status === CompetitionStatus::Published, 422, 'Publikasikan informasi kompetisi terlebih dahulu.');
             abort_if($locked->registration_enabled, 422, 'Pendaftaran kompetisi sudah aktif.');
             $locked->registration_enabled = true;

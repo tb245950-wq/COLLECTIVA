@@ -12,11 +12,12 @@ use App\Models\RegistrationMember;
 use App\Models\User;
 use App\Services\RegistrationAvailability;
 use App\Support\CompetitionWizardRules;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\LegalFixtures;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 /** @return array{Registration, RegistrationDocument} */
 function wizardSubmissionFixture(string $slug, int $mainCount, int $substitutes = 0): array
@@ -29,6 +30,7 @@ function wizardSubmissionFixture(string $slug, int $mainCount, int $substitutes 
         'maximum_members_includes_leader' => true, 'teacher_advisor_required' => true, 'substitutes_required' => false,
         'game_id_required' => $slug === 'plai-clash', 'server_zone_id_required' => $slug === 'plai-clash']);
     $owner = User::factory()->create();
+    LegalFixtures::accept($owner);
     $registration = Registration::factory()->create(['competition_id' => $competition->id, 'user_id' => $owner->id,
         'team_name' => 'Tim Uji', 'school_name' => 'SMA Uji', 'province' => 'Daerah Istimewa Yogyakarta',
         'regency_city' => 'Kota Yogyakarta', 'contact_phone' => '081234567890',

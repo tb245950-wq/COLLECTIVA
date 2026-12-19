@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Auth;
 
 use App\Enums\UserRole;
 use App\Http\Requests\Auth\StartOauthRegistrationRequest;
+use App\Models\AccountRegistrationSetting;
 use App\Models\OauthIdentity;
 use App\Models\ParticipantConsent;
 use App\Models\TermsAcceptance;
 use App\Models\User;
 use App\Support\ApplicableLegalDocuments;
 use App\Support\AuthenticatedDestination;
-use App\Support\RegistrationLaunchGate;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -54,18 +54,16 @@ class OauthController
         return Inertia::location($this->driver($provider)->redirect()->getTargetUrl());
     }
 
-    public function registerRedirect(StartOauthRegistrationRequest $request, string $provider, RegistrationLaunchGate $launchGate): Response
+    public function registerRedirect(StartOauthRegistrationRequest $request, string $provider): Response
     {
         abort_unless(in_array($provider, self::PROVIDERS, true), 404);
-        abort_unless($request->user() === null && $launchGate->accountCreationAllowed(), 404);
+        abort_unless($request->user() === null && AccountRegistrationSetting::isOpen(), 404);
         $this->assertConfigured($request, $provider);
         $request->session()->put('oauth_intent', 'register');
         $request->session()->put('oauth_provider', $provider);
         $request->session()->put('oauth_user_id', null);
-        $request->session()->put('oauth_consent_version', $launchGate->policyVersion());
-        $request->session()->put('oauth_consent_hash', $launchGate->policyHash());
-        $request->session()->put('oauth_terms_version', $launchGate->termsVersion());
-        $request->session()->put('oauth_terms_hash', $launchGate->termsHash());
+        $request->session()->put('oauth_privacy_document_id', (int) $request->validated('privacy_document_id'));
+        $request->session()->put('oauth_terms_document_id', (int) $request->validated('terms_document_id'));
 
         return Inertia::location($this->driver($provider)->redirect()->getTargetUrl());
     }
@@ -77,10 +75,8 @@ class OauthController
         $intent = $request->session()->pull('oauth_intent');
         $startedProvider = $request->session()->pull('oauth_provider');
         $startedUserId = $request->session()->pull('oauth_user_id');
-        $consentVersion = $request->session()->pull('oauth_consent_version');
-        $consentHash = $request->session()->pull('oauth_consent_hash');
-        $termsVersion = $request->session()->pull('oauth_terms_version');
-        $submittedTermsHash = $request->session()->pull('oauth_terms_hash');
+        $privacyId = $request->session()->pull('oauth_privacy_document_id');
+        $termsId = $request->session()->pull('oauth_terms_document_id');
         if ($startedProvider !== $provider || ! in_array($intent, ['login', 'link', 'register'], true)
             || (in_array($intent, ['login', 'register'], true) && $request->user() !== null)
             || ($intent === 'link' && ($request->user() === null || $request->user()->id !== $startedUserId))) {
@@ -118,11 +114,9 @@ class OauthController
             if ($intent === 'link') {
                 $user = $request->user();
                 abort_unless($user?->hasRole(UserRole::Participant) && $user->hasVerifiedEmail(), 403);
-                if (config('collectiva.registration_launch.reacceptance_enforced') === true) {
-                    $missing = app(ApplicableLegalDocuments::class)->missing($user);
-                    if ($missing['privacy'] || $missing['terms']) {
-                        return to_route('legal.acceptance.show');
-                    }
+                $missing = app(ApplicableLegalDocuments::class)->missing($user);
+                if ($missing['privacy'] || $missing['terms']) {
+                    return to_route('legal.acceptance.show');
                 }
                 DB::transaction(function () use ($provider, $providerId, $user): void {
                     if (OauthIdentity::query()->where('provider', $provider)->where('provider_user_id', $providerId)->exists()
@@ -145,20 +139,16 @@ class OauthController
                 if ($email === null || ! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255 || ! $verifiedEmail) {
                     return to_route('login')->withErrors(['oauth' => 'Penyedia tidak memberikan alamat email terverifikasi. Gunakan email biasa atau perbarui pengaturan penyedia.']);
                 }
-                $launchGate = app(RegistrationLaunchGate::class);
-                $policyHash = $launchGate->policyHash();
-                $termsHash = $launchGate->termsHash();
-                if ($intent !== 'register' || ! $launchGate->accountCreationAllowed()
-                    || ! is_string($consentVersion) || ! hash_equals($launchGate->policyVersion(), $consentVersion)
-                    || ! is_string($consentHash) || $policyHash === null || ! hash_equals($policyHash, $consentHash)
-                    || ! is_string($termsVersion) || ! hash_equals($launchGate->termsVersion(), $termsVersion)
-                    || ! is_string($submittedTermsHash) || $termsHash === null || ! hash_equals($termsHash, $submittedTermsHash)) {
-                    return to_route('login')->withErrors(['oauth' => 'Pembuatan akun belum dibuka.']);
+                $documents = app(ApplicableLegalDocuments::class)->current();
+                if ($intent !== 'register' || ! AccountRegistrationSetting::isOpen()
+                    || $documents['privacy'] === null || $documents['terms'] === null
+                    || $privacyId !== $documents['privacy']->id || $termsId !== $documents['terms']->id) {
+                    return to_route('login')->withErrors(['oauth' => 'Pembuatan akun belum dibuka atau dokumen telah berubah.']);
                 }
                 if (User::query()->where('email', $email)->exists()) {
                     return to_route('login')->withErrors(['oauth' => 'Alamat email sudah digunakan. Masuk ke akun tersebut, lalu hubungkan penyedia dari pengaturan akun.']);
                 }
-                $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $consentVersion, $termsVersion, $policyHash, $termsHash): User {
+                $user = DB::transaction(function () use ($provider, $providerId, $profile, $email, $documents): User {
                     $created = User::create([
                         'name' => Str::limit(trim((string) ($profile->getName() ?: $profile->getNickname() ?: 'Peserta')), 255, ''),
                         'email' => $email,
@@ -168,8 +158,8 @@ class OauthController
                     $created->email_verified_at = Carbon::now();
                     $created->save();
                     OauthIdentity::create(['user_id' => $created->id, 'provider' => $provider, 'provider_user_id' => $providerId]);
-                    ParticipantConsent::create(['user_id' => $created->id, 'privacy_policy_version' => $consentVersion, 'content_sha256' => $policyHash, 'accepted_at' => Carbon::now()]);
-                    TermsAcceptance::create(['user_id' => $created->id, 'terms_version' => $termsVersion, 'content_sha256' => $termsHash, 'accepted_at' => Carbon::now()]);
+                    ParticipantConsent::create(['user_id' => $created->id, 'privacy_policy_version' => $documents['privacy']->version, 'legal_document_version_id' => $documents['privacy']->id, 'content_sha256' => hash('sha256', $documents['privacy']->content), 'accepted_at' => Carbon::now()]);
+                    TermsAcceptance::create(['user_id' => $created->id, 'terms_version' => $documents['terms']->version, 'legal_document_version_id' => $documents['terms']->id, 'content_sha256' => hash('sha256', $documents['terms']->content), 'accepted_at' => Carbon::now()]);
 
                     return $created;
                 });

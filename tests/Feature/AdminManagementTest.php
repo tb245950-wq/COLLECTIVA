@@ -13,15 +13,16 @@ use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\User;
 use App\Notifications\RegistrationStatusChangedNotification;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class AdminManagementTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     public function test_admin_routes_require_role_and_confirmed_two_factor(): void
     {
@@ -112,6 +113,7 @@ class AdminManagementTest extends TestCase
 
     public function test_2027_school_delegation_requires_manual_document_acceptance_before_approval(): void
     {
+        LegalFixtures::publish();
         Notification::fake();
         Storage::fake('participant-private');
         $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);

@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources\EventResource\Pages;
 
-use App\Actions\Events\ApproveRegistrationPrivacy;
 use App\Actions\Events\ManageEvent;
 use App\Enums\EventStatus;
 use App\Filament\Admin\Resources\AdminViewRecord;
@@ -85,23 +84,6 @@ class ViewEvent extends AdminViewRecord
                     }
                     $this->event()->refresh();
                     Notification::make()->title('Edisi dipulihkan sebagai draf')->success()->send();
-                }),
-            Action::make('approveRegistrationPrivacy')
-                ->label('Setujui kesiapan privasi edisi')
-                ->requiresConfirmation()
-                ->authorize(fn (): bool => auth()->user()?->can('update', $this->getRecord()) === true)
-                ->visible(fn (): bool => $this->event()->year === 2027 && ! $this->event()->registration_privacy_approved)
-                ->action(function (): void {
-                    try {
-                        app(ApproveRegistrationPrivacy::class)->handle(auth()->user(), $this->event());
-                    } catch (HttpExceptionInterface $exception) {
-                        Notification::make()->title('Kesiapan privasi belum dapat dikonfirmasi')
-                            ->body($exception->getMessage())->danger()->send();
-
-                        return;
-                    }
-                    $this->event()->refresh();
-                    Notification::make()->title('Kesiapan privasi edisi dicatat')->success()->send();
                 }),
         ];
     }

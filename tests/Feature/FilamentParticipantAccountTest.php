@@ -6,6 +6,7 @@ use App\Filament\Participant\Pages\ProfilePage;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
+use App\Models\LegalDocumentVersion;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\RegistrationMember;
@@ -14,17 +15,19 @@ use App\Services\RegistrationAvailability;
 use App\Support\AuthenticatedDestination;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Support\LegalFixtures;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 it('shows only the available leader photo on the participant profile', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->published()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
     $registration = Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id]);
@@ -48,7 +51,9 @@ it('shows only the available leader photo on the participant profile', function 
     $this->actingAs($participant)->get('/participant-v2/profile')->assertOk()
         ->assertSee('src="'.$url.'"', false)->assertDontSee($memberUrl, false);
     $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
-    $this->actingAs(User::factory()->create())->get('/participant-v2/profile')->assertOk()->assertDontSee($url, false);
+    $other = User::factory()->create();
+    LegalFixtures::accept($other);
+    $this->actingAs($other)->get('/participant-v2/profile')->assertOk()->assertDontSee($url, false);
 
     $this->mock(RegistrationAvailability::class)->shouldReceive('forCompetition')->andReturn(['available' => true]);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
@@ -73,6 +78,7 @@ it('shows only the available leader photo on the participant profile', function 
 
 it('serves native participant account pages and denies other roles', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
 
     $this->get('/participant-v2/profile')->assertRedirect(route('login'));
@@ -84,7 +90,9 @@ it('serves native participant account pages and denies other roles', function ()
 
 it('updates only the signed-in participant profile through the native action', function (): void {
     $owner = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($owner);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
 
     Livewire::actingAs($owner)->test(ProfilePage::class)
@@ -104,6 +112,7 @@ it('updates only the signed-in participant profile through the native action', f
 it('invalidates email verification when the native profile action changes email', function (): void {
     Notification::fake();
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
 
     Livewire::actingAs($participant)->test(ProfilePage::class)
@@ -120,6 +129,7 @@ it('invalidates email verification when the native profile action changes email'
 
 it('requires the current password and preserves hashing on native password change', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now(), 'password' => 'old-secret']);
+    LegalFixtures::accept($participant);
     Filament::setCurrentPanel(Filament::getPanel('participant'));
 
     Livewire::actingAs($participant)->test(AccountSecurity::class)
@@ -135,10 +145,16 @@ it('requires the current password and preserves hashing on native password chang
 
 it('keeps legal enforcement and uses native account navigation without legacy destinations', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
-    config(['collectiva.registration_launch.reacceptance_enforced' => true]);
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    foreach (['privacy', 'terms'] as $type) {
+        $document = LegalDocumentVersion::query()->where('type', $type)->firstOrFail();
+        $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+        $document->save();
+        $document->publish($admin);
+    }
     $this->actingAs($participant)->get('/participant-v2/profile')->assertRedirect(route('legal.acceptance.show'));
 
-    config(['collectiva.registration_launch.reacceptance_enforced' => false]);
+    LegalFixtures::accept($participant);
     $this->actingAs($participant)->get('/participant-v2/account-settings')
         ->assertOk()->assertSee('/participant-v2/profile', false)->assertSee('/participant-v2/security', false)
         ->assertDontSee('/settings/profile', false)->assertDontSee('/settings/security', false);
@@ -157,6 +173,7 @@ it('retains the production account destination until cutover', function (): void
 
 it('manages participant two-factor enrollment through Fortify from the native page', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $this->actingAs($participant)->get('/participant-v2/security')
         ->assertOk()->assertSee(route('two-factor.enable'), false)
         ->assertDontSee('Kode pemulihan');
@@ -173,6 +190,7 @@ it('manages participant two-factor enrollment through Fortify from the native pa
 
 it('logs out from the shared Fortify endpoint used by the native user menu', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $this->actingAs($participant)->post(route('logout'))->assertRedirect(route('home'));
     $this->get('/participant-v2/profile')->assertRedirect(route('login'));
 });

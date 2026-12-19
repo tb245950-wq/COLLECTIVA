@@ -9,21 +9,26 @@ use App\Filament\Admin\Resources\RegistrationResource\Pages\ViewRegistration;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
+use App\Models\LegalDocumentVersion;
 use App\Models\Registration;
 use App\Models\RegistrationDocument;
 use App\Models\User;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
-uses(RefreshDatabase::class);
+uses(DatabaseTransactions::class);
 
 function schoolConsentFixture(): array
 {
     $admin = User::factory()->admin()->withTwoFactor()->create();
+    $sop = LegalDocumentVersion::query()->where('type', 'school_consent')->firstOrFail();
+    $sop->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+    $sop->save();
+    $sop->publish($admin);
     $event = Event::factory()->create(['year' => 2027]);
     $competition = Competition::factory()->create(['event_id' => $event->id, 'quota_policy' => 'unlimited', 'quota' => null]);
     $participant = User::factory()->create();

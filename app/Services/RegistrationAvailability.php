@@ -7,21 +7,12 @@ use App\Enums\EventStatus;
 use App\Enums\RequirementScope;
 use App\Enums\RequirementType;
 use App\Models\Competition;
-use App\Services\Documents\DocumentScanner;
-use App\Support\LocalSyntheticRegistration;
-use App\Support\RegistrationLaunchGate;
 
 class RegistrationAvailability
 {
-    public function __construct(private DocumentScanner $documentScanner, private RegistrationLaunchGate $launchGate, private LocalSyntheticRegistration $syntheticRegistration) {}
-
     /** @return array{available: bool, status: string, reason: ?string} */
     public function forCompetition(Competition $competition): array
     {
-        $synthetic = $this->syntheticRegistration->enabled();
-        if (! $this->launchGate->accountCreationAllowed()) {
-            return $this->unavailable('Kebijakan privasi, persetujuan peserta/wali, atau retensi data belum disahkan.');
-        }
         $event = $competition->event;
 
         if ($event?->officially_closed_at !== null) {
@@ -40,12 +31,8 @@ class RegistrationAvailability
             return $this->unavailable('Pendaftaran untuk perlombaan ini belum tersedia.');
         }
 
-        if (! $competition->registration_enabled && ! $synthetic) {
+        if (! $competition->registration_enabled) {
             return $this->unavailable('Pendaftaran website belum diaktifkan oleh penyelenggara.');
-        }
-
-        if (! $event->registration_privacy_approved && ! $synthetic) {
-            return $this->unavailable('Persetujuan privasi dan pemrosesan data peserta belum dikonfirmasi.');
         }
 
         if ($competition->registration_type === null) {
@@ -60,7 +47,7 @@ class RegistrationAvailability
             return $this->unavailable('Periode pendaftaran belum dikonfigurasi dengan benar.');
         }
 
-        if (! $competition->hasCompleteRegistrationConfiguration($synthetic)) {
+        if (! $competition->hasCompleteRegistrationConfiguration()) {
             return $this->unavailable('Format, ukuran tim, kapasitas, atau periode pendaftaran belum lengkap.');
         }
 
@@ -143,10 +130,6 @@ class RegistrationAvailability
             if (! $combined && ! $separate) {
                 return $this->unavailable('Grup alternatif dokumen belum dikonfigurasi lengkap.');
             }
-        }
-
-        if (! $this->documentScanner->isAvailable() && $requirements->contains(fn ($requirement): bool => $requirement->type === RequirementType::Document && $requirement->is_required)) {
-            return $this->unavailable('Pemeriksaan keamanan dokumen belum tersedia. Pendaftaran menunggu kesiapan pemindai malware.');
         }
 
         if ($competition->registration_opens_at->isFuture()) {

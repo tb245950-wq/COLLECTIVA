@@ -40,7 +40,6 @@
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
-        <x-synthetic-uat-banner />
         <x-inertia::app />
     </body>
 </html>

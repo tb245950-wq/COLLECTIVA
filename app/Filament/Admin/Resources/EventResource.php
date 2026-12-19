@@ -57,7 +57,6 @@ class EventResource extends AdminReadOnlyResource
                 TextEntry::make('start_at')->label('Mulai')->dateTime('d M Y H:i', 'Asia/Jakarta'),
                 TextEntry::make('end_at')->label('Selesai')->dateTime('d M Y H:i', 'Asia/Jakarta'),
                 TextEntry::make('officially_closed_at')->label('Penutupan resmi')->dateTime('d M Y H:i', 'Asia/Jakarta'),
-                TextEntry::make('registration_privacy_approved')->label('Kesiapan privasi')->formatStateUsing(fn (bool $state): string => $state ? 'Ya' : 'Tidak'),
             ])->columns(2),
         ]);
     }
