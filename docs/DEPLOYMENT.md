@@ -1,44 +1,49 @@
-# Manual production deployment
+# Manual Docker deployment
 
-Campus DevOps operates the existing Ubuntu server. This repository does not deploy automatically. Deploy only an approved `main` revision after local quality checks, image vulnerability review, an isolated restore rehearsal, capacity and network checks, and authorization. New installations default account registration to open; published legal documents remain required before signup. The current unresolved image HIGH and CRITICAL findings require institutional security review; this guide does not approve exceptions.
+Run from the COLLECTIVA project directory. Compose has six services: `app` runs Nginx and PHP-FPM together; `database`, `redis`, `clamav`, `queue`, and `scheduler` are separate. App, queue, and scheduler use the same built image. There are no published host ports; campus DevOps supplies ingress, DNS, and HTTPS. Minimum recommended capacity is 4 vCPU and 8 GB RAM; 8 vCPU, 16 GB RAM and 100–200 GB SSD/NVMe are preferable. These are starting points, not a concurrency guarantee.
 
-## Prerequisites and initial configuration
+## Configuration and first deployment
 
-Install Docker Engine and Compose on the approved host under campus policy. Confirm the target and ownership of existing services, available disk and memory, the `172.30.10.0/24` and `172.30.20.0/24` networks, and access to the internal Nginx service with campus infrastructure owners. Do not change DNS, TLS, or the external proxy as part of this procedure. The Compose file publishes no host ports.
+- Protect `./shared/.env` and `./shared/secrets/{postgres-password,app-password}`; keep backups in `./backups/`. Copy `.env.production.example` only for a new configuration. Preserve the existing APP_KEY, SMTP/OAuth credentials and database passwords on updates. `DB_DATABASE=collectiva`, `DB_USERNAME=collectiva_app`, and DB_PASSWORD must match `app-password`. The separate `postgres-password` is for bootstrap administration. The role initialization script runs only on a new empty PostgreSQL volume.
+- PostgreSQL uses the externally provisioned `collectiva_postgres-data` named volume, so Compose cannot silently create it. Redis, ClamAV signatures and application/private storage remain in `./data/redis`, `./data/clamav`, and `./data/storage`. Give only the relevant service access; app storage must be writable by UID/GID 33. Do not recursively change the repository owner. Preserve the existing storage tree and its permissions.
+- Configure campus ingress to reach the app's private port 8080 without publishing host ports. Ingress must strip client-supplied forwarding headers and send its own verified scheme and client address. Nginx forwards to PHP-FPM on loopback; Laravel trusts only that loopback connection. Verify HTTPS detection, secure cookies and the exact Google OAuth callback through the actual ingress before opening service.
+- SMTP uses `smtp.gmail.com:587` with STARTTLS and certificate validation. `MAIL_PASSWORD` is the Google App Password; configure Google OAuth client credentials and `GOOGLE_OAUTH_REDIRECT_URI` in the protected environment. Never commit credentials.
 
-The canonical files are `Dockerfile` and `compose.yaml`. App, queue and scheduler use the single locally built `collectiva-app:manual` image. PostgreSQL, Redis, ClamAV, and application storage live under `./data/` relative to the project root. Protect the required `./shared/.env` and the two secret files under `./shared/secrets/`. Keep backups under `./backups/`. See [directory migration](DOCKER_DIRECTORY_MIGRATION.md) before moving an existing deployment. Start from `.env.production.example` only when creating a new environment; retain the existing production `APP_KEY`, database credentials, configuration and storage during updates. Match the application password and PostgreSQL app secret. The PostgreSQL initialization script applies only to a new empty data directory; never reinitialize an existing database. Confirm the existing database identity, storage ownership, restore procedure and host access before the first use of Compose on an existing server.
+For a new empty installation only, create `shared/secrets` and `data/{redis,clamav,storage}`, restrict the environment and secrets to the operator, and grant the respective service users access to their data directories. Prepare `shared/.env` and both secret files before starting. After confirming the database identity and volume target:
 
-## Update procedure
+```sh
+docker compose --env-file /dev/null config -q
+docker compose build app
+# For a verified new installation only:
+docker volume create collectiva_postgres-data
+docker compose up -d --wait database redis clamav
+docker compose run --rm --no-deps app php artisan migrate --force --no-interaction
+docker compose up -d --no-build --wait
+docker compose ps
+```
 
-1. Use a deployment lock and verify the host, working tree, approved revision and database identity. In the existing checkout, fetch and fast-forward `main` only after checking for local modifications:
+Create the initial admin interactively with `docker compose exec app php artisan app:create-admin`, verify the email and complete mandatory 2FA. An authorized administrator must review and publish the privacy policy, terms, and school-consent SOP through **Dokumen Legal** before they take effect. Drafts are not automatically approved or published. Account registration defaults open for new installations but still requires published privacy and terms; existing settings remain unchanged. Check event and competition data and configure registration through **Registrasi Akun**. Never use `migrate:fresh` or seed production.
+
+## Existing PostgreSQL bind mount
+
+The previous Compose used `./data/postgres`; the new named volume is a different empty storage target. **Do not start the new database until migration is planned and the actual production source has been verified** with `docker inspect`, including PG version, database identity, tablespaces and mount. Otherwise PostgreSQL may initialize a new empty database. Preserve the old directory and do not delete volumes.
+
+1. Coordinate ingress, app, queue, scheduler and every external writer. Back up PostgreSQL with `pg_dump` and archive private storage in the same quiesced window. Verify checksums and an isolated restore; record account, competition and document counts and database identity.
+2. Stop the old PostgreSQL cleanly and ensure no writers remain. For a same-major-version PostgreSQL 17 physical copy with no external tablespaces, create the intended named volume, verify its exact name and that it is empty, and copy the stopped data directory with ownership and permissions preserved. For example, after confirming the Compose project name is `collectiva` and the local volume driver is in use:
 
    ```sh
-   git status --short
-   git fetch origin main
-   git switch main
-   git pull --ff-only origin main
-   docker compose --env-file /dev/null config -q
-   python3 scripts/deployment/check-network-conflicts.py
+   docker volume create collectiva_postgres-data
+   docker volume inspect collectiva_postgres-data
+   # Confirm the inspected volume is empty and the old source is correct first.
+   volume_mount=$(docker volume inspect --format '{{ .Mountpoint }}' collectiva_postgres-data)
+   sudo rsync -aHAX --numeric-ids ./data/postgres/ "$volume_mount/"
    ```
 
-2. Establish a consistent backup window: enable maintenance, stop queue and scheduler, and coordinate all external database and file writers so neither database nor private files change. Take a PostgreSQL `pg_dump` and a private storage archive in that same quiesced window, using the approved campus backup procedure. Verify checksums and demonstrate restoration to isolated paths and a separate database; do not overwrite the live database or files. Stop if this cannot be established. Preserve the production environment and APP_KEY separately in protected backup storage.
-3. Record the existing image ID and tag it for rollback before rebuilding (`docker image inspect collectiva-app:manual`; `docker tag collectiva-app:manual collectiva-app:rollback`). Keep the previous source revision and its Compose/configuration files. Review all pending migrations and confirm compatibility with both versions and the existing database. Stop on destructive or unknown migrations.
-4. Build the image, scan it manually for HIGH and CRITICAL vulnerabilities, and obtain the required institutional decision before continuing. Never suppress findings or assume an exception is approved:
+   If the source version, tablespaces, ownership, volume driver or data identity is uncertain, use a reviewed logical restore to an isolated target instead; do not run this copy. Do not copy a live PostgreSQL data directory.
+3. Preserve APP_KEY, database secrets, SMTP/OAuth settings, Redis, signatures and private storage. Verify data and ownership, then start the new stack and compare the recorded identity, counts, documents and service health. Keep the old directory and backup until the new deployment is verified.
 
-   ```sh
-   docker compose --env-file /dev/null build app
-   trivy image --severity HIGH,CRITICAL --exit-code 1 collectiva-app:manual
-   ```
+## Manual update and rollback
 
-5. With writers still quiesced, apply only reviewed, authorized migrations using the newly built image and the existing app configuration. `docker compose --env-file /dev/null run --rm --no-deps app php artisan migrate --force` requires the existing healthy database and Redis; the entrypoint performs production preflight. Stop and investigate any error. Never use `migrate:fresh`, seed production, or reset the database.
-6. Update application services with `docker compose --env-file /dev/null up -d --no-build --no-deps app queue scheduler web`, verify `docker compose --env-file /dev/null ps`, then disable maintenance after health checks. Inspect logs and test the approved production URL, login, admin access, queue, scheduler, private document authorization, and scanner behavior with authorized non-destructive checks. Confirm the account registration setting matches the organizer’s intention.
+Fetch and fast-forward the approved main revision, confirm the working tree and running database identity, then quiesce writers and back up the database and private storage. Record the current image for rollback. Build `app`, scan the image for vulnerabilities and resolve findings under campus policy. Run reviewed migrations manually as above, then `docker compose up -d --no-build --wait` and `docker compose ps`. Migrations do not run on container restart. Check app, queue and scheduler logs, login/2FA, OAuth, email, private document authorization, upload and scanner behavior through the campus ingress. Requests are chunked at 5 MiB; Nginx and PHP accept 16 MiB requests and assembled files use private storage. Verify 200 MiB uploads and available temporary/disk space on the target.
 
-## Legal documents and account registration
-
-After the reviewed additive migrations have run, an authorized administrator with confirmed 2FA must review the privacy policy, terms, and school-consent SOP in **Dokumen Legal**. Enter the officially approved text, version and effective date, then publish each document only after its institutional approval is established. The imported drafts are not approvals and are not published automatically. Existing acceptance records remain in place; only matching version and content evidence can be linked to a published version.
-
-New installations default account registration to open. Existing databases retain their saved setting when upgraded; administrators can change it in **Registrasi Akun**. Signup still requires published privacy and terms documents. Verify the current documents and existing event, competition, registration-period and requirements data. Existing account login is independent of this setting. Verify SMTP delivery, the configured Google callback and document scanning on the relevant features. DevOps does not configure document paths, versions, dates or hashes in the environment.
-
-## Rollback
-
-Stop and assess if health or smoke tests fail. If the previous code is compatible with the current database and data, restore the previous approved source and Compose/configuration, retag the preserved rollback image as `collectiva-app:manual`, and recreate only app, queue, scheduler and web with `--no-build --no-deps`. Verify health and smoke tests. If migration or data compatibility is uncertain, keep maintenance in place and follow the campus incident procedure; database or private-file restoration requires a separately reviewed recovery plan. Never use `down -v`, prune volumes, or overwrite live data as an automatic rollback.
+For rollback, stop ingress and all writers first. If no writes occurred on the new database, restore the previous image and Compose configuration with the preserved old PostgreSQL bind and validate data and health. If writes occurred, back up the new database and private files and reconcile or restore them together before returning to the old deployment; do not silently switch to stale data. For failures, inspect `docker compose ps` and `docker compose logs app database redis clamav queue scheduler`; do not run `down -v` or prune volumes.

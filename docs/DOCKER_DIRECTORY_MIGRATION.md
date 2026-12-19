@@ -1,5 +1,7 @@
 # Migrasi direktori Docker production
 
+> Historical guide: the current Compose uses a PostgreSQL named volume, not `./data/postgres`. Follow the [current deployment guide](DEPLOYMENT.md) for bind-to-volume migration and rollback; do not use the PostgreSQL copy instructions below for the current Compose.
+
 Jalankan dari root project COLLECTIVA pada host production. Ini adalah panduan manual; jangan menjalankan `docker compose up` sebelum data dan konfigurasi lama tersedia di lokasi baru. Compose dapat membuat direktori PostgreSQL kosong dan menginisialisasi database baru jika sumber data salah atau tidak ada.
 
 1. Identifikasi deployment yang benar: catat project Compose, container, image, database dan mount aktual dengan `docker compose ps` pada direktori deployment lama dan `docker inspect` pada setiap container. Periksa sumber mount PostgreSQL, Redis, ClamAV, storage dan lokasi environment serta kedua secret; jangan mengasumsikan lokasi historis. Catat identitas database, jumlah akun, kompetisi, metadata dokumen dan contoh dokumen untuk pembandingan.

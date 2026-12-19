@@ -11,12 +11,7 @@ $app = require '/var/www/html/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 $trustedProxies = config('app.trusted_proxies');
-$expectedProxy = getenv('COLLECTIVA_WEB_IP');
-$dedicatedProxy = is_string($expectedProxy)
-    && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
-    && filter_var($expectedProxy, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false
-    && is_array($trustedProxies)
-    && $trustedProxies === [$expectedProxy];
+$dedicatedProxy = $trustedProxies === ['127.0.0.1'];
 $production = $app->environment('production');
 
 $checks = [

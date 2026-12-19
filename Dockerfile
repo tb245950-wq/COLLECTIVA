@@ -1,22 +1,22 @@
-FROM php:8.4-fpm@sha256:89598ce2b089ebe8dd3772f7188a2d47300145fbcea6578de2db96c8e8f026bb AS php-base
-
+FROM php:8.4-fpm-alpine@sha256:ff9e382560ae37f74671aacae0803d72bb60604a6b06e196be4adc3bf80a9b5c AS php-base
 RUN set -eux; \
-    apt-get update; \
-    apt-get upgrade -y; \
-    apt-get install -y --no-install-recommends ca-certificates ffmpeg libcurl4t64 libpq5 libonig5 libicu76 libzip5 poppler-utils libpq-dev libonig-dev libicu-dev libzip-dev; \
+    apk add --no-cache ca-certificates ffmpeg icu-libs libpq libzip nginx oniguruma poppler-utils; \
+    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev linux-headers oniguruma-dev postgresql-dev libzip-dev; \
     docker-php-ext-install -j2 pdo_pgsql mbstring pcntl opcache intl zip; \
     pecl install redis-6.3.0; \
     docker-php-ext-enable redis; \
-    apt-get purge -y --auto-remove $PHPIZE_DEPS curl linux-libc-dev libpq-dev libonig-dev libicu-dev libzip-dev; \
-    rm -rf /var/lib/apt/lists/* /tmp/pear
+    apk del --no-network .build-deps; \
+    rm -rf /tmp/pear; \
+    addgroup -g 33 collectiva; adduser -D -H -u 33 -G collectiva collectiva
+RUN apk add --no-cache icu-data-full
 COPY config/infra/php/php.ini /usr/local/etc/php/conf.d/collectiva.ini
 COPY config/infra/php/fpm.conf /usr/local/etc/php-fpm.d/zz-collectiva.conf
 
 FROM php-base AS builder
-RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache unzip
 COPY --from=composer:2@sha256:8de2184c6de224f4689e8f80ed5f5edaf0030b6b8b7839a22a2bcb6722ac87d0 /usr/bin/composer /usr/local/bin/composer
-COPY --from=node:24.24.0@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:24.24.0@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 WORKDIR /var/www/html
 COPY composer.json composer.lock package.json package-lock.json .npmrc ./
@@ -55,15 +55,16 @@ COPY --from=builder /var/www/html/resources ./resources
 COPY SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md ./SOP-PERSETUJUAN-DATA-ANAK-DAN-PENGUNDURAN-DIRI.md
 COPY --from=builder /var/www/html/routes ./routes
 COPY --from=builder /var/www/html/vendor ./vendor
+COPY config/infra/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY config/infra/nginx/default.conf /etc/nginx/http.d/default.conf
 COPY infra/docker/entrypoint.sh /usr/local/bin/collectiva-entrypoint
 COPY infra/docker/preflight.php /usr/local/bin/collectiva-preflight.php
-RUN set -eu; \
-    chmod 0555 /usr/local/bin/collectiva-entrypoint; \
-    chmod 0444 /usr/local/bin/collectiva-preflight.php; \
-    chmod -R a+rX public; \
-    mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /srv/collectiva/public; \
-    chown -R www-data:www-data storage bootstrap/cache /srv/collectiva/public; \
-    php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("redis") && extension_loaded("intl") ? 0 : 1);'
-USER www-data
+COPY infra/docker/serve.php /usr/local/bin/collectiva-serve.php
+RUN chmod 0555 /usr/local/bin/collectiva-entrypoint \
+    && chmod 0444 /usr/local/bin/collectiva-preflight.php /usr/local/bin/collectiva-serve.php \
+    && chmod -R a+rX public \
+    && mkdir -p storage/app/private/participant-documents storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R 33:33 storage bootstrap/cache
+USER 33:33
 ENTRYPOINT ["/usr/local/bin/collectiva-entrypoint"]
-CMD ["php-fpm", "-F"]
+CMD ["php", "/usr/local/bin/collectiva-serve.php"]

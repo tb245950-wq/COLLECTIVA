@@ -16,7 +16,7 @@ if result.returncode:
     sys.exit(result.stderr)
 configuration = json.loads(result.stdout)
 services = configuration["services"]
-expected = {"clamav", "database", "redis", "app", "queue", "scheduler", "web"}
+expected = {"clamav", "database", "redis", "app", "queue", "scheduler"}
 if set(services) != expected:
     sys.exit(f"Unexpected services: {set(services) ^ expected}")
 for name, service in services.items():
@@ -31,7 +31,6 @@ dependencies = {
     "app": {"clamav", "database", "redis"},
     "queue": {"app"},
     "scheduler": {"app"},
-    "web": {"app", "queue", "scheduler"},
 }
 for name, required in dependencies.items():
     actual = services[name].get("depends_on", {})
@@ -40,7 +39,7 @@ for name, required in dependencies.items():
 root = args.compose.resolve().parent
 mounts = {
     "clamav": (str(root / "data/clamav"), "/var/lib/clamav"),
-    "database": (str(root / "data/postgres"), "/var/lib/postgresql/data"),
+    "database": ("postgres-data", "/var/lib/postgresql/data"),
     "redis": (str(root / "data/redis"), "/data"),
     "app": (str(root / "data/storage"), "/var/www/html/storage"),
     "queue": (str(root / "data/storage"), "/var/www/html/storage"),
@@ -49,8 +48,8 @@ mounts = {
 for name, (source, target) in mounts.items():
     if not any(volume.get("source") == source and volume.get("target") == target for volume in services[name].get("volumes", [])):
         sys.exit(f"Persistent data mount missing on {name}")
-if any("storage" in volume.get("target", "") for volume in services["web"].get("volumes", [])):
-    sys.exit("Nginx must not mount application storage")
+if not any(volume.get("type") == "volume" and volume.get("target") == "/var/lib/postgresql/data" for volume in services["database"].get("volumes", [])):
+    sys.exit("PostgreSQL must use its named volume")
 for name in ("app", "queue", "scheduler"):
     image = services[name]["image"]
     if image != "collectiva-app:manual" or "build" not in services[name]:
@@ -62,16 +61,13 @@ for name, subnet in expected_networks.items():
         sys.exit(f"Unexpected {name} subnet")
 if not configuration["networks"]["backend"].get("internal"):
     sys.exit("Backend network must be internal")
-if set(services["web"]["networks"]) != {"frontend"}:
-    sys.exit("Nginx network membership changed")
 if set(services["database"]["networks"]) != {"backend"}:
     sys.exit("Database network membership changed")
-web_address = services["web"]["networks"]["frontend"]["ipv4_address"]
-app_environment = services["app"]["environment"]
-if web_address != "172.30.10.10" or app_environment.get("TRUSTED_PROXIES") != web_address or app_environment.get("COLLECTIVA_WEB_IP") != web_address:
-    sys.exit("Dedicated Nginx address and trusted proxy must match exactly")
-if services["web"].get("user") != "101:101" or services["web"].get("privileged"):
-    sys.exit("Nginx must use its non-root user")
+app_address = services["app"]["networks"]["frontend"]["ipv4_address"]
+if app_address != "172.30.10.10" or services["app"]["environment"].get("TRUSTED_PROXIES") != "127.0.0.1":
+    sys.exit("Nginx must forward requests to FPM over trusted loopback")
+if any(services[name].get("user") != "33:33" or not services[name].get("read_only") for name in ("app", "queue", "scheduler")):
+    sys.exit("Application services must remain non-root and read-only")
 if any(token in args.compose.read_text() for token in ("DOCKER_SUBNET", "APP_IMAGE_TAG", "${")):
     sys.exit("Obsolete Compose environment variable")
 print("Compose topology, subnet, port isolation and application image strategy validated")
