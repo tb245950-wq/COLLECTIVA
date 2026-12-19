@@ -7,6 +7,7 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -16,6 +17,7 @@ class ProfileUpdateTest extends TestCase
     public function test_profile_page_is_displayed()
     {
         $user = User::factory()->create();
+        LegalFixtures::accept($user);
 
         $response = $this
             ->actingAs($user)
@@ -28,6 +30,7 @@ class ProfileUpdateTest extends TestCase
     {
         Notification::fake();
         $user = User::factory()->create();
+        LegalFixtures::accept($user);
 
         $response = $this
             ->actingAs($user)
@@ -51,6 +54,7 @@ class ProfileUpdateTest extends TestCase
     public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()
     {
         $user = User::factory()->create();
+        LegalFixtures::accept($user);
 
         $this
             ->actingAs($user)
@@ -77,6 +81,7 @@ class ProfileUpdateTest extends TestCase
         User::factory()->create(['email' => 'taken@example.com']);
 
         $user = User::factory()->create();
+        LegalFixtures::accept($user);
 
         $response = $this
             ->actingAs($user)
@@ -94,6 +99,7 @@ class ProfileUpdateTest extends TestCase
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged()
     {
         $user = User::factory()->create();
+        LegalFixtures::accept($user);
 
         $response = $this
             ->actingAs($user)

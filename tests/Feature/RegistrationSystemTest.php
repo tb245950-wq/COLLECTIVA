@@ -14,6 +14,7 @@ use App\Services\RegistrationAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class RegistrationSystemTest extends TestCase
@@ -44,7 +45,9 @@ class RegistrationSystemTest extends TestCase
     public function test_participant_can_view_only_their_own_registration(): void
     {
         $owner = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($owner);
         $other = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($other);
         $registration = Registration::factory()->create(['user_id' => $owner->id]);
 
         $this->actingAs($owner)->get(route('participant.registrations.show', $registration))->assertOk();
@@ -54,6 +57,7 @@ class RegistrationSystemTest extends TestCase
     public function test_nested_document_routes_are_scoped_to_the_parent_registration(): void
     {
         $owner = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($owner);
         $parent = Registration::factory()->create(['user_id' => $owner->id]);
         $otherRegistration = Registration::factory()->create(['user_id' => $owner->id]);
         $document = RegistrationDocument::factory()->create(['registration_id' => $otherRegistration->id]);
@@ -67,7 +71,9 @@ class RegistrationSystemTest extends TestCase
     {
         Storage::fake('participant-private');
         $owner = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($owner);
         $other = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($other);
         $registration = Registration::factory()->create(['user_id' => $owner->id]);
         $document = RegistrationDocument::factory()->create([
             'registration_id' => $registration->id,
@@ -89,6 +95,7 @@ class RegistrationSystemTest extends TestCase
     {
         Storage::fake('participant-private');
         $owner = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($owner);
         $registration = Registration::factory()->create(['user_id' => $owner->id]);
         $document = RegistrationDocument::factory()->create([
             'registration_id' => $registration->id,
@@ -105,6 +112,7 @@ class RegistrationSystemTest extends TestCase
     public function test_submitted_registration_cannot_be_edited_by_its_owner(): void
     {
         $participant = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($participant);
         $registration = Registration::factory()->create([
             'user_id' => $participant->id,
             'status' => 'submitted',
@@ -134,6 +142,7 @@ class RegistrationSystemTest extends TestCase
         $this->assertStringContainsString('diaktifkan', mb_strtolower($availability['reason'] ?? ''));
 
         $participant = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($participant);
         $this->actingAs($participant)
             ->post(route('participant.registrations.store', $competition))
             ->assertSessionHasErrors('registration');
@@ -145,6 +154,7 @@ class RegistrationSystemTest extends TestCase
     {
         $competition = Competition::factory()->create();
         $participant = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($participant);
 
         $this->actingAs($participant)
             ->get(route('participant.registrations.start', $competition))
@@ -161,6 +171,7 @@ class RegistrationSystemTest extends TestCase
     public function test_submission_cannot_change_a_draft_when_competition_is_not_registerable(): void
     {
         $participant = User::factory()->create(['email_verified_at' => now()]);
+        LegalFixtures::accept($participant);
         $registration = Registration::factory()->create(['user_id' => $participant->id]);
 
         $this->actingAs($participant)
@@ -177,6 +188,7 @@ class RegistrationSystemTest extends TestCase
     public function test_owned_registration_detail_has_a_participant_visible_history_including_when_empty(): void
     {
         $user = User::factory()->create();
+        LegalFixtures::accept($user);
         $registration = Registration::factory()->create(['user_id' => $user->id]);
         $detail = route('participant.registrations.show', $registration);
 

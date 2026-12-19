@@ -22,7 +22,9 @@ it('refuses synchronization when the isolated test database marker is missing', 
     try {
         $this->artisan('app:sync-event-information', ['--apply' => true, '--plan' => $plan])->assertFailed();
     } finally {
-        DB::statement("COMMENT ON DATABASE plai_collectiva_test IS 'collectiva-isolated-test-v1'");
+        $nonce = getenv('PLAI_TEST_CLUSTER_NONCE') ?: '';
+        $marker = 'collectiva-isolated-test-v1'.($nonce !== '' ? ':'.$nonce : '');
+        DB::statement('COMMENT ON DATABASE plai_collectiva_test IS '.DB::getPdo()->quote($marker));
     }
 });
 

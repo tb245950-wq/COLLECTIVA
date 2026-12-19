@@ -10,6 +10,7 @@ use App\Models\Registration;
 use App\Models\User;
 use App\Services\Documents\DocumentScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -19,7 +20,9 @@ it('renders the private chunk upload page for its owner without a Livewire file 
     $this->app->instance(DocumentScanner::class, $scanner);
 
     $owner = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($owner);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     $event = Event::factory()->published()->create(['year' => 2026, 'registration_privacy_approved' => true]);
     $competition = Competition::factory()->create([
         'event_id' => $event->id,

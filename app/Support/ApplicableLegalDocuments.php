@@ -22,8 +22,8 @@ class ApplicableLegalDocuments
         $documents = $this->current();
 
         return [
-            'privacy' => $documents['privacy'] !== null && ! $this->accepted(ParticipantConsent::query(), $user, $documents['privacy'], 'privacy_policy_version'),
-            'terms' => $documents['terms'] !== null && ! $this->accepted(TermsAcceptance::query(), $user, $documents['terms'], 'terms_version'),
+            'privacy' => $documents['privacy'] === null || ! $this->accepted(ParticipantConsent::query(), $user, $documents['privacy'], 'privacy_policy_version'),
+            'terms' => $documents['terms'] === null || ! $this->accepted(TermsAcceptance::query(), $user, $documents['terms'], 'terms_version'),
         ];
     }
 

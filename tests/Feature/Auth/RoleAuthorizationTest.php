@@ -9,6 +9,7 @@ use App\Support\AuthenticatedDestination;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 use Tests\TestCase;
 
 class RoleAuthorizationTest extends TestCase
@@ -24,6 +25,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_verified_participant_can_open_only_participant_dashboard(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->actingAs($participant)->get(route('dashboard'))->assertOk();
         $this->actingAs($participant)->get(route('admin.dashboard'))->assertForbidden();
@@ -103,7 +105,9 @@ class RoleAuthorizationTest extends TestCase
     public function test_participant_cannot_view_another_users_registration(): void
     {
         $owner = User::factory()->create();
+        LegalFixtures::accept($owner);
         $otherParticipant = User::factory()->create();
+        LegalFixtures::accept($otherParticipant);
         $registration = Registration::factory()->create(['user_id' => $owner->id]);
 
         $this->assertTrue(Gate::forUser($owner)->allows('view', $registration));
@@ -131,6 +135,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_shared_auth_props_are_minimal_and_role_is_explicit(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->actingAs($participant)
             ->get(route('dashboard'))
@@ -155,6 +160,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_login_ignores_external_intended_redirects(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->withSession(['url.intended' => 'https://evil.example/phishing'])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
@@ -164,6 +170,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_login_ignores_admin_intended_destination_for_participants(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->withSession(['url.intended' => route('admin.dashboard', absolute: false)])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
@@ -173,6 +180,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_login_honors_an_authorized_intended_destination(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->withSession(['url.intended' => route('profile.edit', absolute: false)])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
@@ -182,6 +190,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_login_honors_own_filament_panel_but_rejects_other_panel(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->withSession(['url.intended' => route('filament.participant.pages.participant-dashboard', absolute: false)])
             ->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
@@ -197,6 +206,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_login_rejects_unsafe_intended_urls(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         foreach (['//evil.example/dashboard', 'https://evil.example/dashboard', '/admin-v2', '/participant-v2\\evil.example'] as $intended) {
             $this->withSession(['url.intended' => $intended])
@@ -211,6 +221,7 @@ class RoleAuthorizationTest extends TestCase
         config(['app.env' => 'production']);
 
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
         $admin = User::factory()->admin()->withTwoFactor()->create();
 
         $this->assertSame('/dashboard', AuthenticatedDestination::pathFor($participant));
@@ -224,6 +235,7 @@ class RoleAuthorizationTest extends TestCase
     public function test_public_navigation_shares_the_role_destination(): void
     {
         $participant = User::factory()->create();
+        LegalFixtures::accept($participant);
 
         $this->actingAs($participant)->get(route('home'))
             ->assertInertia(fn (Assert $page) => $page->where('auth.dashboardUrl', '/participant-v2'));

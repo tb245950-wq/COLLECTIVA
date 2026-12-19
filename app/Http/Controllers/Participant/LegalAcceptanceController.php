@@ -18,22 +18,24 @@ class LegalAcceptanceController
 {
     public function show(Request $request, ApplicableLegalDocuments $documents): Response|SymfonyResponse
     {
+        $current = $documents->current();
+        if ($current['privacy'] === null || $current['terms'] === null) {
+            return response()->view('errors.legal-unavailable', [], 423);
+        }
         $missing = $documents->missing($request->user());
         if (! $missing['privacy'] && ! $missing['terms']) {
             return AuthenticatedDestination::navigate($request, AuthenticatedDestination::pathFor($request->user()));
         }
 
-        $current = $documents->current();
-
         return Inertia::render('participant/LegalAcceptance', [
             'missing' => $missing,
             'versions' => [
-                'privacy' => $current['privacy']?->version,
-                'terms' => $current['terms']?->version,
+                'privacy' => $current['privacy']->version,
+                'terms' => $current['terms']->version,
             ],
             'documentIds' => [
-                'privacy' => $current['privacy']?->id,
-                'terms' => $current['terms']?->id,
+                'privacy' => $current['privacy']->id,
+                'terms' => $current['terms']->id,
             ],
         ]);
     }
@@ -41,12 +43,15 @@ class LegalAcceptanceController
     public function store(Request $request, ApplicableLegalDocuments $documents): SymfonyResponse
     {
         $user = $request->user();
+        $current = $documents->current();
+        if ($current['privacy'] === null || $current['terms'] === null) {
+            return response()->view('errors.legal-unavailable', [], 423);
+        }
         $missing = $documents->missing($user);
         if (! $missing['privacy'] && ! $missing['terms']) {
             return AuthenticatedDestination::navigate($request, AuthenticatedDestination::pathFor($request->user()));
         }
 
-        $current = $documents->current();
         Validator::make($request->all(), [
             'privacy_acknowledged' => [$missing['privacy'] ? 'accepted' : 'prohibited'],
             'terms_accepted' => [$missing['terms'] ? 'accepted' : 'prohibited'],
@@ -55,7 +60,7 @@ class LegalAcceptanceController
         ])->validate();
 
         DB::transaction(function () use ($user, $missing, $current): void {
-            if ($missing['privacy'] && $current['privacy'] !== null) {
+            if ($missing['privacy']) {
                 ParticipantConsent::query()->insertOrIgnore([
                     'user_id' => $user->id,
                     'privacy_policy_version' => $current['privacy']->version,
@@ -66,7 +71,7 @@ class LegalAcceptanceController
                     'updated_at' => now(),
                 ]);
             }
-            if ($missing['terms'] && $current['terms'] !== null) {
+            if ($missing['terms']) {
                 TermsAcceptance::query()->insertOrIgnore([
                     'user_id' => $user->id,
                     'terms_version' => $current['terms']->version,

@@ -10,6 +10,7 @@ use App\Services\RegistrationAvailability;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\LegalFixtures;
 use Tests\Support\SyntheticPdf;
 
 uses(RefreshDatabase::class);
@@ -20,7 +21,9 @@ beforeEach(function (): void {
 
 it('keeps private downloads behind ownership, confirmed admin two-factor, clean status, and relationship checks', function (): void {
     $owner = User::factory()->create();
+    LegalFixtures::accept($owner);
     $other = User::factory()->create();
+    LegalFixtures::accept($other);
     $admin = User::factory()->admin()->withTwoFactor()->create();
     $unconfirmedAdmin = User::factory()->admin()->create();
     $registration = Registration::factory()->create(['user_id' => $owner->id]);
@@ -60,7 +63,9 @@ it('keeps private downloads behind ownership, confirmed admin two-factor, clean 
 
 it('blocks document deletion outside owned draft or active revision and deletes the private file for an allowed draft', function (): void {
     $owner = User::factory()->create();
+    LegalFixtures::accept($owner);
     $other = User::factory()->create();
+    LegalFixtures::accept($other);
     $admin = User::factory()->admin()->withTwoFactor()->create();
     $registration = Registration::factory()->create(['user_id' => $owner->id]);
     $otherRegistration = Registration::factory()->create(['user_id' => $owner->id]);
@@ -92,6 +97,7 @@ it('blocks document deletion outside owned draft or active revision and deletes 
 
 it('rolls back document removal metadata when private file deletion fails', function (): void {
     $owner = User::factory()->create();
+    LegalFixtures::accept($owner);
     $registration = Registration::factory()->create(['user_id' => $owner->id]);
     $document = RegistrationDocument::factory()->create(['registration_id' => $registration->id]);
     $availability = Mockery::mock(RegistrationAvailability::class);

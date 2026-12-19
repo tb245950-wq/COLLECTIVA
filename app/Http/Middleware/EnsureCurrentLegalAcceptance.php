@@ -17,6 +17,10 @@ class EnsureCurrentLegalAcceptance
     {
         $user = $request->user();
         if ($user?->hasRole(UserRole::Participant)) {
+            $current = $this->documents->current();
+            if ($current['privacy'] === null || $current['terms'] === null) {
+                return response()->view('errors.legal-unavailable', [], 423);
+            }
             $missing = $this->documents->missing($user);
             if ($missing['privacy'] || $missing['terms']) {
                 return redirect()->route('legal.acceptance.show');

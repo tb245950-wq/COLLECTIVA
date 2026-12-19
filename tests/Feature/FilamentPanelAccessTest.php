@@ -17,6 +17,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
+use Tests\Support\LegalFixtures;
 
 uses(DatabaseTransactions::class);
 
@@ -43,6 +44,7 @@ it('routes unverified panel users to Fortify email verification before other pan
 
 it('denies cross-panel roles and requires confirmed admin two-factor authentication', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $unconfirmedAdmin = User::factory()->admin()->create(['email_verified_at' => now()]);
     $confirmedAdmin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
 
@@ -55,6 +57,7 @@ it('denies cross-panel roles and requires confirmed admin two-factor authenticat
 
 it('keeps the original dashboards available during migration', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
 
     $this->actingAs($participant)->get('/dashboard')->assertOk();
@@ -63,10 +66,12 @@ it('keeps the original dashboards available during migration', function (): void
 
 it('requires current legal acceptance on the participant panel', function (): void {
     $admin = User::factory()->admin()->withTwoFactor()->create();
-    $document = LegalDocumentVersion::query()->where('type', 'privacy')->firstOrFail();
-    $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
-    $document->save();
-    $document->publish($admin);
+    foreach (['privacy', 'terms'] as $type) {
+        $document = LegalDocumentVersion::query()->where('type', $type)->firstOrFail();
+        $document->effective_date = now('Asia/Jakarta')->subDay()->toDateString();
+        $document->save();
+        $document->publish($admin);
+    }
     $participant = User::factory()->create(['email_verified_at' => now()]);
 
     $this->actingAs($participant)->get('/participant-v2')->assertRedirect(route('legal.acceptance.show'));
@@ -74,6 +79,7 @@ it('requires current legal acceptance on the participant panel', function (): vo
 
 it('protects the Filament competition selection route without creating a registration', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
 
     $this->actingAs($participant)->get('/participant-v2/choose-competition')->assertOk();
@@ -83,7 +89,9 @@ it('protects the Filament competition selection route without creating a registr
 
 it('keeps participant Livewire dashboard data scoped to the signed-in user', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     $ownRegistration = Registration::factory()->create(['user_id' => $participant->id, 'team_name' => 'Tim Sendiri']);
     $otherRegistration = Registration::factory()->create(['user_id' => $other->id, 'team_name' => 'Tim Orang Lain']);
 
@@ -102,7 +110,9 @@ it('keeps participant Livewire dashboard data scoped to the signed-in user', fun
 
 it('enforces panel access and ownership on the native registration lists', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
     $ownRegistration = Registration::factory()->create(['user_id' => $participant->id]);
     $otherRegistration = Registration::factory()->create(['user_id' => $other->id]);
@@ -122,7 +132,9 @@ it('enforces panel access and ownership on the native registration lists', funct
 
 it('filters participant registrations by status without exposing another account', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     $reviewer = User::factory()->admin()->create();
     $approved = Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Approved, 'submitted_at' => now(), 'reviewed_by' => $reviewer->id, 'reviewed_at' => now()]);
     $draft = Registration::factory()->create(['user_id' => $participant->id, 'status' => RegistrationStatus::Draft]);
@@ -141,6 +153,7 @@ it('filters participant registrations by status without exposing another account
 
 it('protects every native admin management list with confirmed two-factor authentication', function (): void {
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $adminWithoutTwoFactor = User::factory()->admin()->create(['email_verified_at' => now()]);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
 
@@ -153,7 +166,9 @@ it('protects every native admin management list with confirmed two-factor authen
 
 it('enforces ownership on Filament registration detail routes', function (): void {
     $owner = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($owner);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
     $registration = Registration::factory()->create(['user_id' => $owner->id]);
 
@@ -172,7 +187,9 @@ it('enforces ownership on Filament registration detail routes', function (): voi
 
 it('allows a legacy draft to open in the Filament identity wizard but protects other records', function (): void {
     $owner = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($owner);
     $other = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($other);
     $registration = Registration::factory()->create(['user_id' => $owner->id]);
     RegistrationMember::factory()->leader()->create(['registration_id' => $registration->id, 'full_name' => 'Ketua Lama']);
 
@@ -187,6 +204,7 @@ it('allows a legacy draft to open in the Filament identity wizard but protects o
 
 it('opens the Filament wizard after submission only for a revision before its deadline', function (): void {
     $owner = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($owner);
     $competition = Competition::factory()->create(['revision_deadline_at' => now()->addHour()]);
     $registration = Registration::factory()->create([
         'user_id' => $owner->id,
@@ -212,6 +230,7 @@ it('opens the Filament wizard after submission only for a revision before its de
 
 it('does not expose internal rejection notes in the participant Filament detail', function (): void {
     $owner = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($owner);
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
     $registration = Registration::factory()->create([
         'user_id' => $owner->id,
@@ -231,6 +250,7 @@ it('does not expose internal rejection notes in the participant Filament detail'
 it('renders native admin detail pages without exposing them to participants', function (): void {
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
     $event = Event::factory()->create();
     $competition = Competition::factory()->create(['event_id' => $event->id]);
     $requirement = CompetitionRequirement::factory()->create(['competition_id' => $competition->id]);

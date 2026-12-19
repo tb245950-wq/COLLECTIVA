@@ -121,12 +121,19 @@ it('rejects a stale or manipulated document ID before recording acceptance', fun
     $this->assertDatabaseCount('terms_acceptances', 0);
 });
 
-it('does not demand acceptance of drafts or silently accept them', function (): void {
+it('blocks participant data processing and explains unavailable legal documents', function (): void {
     $this->travelTo(now()->subDay());
     $user = User::factory()->create();
-
-    $this->actingAs($user)->get('/dashboard')->assertOk();
-    $this->get('/legal/acceptance')->assertRedirect('/participant-v2');
+    $this->actingAs($user)->get('/dashboard')->assertStatus(423)->assertSee('Dokumen legal belum tersedia');
+    $this->get('/legal/acceptance')->assertStatus(423)->assertSee('Dokumen legal belum tersedia');
+    $this->post('/legal/acceptance', [])->assertStatus(423);
+    $this->get('/privacy-policy')->assertOk();
+    $this->get('/terms-of-service')->assertOk();
+    $this->get('/')->assertOk();
+    $this->get('/settings/security')->assertOk();
+    $this->post('/logout')->assertRedirect();
+    $this->get('/login')->assertOk();
+    $this->get('/forgot-password')->assertOk();
     $this->assertDatabaseCount('participant_consents', 0);
     $this->assertDatabaseCount('terms_acceptances', 0);
 });

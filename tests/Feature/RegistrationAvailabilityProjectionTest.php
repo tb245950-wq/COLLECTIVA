@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Documents\DocumentScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -38,6 +39,8 @@ it('applies the same requirement and closure gates on public pages and participa
             'allowed_mime_types' => $types, 'maximum_file_size_kb' => $size]);
     }
     $participant = User::factory()->create(['email_verified_at' => now()]);
+
+    LegalFixtures::accept($participant);
     Registration::factory()->create(['user_id' => $participant->id, 'competition_id' => $competition->id, 'status' => 'draft']);
 
     $this->get('/')->assertInertia(fn (Assert $page) => $page->where('competitions.0.registrationAvailable', true));

@@ -5,7 +5,6 @@ use App\Enums\RegistrationType;
 use App\Enums\RequirementScope;
 use App\Enums\RequirementType;
 use App\Filament\Admin\Resources\CompetitionResource\Pages\ViewCompetition;
-use App\Filament\Admin\Resources\EventResource\Pages\ViewEvent;
 use App\Models\Competition;
 use App\Models\CompetitionRequirement;
 use App\Models\Event;
@@ -17,7 +16,7 @@ use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
-it('confirms privacy and requirements then activates registration through Filament actions', function (): void {
+it('confirms requirements then activates registration through Filament actions', function (): void {
     $scanner = Mockery::mock(DocumentScanner::class);
     $scanner->shouldReceive('isAvailable')->andReturn(true);
     app()->instance(DocumentScanner::class, $scanner);
@@ -61,14 +60,12 @@ it('confirms privacy and requirements then activates registration through Filame
         ->callAction('activateRegistration')->assertHasNoActionErrors();
     expect($competition->fresh()->registration_enabled)->toBeFalse();
 
-    Livewire::actingAs($admin)->test(ViewEvent::class, ['record' => $event->id])
-        ->callAction('approveRegistrationPrivacy')->assertHasNoActionErrors();
     Livewire::actingAs($admin)->test(ViewCompetition::class, ['record' => $competition->id])
         ->callAction('confirmRequirements')->assertHasNoActionErrors();
     Livewire::actingAs($admin)->test(ViewCompetition::class, ['record' => $competition->id])
         ->callAction('activateRegistration')->assertHasNoActionErrors();
 
-    expect($event->fresh()->registration_privacy_approved)->toBeTrue()
+    expect($event->fresh()->registration_privacy_approved)->toBeFalse()
         ->and($competition->fresh()->registration_requirements_confirmed)->toBeTrue()
         ->and($competition->fresh()->registration_enabled)->toBeTrue();
 });

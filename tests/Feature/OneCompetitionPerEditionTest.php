@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\RegistrationAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -15,6 +16,7 @@ it('keeps school consent at competition registration even when account creation 
     $availability->shouldReceive('forCompetition')->andReturn(['available' => true, 'status' => 'Pendaftaran dibuka', 'reason' => null]);
     $start = new StartRegistration($availability);
     $user = User::factory()->create(['school_prerequisite_confirmed_at' => null, 'school_prerequisite_sop_sha256' => null]);
+    LegalFixtures::accept($user);
     $competition = Competition::factory()->create();
 
     expect(fn () => $start->handle($user, $competition))->toThrow(ValidationException::class);
@@ -30,6 +32,7 @@ it('allows one registration per edition and keeps the same draft accessible', fu
     ]);
     $start = new StartRegistration($availability);
     $user = User::factory()->create();
+    LegalFixtures::accept($user);
     $event = Event::factory()->create();
     $firstCompetition = Competition::factory()->create([
         'event_id' => $event->id,

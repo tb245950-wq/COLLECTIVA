@@ -11,7 +11,7 @@ Route::middleware(['auth', 'legal.current'])->group(function () {
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
 });
 
-Route::middleware(['auth', 'verified', 'legal.current'])->group(function () {
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->name('security.edit');
 

@@ -2,12 +2,14 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
 it('uses the same relative favicon links on public, authentication and both authenticated panels', function (): void {
     $admin = User::factory()->admin()->withTwoFactor()->create(['email_verified_at' => now()]);
     $participant = User::factory()->create(['email_verified_at' => now()]);
+    LegalFixtures::accept($participant);
 
     $responses = [
         $this->get('/'),

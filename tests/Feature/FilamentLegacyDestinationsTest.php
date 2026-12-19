@@ -12,6 +12,7 @@ use App\Services\RegistrationAvailability;
 use App\Support\AuthenticatedDestination;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\LegalFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -36,6 +37,7 @@ it('sends the public competition CTA to the selected Filament competition withou
     expect(Registration::query()->count())->toBe(0);
 
     $participant = User::factory()->create();
+    LegalFixtures::accept($participant);
     $this->post(route('login.store'), ['email' => $participant->email, 'password' => 'password'])
         ->assertRedirect(route('filament.participant.pages.choose-competition', ['competition' => $competition->id], absolute: false));
 
@@ -47,7 +49,9 @@ it('sends the public competition CTA to the selected Filament competition withou
 it('uses configured application URL and the owned record in both notification destinations without sending mail', function (): void {
     config(['app.url' => 'https://collectiva.example.test']);
     $owner = User::factory()->create();
+    LegalFixtures::accept($owner);
     $other = User::factory()->create();
+    LegalFixtures::accept($other);
     $registration = Registration::factory()->create(['user_id' => $owner->id]);
 
     $expected = 'https://collectiva.example.test/participant-v2/registrations/'.$registration->id;
